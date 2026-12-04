@@ -5,13 +5,13 @@
  */
 
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useAuthStore, selectUser } from '../store/authStore';
-import { summit } from '../data/placeholder';
 import { initials } from '../lib/format';
-import { colors, fontFamily, fontSize, minTouchTarget, radius, screenPadding, spacing } from '../theme';
+import { colors, fontFamily, fontSize, minTouchTarget, screenPadding, spacing } from '../theme';
 import { Button } from './Button';
+import { LogoBox } from './LogoBox';
 
 export function Header() {
   const user = useAuthStore(selectUser);
@@ -39,19 +39,10 @@ export function Header() {
         <Button label="Login" size="sm" onPress={() => router.push('/(auth)/login')} />
       )}
 
-      <View style={styles.logoBox}>
-        <Image
-          source={summit.logo}
-          style={styles.logo}
-          resizeMode="contain"
-          accessibilityLabel={`${summit.name} logo`}
-        />
-      </View>
+      <LogoBox />
     </View>
   );
 }
-
-const LOGO_BOX = 44;
 
 const styles = StyleSheet.create({
   bar: {
@@ -76,14 +67,4 @@ const styles = StyleSheet.create({
   userText: { flexShrink: 1 },
   hello: { fontFamily: fontFamily.body, fontSize: fontSize.xs, color: colors.textMuted },
   name: { fontFamily: fontFamily.headingSemiBold, fontSize: fontSize.md, color: colors.text },
-  logoBox: {
-    width: LOGO_BOX,
-    height: LOGO_BOX,
-    borderRadius: radius.md,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 6,
-  },
-  logo: { width: '100%', height: '100%' },
 });

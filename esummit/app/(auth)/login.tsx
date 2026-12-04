@@ -82,6 +82,9 @@ export default function LoginScreen(): React.JSX.Element {
     }
   };
 
+  // Fresh from onboarding there is no history: "back" lets them browse as a guest.
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
+
   const submit = () => {
     const e = validate(mode, values);
     setErrors(e);
@@ -96,14 +99,14 @@ export default function LoginScreen(): React.JSX.Element {
 
   return (
     <Screen scroll keyboardAware contentStyle={styles.content}>
+      {/* Decorative circles, top-right (behind the content) */}
+      <View pointerEvents="none" style={styles.decor} importantForAccessibility="no-hide-descendants">
+        <View style={styles.decorBig} />
+        <View style={styles.decorSmall} />
+      </View>
+
       <View style={styles.topRow}>
-        {router.canGoBack() ? (
-          <IconButton
-            icon={ArrowLeft}
-            onPress={() => router.back()}
-            accessibilityLabel="Go back"
-          />
-        ) : null}
+        <IconButton icon={ArrowLeft} onPress={goBack} accessibilityLabel="Go back" />
       </View>
 
       <Text style={styles.title}>{isSignup ? 'Create account' : 'Welcome back'}</Text>
@@ -241,8 +244,30 @@ function GoogleG() {
   );
 }
 
+const DECOR_BIG = 220;
+const DECOR_SMALL = 28;
+
 const styles = StyleSheet.create({
   content: { paddingTop: spacing['2'] },
+  decor: { position: 'absolute', top: 0, right: 0 },
+  decorBig: {
+    position: 'absolute',
+    top: -DECOR_BIG * 0.45,
+    right: -DECOR_BIG * 0.4,
+    width: DECOR_BIG,
+    height: DECOR_BIG,
+    borderRadius: DECOR_BIG / 2,
+    backgroundColor: colors.primary,
+  },
+  decorSmall: {
+    position: 'absolute',
+    top: DECOR_BIG * 0.5,
+    right: DECOR_BIG * 0.55,
+    width: DECOR_SMALL,
+    height: DECOR_SMALL,
+    borderRadius: DECOR_SMALL / 2,
+    backgroundColor: colors.accent,
+  },
   topRow: { height: minTouchTarget, justifyContent: 'center', marginBottom: spacing['4'] },
   title: { fontFamily: fontFamily.heading, fontSize: fontSize['4xl'], color: colors.text },
   subtitle: {
