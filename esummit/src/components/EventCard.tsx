@@ -2,6 +2,7 @@
  * EventCard — square event card. Pass `size` for a fixed square (horizontal
  * rails), or omit it to fill the parent's width (grids).
  * No image → Indigo Ink placeholder with the category icon.
+ * `status` swaps the category badge for a "● LIVE" (Mint) or "Up next" badge.
  */
 
 import React from 'react';
@@ -34,11 +35,14 @@ interface EventCardProps {
   event: SummitEvent;
   /** Fixed width = height. Omit to fill the parent's width. */
   size?: number;
+  status?: 'live' | 'next';
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
 }
 
-export function EventCard({ event, size, onPress, style }: EventCardProps) {
+const statusLabel = { live: '● LIVE', next: 'Up next' } as const;
+
+export function EventCard({ event, size, status, onPress, style }: EventCardProps) {
   const Icon = categoryIcons[event.category];
   const handlePress = onPress ?? (() => router.push(`/event/${event.id}`));
 
@@ -46,7 +50,7 @@ export function EventCard({ event, size, onPress, style }: EventCardProps) {
     <Pressable
       onPress={handlePress}
       accessibilityRole="button"
-      accessibilityLabel={`${event.name}. ${event.category}. ${event.startTime} at ${event.venue}`}
+      accessibilityLabel={`${status === 'live' ? 'Live now: ' : status === 'next' ? 'Up next: ' : ''}${event.name}. ${event.category}. ${event.startTime} at ${event.venue}`}
       style={({ pressed }) => [
         styles.card,
         size ? { width: size, height: size } : styles.fill,
@@ -60,7 +64,15 @@ export function EventCard({ event, size, onPress, style }: EventCardProps) {
         ) : (
           <Icon size={32} color={colors.accent} strokeWidth={1.5} />
         )}
-        <Badge label={event.category} style={styles.badge} />
+        {status ? (
+          <Badge
+            label={statusLabel[status]}
+            tone={status === 'live' ? 'success' : 'accent'}
+            style={styles.badge}
+          />
+        ) : (
+          <Badge label={event.category} style={styles.badge} />
+        )}
       </View>
 
       <View style={styles.body}>

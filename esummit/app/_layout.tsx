@@ -99,6 +99,8 @@ function RootLayoutInner(): React.JSX.Element | null {
         <Stack.Screen name="(auth)"         options={{ headerShown: false }} />
         <Stack.Screen name="event/[id]"     options={{ headerShown: false, animation: 'slide_from_right' }} />
         <Stack.Screen name="speakers"       options={{ headerShown: false, animation: 'slide_from_right' }} />
+        <Stack.Screen name="sponsors"       options={{ headerShown: false, animation: 'slide_from_right' }} />
+        <Stack.Screen name="help"           options={{ headerShown: false, animation: 'slide_from_right' }} />
         <Stack.Screen name="scanner"        options={{ headerShown: false, presentation: 'fullScreenModal' }} />
         <Stack.Screen name="+not-found"     options={{ title: 'Not Found' }} />
       </Stack>
