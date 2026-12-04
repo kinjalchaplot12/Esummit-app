@@ -5,6 +5,7 @@ export { Chip } from './Chip';
 export { EventCard, categoryIcons } from './EventCard';
 export { Header } from './Header';
 export { IconButton } from './IconButton';
+export { ImagePlaceholder } from './ImagePlaceholder';
 export { Input } from './Input';
 export { LogoBox } from './LogoBox';
 export { Screen } from './Screen';

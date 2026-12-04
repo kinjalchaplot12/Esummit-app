@@ -24,3 +24,9 @@ export function initials(name: string): string {
     .map((p) => p[0]?.toUpperCase() ?? '')
     .join('');
 }
+
+/** "2027-02-12" → "12 Feb" */
+export function formatDayMonth(isoDate: string): string {
+  const [, m, d] = isoDate.split('-').map(Number);
+  return `${d} ${MONTHS[m - 1]}`;
+}

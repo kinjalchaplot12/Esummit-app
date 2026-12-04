@@ -53,7 +53,17 @@ export const colors = {
 
   // Utility
   overlay: 'rgba(7, 4, 11, 0.6)',
+  /** Dark translucent pills / buttons laid over images (category badge, banner buttons). */
+  glassDark: 'rgba(7, 4, 11, 0.55)',
+  /** Faint decorative circles on image placeholders. */
+  faintCircle: 'rgba(216, 210, 220, 0.08)',
   transparent: 'transparent',
+} as const;
+
+/** Bottom scrim on image cards so white text stays readable. */
+export const cardScrim = {
+  colors: ['rgba(7, 4, 11, 0)', 'rgba(7, 4, 11, 0.55)', 'rgba(7, 4, 11, 0.92)'] as const,
+  locations: [0.3, 0.6, 1] as const,
 } as const;
 
 /** Pass card gradient: primary → secondary at 135deg (top-left → bottom-right). */

@@ -10,6 +10,8 @@ import { colors, fontFamily, fontSize, minTouchTarget, radius, spacing } from '.
 export interface SegmentOption<T extends string | number> {
   value: T;
   label: string;
+  /** Optional second line, e.g. a date under "Day 1". */
+  sublabel?: string;
 }
 
 interface SegmentedTabsProps<T extends string | number> {
@@ -35,11 +37,17 @@ export function SegmentedTabs<T extends string | number>({
             onPress={() => onChange(o.value)}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            style={[styles.segment, active && styles.segmentActive]}
+            accessibilityLabel={o.sublabel ? `${o.label}, ${o.sublabel}` : o.label}
+            style={[styles.segment, o.sublabel ? styles.segmentTall : null, active && styles.segmentActive]}
           >
             <Text style={[styles.label, active && styles.labelActive]} numberOfLines={1}>
               {o.label}
             </Text>
+            {o.sublabel ? (
+              <Text style={[styles.sublabel, active && styles.sublabelActive]} numberOfLines={1}>
+                {o.sublabel}
+              </Text>
+            ) : null}
           </Pressable>
         );
       })}
@@ -63,7 +71,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  segmentTall: { height: 52 },
   segmentActive: { backgroundColor: colors.primary },
   label: { fontFamily: fontFamily.bodySemiBold, fontSize: fontSize.sm, color: colors.textMuted },
   labelActive: { color: colors.onPrimary },
+  sublabel: { fontFamily: fontFamily.body, fontSize: fontSize.xxs, color: colors.textMuted, marginTop: 1 },
+  sublabelActive: { color: colors.accent },
 });

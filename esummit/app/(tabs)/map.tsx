@@ -1,20 +1,33 @@
 /**
  * Map — /map (PLACEHOLDER LAYOUT: replaced when the Map screen spec arrives)
+ * `?venue=<venueId>` (from Event detail → "Open in map") focuses that venue:
+ * it is listed first and highlighted.
  */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { MapPin } from 'lucide-react-native';
 import { TabScreen } from '../../src/components';
 import { venues } from '../../src/data/placeholder';
 import { colors, fontFamily, fontSize, radius, spacing } from '../../src/theme';
 
 export default function MapScreen(): React.JSX.Element {
+  const { venue: focusedId } = useLocalSearchParams<{ venue?: string }>();
+  const ordered = useMemo(
+    () => [...venues].sort((a, b) => Number(b.id === focusedId) - Number(a.id === focusedId)),
+    [focusedId],
+  );
+
   return (
     <TabScreen contentStyle={styles.content}>
       <Text style={styles.title}>Campus map</Text>
-      {venues.map((v) => (
-        <View key={v.id} style={styles.row}>
+      {ordered.map((v) => (
+        <View
+          key={v.id}
+          style={[styles.row, v.id === focusedId && styles.rowFocused]}
+          accessibilityState={{ selected: v.id === focusedId }}
+        >
           <View style={styles.pin}>
             <MapPin size={18} color={colors.onPrimary} strokeWidth={2} />
           </View>
@@ -38,6 +51,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     padding: spacing['4'],
   },
+  rowFocused: { borderColor: colors.primary, borderWidth: 2 },
   pin: {
     width: 36,
     height: 36,

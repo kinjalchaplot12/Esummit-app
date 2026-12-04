@@ -7,7 +7,7 @@
  *   radius.ts   card / input / pill radii
  */
 
-export { colors, palette, passGradient, googleColors } from './colors';
+export { colors, palette, passGradient, googleColors, cardScrim } from './colors';
 export { fontFamily, fontSize, lineHeight } from './fonts';
 export { spacing, screenPadding, minTouchTarget, tabBar, tabBarClearance } from './spacing';
 export { radius } from './radius';
