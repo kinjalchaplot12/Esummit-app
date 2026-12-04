@@ -1,6 +1,7 @@
 /**
  * TabScreen — shell for the five main tabs: safe area, Header, and a
  * scroll view padded so content clears the floating tab bar.
+ * Pass `header` to replace the default Header (e.g. Profile's title + logo bar).
  */
 
 import React from 'react';
@@ -12,12 +13,13 @@ import { Header } from './Header';
 interface TabScreenProps {
   children: React.ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
+  header?: React.ReactNode;
 }
 
-export function TabScreen({ children, contentStyle }: TabScreenProps) {
+export function TabScreen({ children, contentStyle, header }: TabScreenProps) {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <Header />
+      {header ?? <Header />}
       <ScrollView
         contentContainerStyle={[styles.content, contentStyle]}
         showsVerticalScrollIndicator={false}

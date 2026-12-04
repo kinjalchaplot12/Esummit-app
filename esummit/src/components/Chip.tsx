@@ -1,4 +1,8 @@
-/** Chip — selectable filter pill (category filters, venue types). */
+/**
+ * Chip — selectable filter pill (category filters, venue types).
+ *   tone="primary"  selected = Rebecca Purple fill, white text (default)
+ *   tone="white"    selected = white fill, dark text (Speakers filters)
+ */
 
 import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
@@ -9,19 +13,21 @@ interface ChipProps {
   selected?: boolean;
   onPress: () => void;
   icon?: React.ReactNode;
+  tone?: 'primary' | 'white';
 }
 
-export function Chip({ label, selected = false, onPress, icon }: ChipProps) {
+export function Chip({ label, selected = false, onPress, icon, tone = 'primary' }: ChipProps) {
+  const selectedFg = tone === 'white' ? colors.onWhite : colors.onPrimary;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
       hitSlop={{ top: 3, bottom: 3 }}
-      style={[styles.chip, selected && styles.selected]}
+      style={[styles.chip, selected && (tone === 'white' ? styles.selectedWhite : styles.selected)]}
     >
       {icon}
-      <Text style={[styles.label, { color: selected ? colors.onPrimary : colors.textMuted }]}>
+      <Text style={[styles.label, { color: selected ? selectedFg : colors.textMuted }]}>
         {label}
       </Text>
     </Pressable>
@@ -41,5 +47,6 @@ const styles = StyleSheet.create({
     borderColor: colors.cardBorder,
   },
   selected: { backgroundColor: colors.primary, borderColor: colors.primary },
+  selectedWhite: { backgroundColor: colors.white, borderColor: colors.white },
   label: { fontFamily: fontFamily.bodyMedium, fontSize: fontSize.sm },
 });

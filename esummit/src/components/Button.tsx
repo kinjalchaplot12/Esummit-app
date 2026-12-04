@@ -34,6 +34,8 @@ export interface ButtonProps {
   accessibilityLabel?: string;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
+  /** Overrides the variant's label color (e.g. danger "Log out"). */
+  labelColor?: string;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -57,6 +59,7 @@ export function Button({
   accessibilityLabel,
   leftIcon,
   rightIcon,
+  labelColor,
   style,
 }: ButtonProps): React.JSX.Element {
   const scale = useSharedValue(1);
@@ -87,11 +90,11 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={fg[variant]} />
+        <ActivityIndicator size="small" color={labelColor ?? fg[variant]} />
       ) : (
         <View style={styles.inner}>
           {leftIcon}
-          <Text numberOfLines={1} style={[styles.label, labelSize[size], { color: fg[variant] }]}>
+          <Text numberOfLines={1} style={[styles.label, labelSize[size], { color: labelColor ?? fg[variant] }]}>
             {label}
           </Text>
           {rightIcon}

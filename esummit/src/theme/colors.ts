@@ -55,6 +55,8 @@ export const colors = {
   overlay: 'rgba(7, 4, 11, 0.6)',
   /** Dark translucent pills / buttons laid over images (category badge, banner buttons). */
   glassDark: 'rgba(7, 4, 11, 0.55)',
+  /** Lavender tint boxes behind menu icons (Profile). */
+  accentTint: 'rgba(216, 210, 220, 0.12)',
   /** Faint decorative circles on image placeholders. */
   faintCircle: 'rgba(216, 210, 220, 0.08)',
   /** Secondary text and the dashed divider on the pass gradient. */

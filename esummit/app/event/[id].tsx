@@ -5,10 +5,10 @@
  *   2×2 info grid: Date, Time, Venue ("Open in map →" → Map focused on the venue), Prize pool (Lavender).
  *   About, Rules, Coordinator card (call → tel:).
  *   Sticky bottom bar: seats left + Register now ⇄ Registered ✓.
- * Registration is local state for now (frontend-only phase).
+ * Registration is kept on-device (registrationStore) for now (frontend-only phase).
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -18,6 +18,7 @@ import { Button } from '../../src/components';
 import { getEvent } from '../../src/data/placeholder';
 import { formatShortDate, initials } from '../../src/lib/format';
 import { selectIsBookmarked, useBookmarkStore } from '../../src/store/bookmarkStore';
+import { selectIsRegistered, useRegistrationStore } from '../../src/store/registrationStore';
 import {
   cardScrim,
   colors,
@@ -40,11 +41,14 @@ export default function EventDetailScreen(): React.JSX.Element {
   const bookmarked = useBookmarkStore(selectIsBookmarked(id ?? ''));
   const toggleBookmark = useBookmarkStore((s) => s.toggle);
   const hydrateBookmarks = useBookmarkStore((s) => s.hydrate);
-  const [registered, setRegistered] = useState(false);
+  const registered = useRegistrationStore(selectIsRegistered(id ?? ''));
+  const toggleRegistration = useRegistrationStore((s) => s.toggle);
+  const hydrateRegistrations = useRegistrationStore((s) => s.hydrate);
 
   useEffect(() => {
     hydrateBookmarks();
-  }, [hydrateBookmarks]);
+    hydrateRegistrations();
+  }, [hydrateBookmarks, hydrateRegistrations]);
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/events'));
 
@@ -215,7 +219,7 @@ export default function EventDetailScreen(): React.JSX.Element {
           label={ctaLabel}
           variant={registered ? 'outline' : 'primary'}
           disabled={!registered && (!regOpen || soldOut)}
-          onPress={() => setRegistered((r) => !r)}
+          onPress={() => toggleRegistration(event.id)}
           accessibilityLabel={registered ? 'Registered. Tap to cancel registration' : ctaLabel}
           style={styles.cta}
         />
