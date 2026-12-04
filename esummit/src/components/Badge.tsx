@@ -1,38 +1,37 @@
 /**
- * Badge — small label for categories, status and counts.
- * Default tone is the accent color (tags / badges per design system).
+ * Badge — small non-interactive label (category, status, count).
+ *   accent   Lavender fill, black text (default: tags, categories)
+ *   success  Mint fill, black text (LIVE / Active)
+ *   danger   Rose fill, black text
+ *   neutral  surfaceAlt fill, muted text (secondary info, e.g. "Sold out")
  */
 
 import React from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, fontFamily, fontSize, radius, spacing } from '../theme';
 
-type Tone = 'accent' | 'primary' | 'neutral' | 'success' | 'warning' | 'error';
+export type BadgeTone = 'accent' | 'success' | 'danger' | 'neutral';
 
 interface BadgeProps {
   label: string;
-  tone?: Tone;
-  /** Solid fill instead of a soft tint. */
-  solid?: boolean;
+  tone?: BadgeTone;
   icon?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }
 
-const toneMap: Record<Tone, { fg: string; soft: string }> = {
-  accent: { fg: colors.accent, soft: colors.accentSoft },
-  primary: { fg: colors.primary, soft: colors.primarySoft },
-  neutral: { fg: colors.textMuted, soft: colors.cardBorder },
-  success: { fg: colors.success, soft: colors.successSoft },
-  warning: { fg: colors.warning, soft: colors.warningSoft },
-  error: { fg: colors.error, soft: colors.errorSoft },
+const tones: Record<BadgeTone, { bg: string; fg: string }> = {
+  accent: { bg: colors.accent, fg: colors.onAccent },
+  success: { bg: colors.success, fg: colors.onAccent },
+  danger: { bg: colors.danger, fg: colors.onAccent },
+  neutral: { bg: colors.surfaceAlt, fg: colors.textMuted },
 };
 
-export function Badge({ label, tone = 'accent', solid = false, icon, style }: BadgeProps) {
-  const t = toneMap[tone];
+export function Badge({ label, tone = 'accent', icon, style }: BadgeProps) {
+  const t = tones[tone];
   return (
-    <View style={[styles.base, { backgroundColor: solid ? t.fg : t.soft }, style]}>
+    <View style={[styles.base, { backgroundColor: t.bg }, style]}>
       {icon}
-      <Text style={[styles.label, { color: solid ? colors.text : t.fg }]} numberOfLines={1}>
+      <Text style={[styles.label, { color: t.fg }]} numberOfLines={1}>
         {label}
       </Text>
     </View>
@@ -45,12 +44,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: spacing['1'],
-    paddingHorizontal: spacing['2'] + 2,
+    paddingHorizontal: 10,
     paddingVertical: spacing['1'],
     borderRadius: radius.pill,
   },
-  label: {
-    fontFamily: fontFamily.bodySemiBold,
-    fontSize: fontSize.xs,
-  },
+  label: { fontFamily: fontFamily.bodySemiBold, fontSize: fontSize.xs },
 });

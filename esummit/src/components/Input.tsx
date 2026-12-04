@@ -1,5 +1,5 @@
 /**
- * Input — single-line text input (14px radius) with optional label,
+ * Input — single-line text input (radius 14, card fill, primary border on focus) with optional label,
  * leading icon, error and hint. Use for search bars and forms.
  */
 
@@ -37,7 +37,7 @@ export function Input({
   ...inputProps
 }: InputProps) {
   const [focused, setFocused] = useState(false);
-  const borderColor = error ? colors.error : focused ? colors.primary : colors.cardBorder;
+  const borderColor = error ? colors.danger : focused ? colors.primary : colors.cardBorder;
 
   return (
     <View style={containerStyle}>
@@ -106,5 +106,5 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginTop: spacing['2'],
   },
-  error: { color: colors.error },
+  error: { color: colors.danger },
 });

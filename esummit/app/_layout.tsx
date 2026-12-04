@@ -1,13 +1,11 @@
 /**
- * Root layout — initialises fonts, query client, splash screen,
- * and restores the auth session before any screen renders.
+ * Root layout — fonts, splash screen, session restore, first-launch onboarding.
+ * Frontend-only phase: no API calls here.
  *
  * Flow:
  * 1. Load fonts (Space Grotesk + Inter via @expo-google-fonts)
- * 2. Restore the session via authService (fake or real — see src/features/auth)
- * 3. Fetch AppConfig (with offline fallback)
- * 4. Check forced-update / maintenance
- * 5. First launch → /intro; then hide splash
+ * 2. Restore the session via authService (fake for now — see src/features/auth)
+ * 3. First launch → /onboarding; then hide splash
  */
 
 import React, { useEffect, useCallback } from 'react';
@@ -30,8 +28,6 @@ import {
   SpaceGrotesk_700Bold,
 } from '@expo-google-fonts/space-grotesk';
 import { useAuthStore } from '../src/store/authStore';
-import { useConfigStore } from '../src/store/configStore';
-import { api } from '../src/api/client';
 import { authService } from '../src/features/auth/authService';
 import { hasSeenIntro } from '../src/lib/introFlag';
 import { colors } from '../src/theme';
@@ -64,13 +60,9 @@ function RootLayoutInner(): React.JSX.Element | null {
   const [introSeen, setIntroSeen] = React.useState(true);
   const segments = useSegments();
   const { setUser, setLoading } = useAuthStore();
-  const { setConfig, loadCached } = useConfigStore();
 
   const bootstrap = useCallback(async () => {
-    // 1. Load cached config so forced-update check works offline
-    await loadCached();
-
-    // 2. First-launch check + session restore
+    // First-launch check + session restore
     const [seen, user] = await Promise.all([
       hasSeenIntro(),
       authService.restoreSession().catch(() => null), // expired / offline → logged out
@@ -78,15 +70,7 @@ function RootLayoutInner(): React.JSX.Element | null {
     setIntroSeen(seen);
     if (user) setUser(user);
     setLoading(false);
-
-    // 3. Fetch fresh config (non-blocking for auth)
-    try {
-      const config = await api.getConfig();
-      await setConfig(config);
-    } catch {
-      // Offline — continue with cached config
-    }
-  }, [setUser, setLoading, setConfig, loadCached]);
+  }, [setUser, setLoading]);
 
   useEffect(() => {
     bootstrap().then(() => setBooted(true));
@@ -97,8 +81,8 @@ function RootLayoutInner(): React.JSX.Element | null {
   useEffect(() => {
     if (!ready) return;
     // Route before revealing the app so first-time users never see the tabs flash.
-    if (!introSeen && segments[0] !== '(onboarding)') {
-      router.replace('/intro');
+    if (!introSeen && segments[0] !== 'onboarding') {
+      router.replace('/onboarding');
       setIntroSeen(true); // only redirect once per launch
     }
     SplashScreen.hideAsync().catch(() => undefined);
@@ -111,12 +95,11 @@ function RootLayoutInner(): React.JSX.Element | null {
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Screen name="(tabs)"         options={{ headerShown: false }} />
-        <Stack.Screen name="(onboarding)"   options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="onboarding/index" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="(auth)"         options={{ headerShown: false }} />
         <Stack.Screen name="event/[id]"     options={{ headerShown: false, animation: 'slide_from_right' }} />
         <Stack.Screen name="speakers"       options={{ headerShown: false, animation: 'slide_from_right' }} />
         <Stack.Screen name="scanner"        options={{ headerShown: false, presentation: 'fullScreenModal' }} />
-        <Stack.Screen name="startup"        options={{ headerShown: false }} />
         <Stack.Screen name="+not-found"     options={{ title: 'Not Found' }} />
       </Stack>
     </>

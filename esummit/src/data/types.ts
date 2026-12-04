@@ -1,16 +1,21 @@
 /**
  * Frontend content types.
  *
- * Shapes follow the backend docs (mobile-api-v1.md, openapi-v1.yaml and
- * esummit_app_spec §9). Where the UI needs fields the API does not return
- * yet, they are marked "UI-only". The backend field each one maps to is
- * noted so the API adapter is mechanical when the backend is wired up.
+ * Each type notes the backend model it maps to (mobile-api-v1.md §2 and
+ * esummit_app_spec §9). Fields the backend does not have yet are marked
+ * UI-ONLY so the API adapter can fill them or drop them later.
  */
 
-/** Matches backend enum `RegistrationStatus`. */
+/** Backend enum `RegistrationStatus` (mobile-api-v1.md §2.2). */
 export type RegistrationStatus = 'NOT_STARTED' | 'OPEN' | 'CLOSED';
 
-export type EventCategory = 'Competition' | 'Talk' | 'Workshop' | 'Networking' | 'Showcase';
+export type EventCategory =
+  | 'Competition'
+  | 'Talk'
+  | 'Workshop'
+  | 'Expo'
+  | 'Networking'
+  | 'Ceremony';
 
 /** 1-indexed summit day. */
 export type SummitDay = 1 | 2 | 3;
@@ -21,20 +26,19 @@ export interface Coordinator {
 }
 
 /**
- * An event as the UI uses it.
- *
- * Backend mapping (GET /events, GET /events/{slug}):
- *   id            ← Event.id
- *   slug          ← Event.slug
- *   name          ← Event.title
- *   description   ← Event.description
- *   date+startTime← Event.date (ISO datetime)
- *   venue         ← Event.location
- *   image         ← Event.bannerImageUrl
- *   seatsTotal    ← Event.capacity
- *   seatsLeft     ← Event.capacity - Event.registeredCount
- *   registrationEnabled / registrationStatus / isRegistered ← same name
- *   category, day, endTime, venueId, prizePool, rules, coordinator → UI-only (not in API v1)
+ * Backend `Event` (GET /events, GET /events/{slug}):
+ *   id                 ← id
+ *   slug               ← slug
+ *   name               ← title
+ *   description        ← description
+ *   date + startTime   ← date (ISO datetime)
+ *   venue              ← location (text fallback)
+ *   venueId            ← venueId → CampusLocation (spec §9, planned)
+ *   image              ← bannerImageUrl
+ *   seatsTotal         ← capacity
+ *   seatsLeft          ← capacity - registeredCount
+ *   registrationStatus ← registrationStatus
+ *   category, day, endTime, prizePool, rules, coordinator → UI-ONLY for now
  */
 export interface SummitEvent {
   id: string;
@@ -50,21 +54,20 @@ export interface SummitEvent {
   venue: string;
   /** Points to a `Venue.id`. */
   venueId: string;
-  /** Display string, e.g. "₹50,000". Omit for events without prizes. */
+  /** Display string, e.g. "₹50,000". Omit when there is no prize. */
   prizePool?: string;
-  /** Remote URL. `null` shows the category placeholder. */
+  /** Remote URL. `null` → secondary-colored placeholder. */
   image: string | null;
   description: string;
   rules: string[];
   coordinator: Coordinator;
+  /** `null` = unlimited (backend `capacity` is nullable). */
   seatsTotal: number | null;
   seatsLeft: number | null;
-  registrationEnabled: boolean;
   registrationStatus: RegistrationStatus;
-  isRegistered?: boolean;
 }
 
-/** Matches `CampusLocation.category` in the app spec §9.3. */
+/** Backend `CampusLocation.category` (spec §9.3). */
 export type VenueCategory =
   | 'HOSTEL'
   | 'VENUE'
@@ -77,62 +80,83 @@ export type VenueCategory =
   | 'GATE'
   | 'OTHER';
 
-/** Matches `CampusLocation` (app spec §9.3). */
+/**
+ * Backend `CampusLocation`: name, category, latitude → lat, longitude → lng.
+ * mapX / mapY are UI-ONLY: position on the campus map image, as fractions 0–1
+ * of its width / height so they survive any image size.
+ */
 export interface Venue {
   id: string;
   name: string;
   category: VenueCategory;
-  description: string | null;
-  latitude: number;
-  longitude: number;
-  imageUrl: string | null;
+  mapX: number;
+  mapY: number;
+  lat: number;
+  lng: number;
 }
 
-/** Matches `Speaker` (app spec §9.3). */
+export type SpeakerCategory = 'Founders' | 'Investors' | 'Industry';
+
+/**
+ * Backend `Speaker` + `EventSpeaker`:
+ *   role           ← `${designation}, ${organization}`
+ *   photo          ← photoUrl
+ *   isKeynote      ← isFeatured
+ *   sessionEventId ← EventSpeaker.eventId
+ *   category, sessionTime → UI-ONLY
+ */
 export interface Speaker {
   id: string;
   name: string;
-  designation: string;
-  organization: string;
-  bio: string | null;
-  photoUrl: string | null;
-  linkedinUrl: string | null;
-  isFeatured: boolean;
+  role: string;
+  category: SpeakerCategory;
+  /** Remote URL. `null` → initials avatar. */
+  photo: string | null;
+  sessionEventId: string;
+  /** 24h "HH:mm". */
+  sessionTime: string;
+  isKeynote: boolean;
 }
 
-/**
- * Matches `TicketType` (app spec §9.2).
- * `perks` and `highlight` are UI-only.
- */
+/** UI-ONLY (no backend model yet): speakers from earlier editions. */
+export interface PastSpeaker {
+  id: string;
+  name: string;
+  role: string;
+  talkTitle: string;
+  year: number;
+  photo: string | null;
+}
+
+/** Backend `TicketType`: name, price. `includes` ← description split into lines (UI-ONLY). */
 export interface PassTier {
   id: string;
   name: string;
-  /** In INR. 0 = free. */
+  /** INR. 0 = free. */
   price: number;
-  description: string;
-  perks: string[];
-  isFreeForMnitOnly: boolean;
-  highlight?: boolean;
+  includes: string[];
 }
 
+/** Backend `FAQItem` (ordered by displayOrder). */
 export interface FaqItem {
   id: string;
   question: string;
   answer: string;
 }
 
+export interface SummitDayInfo {
+  label: string;
+  /** ISO date. */
+  date: string;
+}
+
 export interface SummitInfo {
   name: string;
-  shortName: string;
   tagline: string;
-  organizer: string;
   /** ISO dates, inclusive. */
   startDate: string;
   endDate: string;
-  /** Pretty label for headers, e.g. "12–14 Feb 2027". */
-  datesLabel: string;
-  location: string;
-  /** Result of `require()` on a local image. */
+  days: SummitDayInfo[];
+  /** Result of `require()` on the local logo image. */
   logo: number;
-  days: { day: SummitDay; date: string; label: string }[];
 }

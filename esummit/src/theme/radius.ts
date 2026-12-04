@@ -8,15 +8,3 @@ export const radius = {
   tabBar: 24,
   pill: 9999,
 } as const;
-
-/** Legacy names used by pre-existing screens. Prefer `radius`. */
-export const radii = {
-  none: 0,
-  xs: 4,
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
-  '2xl': 24,
-  full: 9999,
-} as const;

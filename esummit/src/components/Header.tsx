@@ -1,7 +1,7 @@
 /**
- * Header — top bar for the main tabs.
- * LEFT: "Log in" pill (logged out) or avatar circle with initials (logged in).
- * RIGHT: summit logo.
+ * Header — top bar on the main tabs.
+ * LEFT:  "Login" pill when logged out; Lavender avatar + first name when logged in.
+ * RIGHT: summit logo inside a white rounded box.
  */
 
 import React from 'react';
@@ -10,71 +10,60 @@ import { router } from 'expo-router';
 import { useAuthStore, selectUser } from '../store/authStore';
 import { summit } from '../data/placeholder';
 import { initials } from '../lib/format';
-import { colors, fontFamily, fontSize, minTouchTarget, screenPadding, spacing } from '../theme';
+import { colors, fontFamily, fontSize, minTouchTarget, radius, screenPadding, spacing } from '../theme';
 import { Button } from './Button';
 
-interface HeaderProps {
-  /** Optional title shown under the bar. */
-  title?: string;
-  subtitle?: string;
-}
-
-export function Header({ title, subtitle }: HeaderProps) {
+export function Header() {
   const user = useAuthStore(selectUser);
 
   return (
-    <View style={styles.container}>
-      <View style={styles.bar}>
-        {user ? (
-          <Pressable
-            onPress={() => router.push('/(tabs)/profile')}
-            accessibilityRole="button"
-            accessibilityLabel="Open profile"
-            style={styles.avatar}
-          >
+    <View style={styles.bar}>
+      {user ? (
+        <Pressable
+          onPress={() => router.push('/(tabs)/profile')}
+          accessibilityRole="button"
+          accessibilityLabel={`Signed in as ${user.name}. Open profile`}
+          style={styles.user}
+        >
+          <View style={styles.avatar}>
             <Text style={styles.avatarText}>{initials(user.name) || '?'}</Text>
-          </Pressable>
-        ) : (
-          <Button
-            label="Log in"
-            size="sm"
-            onPress={() => router.push('/(auth)/login')}
-            accessibilityLabel="Log in"
-          />
-        )}
+          </View>
+          <View style={styles.userText}>
+            <Text style={styles.hello}>Hello,</Text>
+            <Text style={styles.name} numberOfLines={1}>
+              {user.name.split(' ')[0]}
+            </Text>
+          </View>
+        </Pressable>
+      ) : (
+        <Button label="Login" size="sm" onPress={() => router.push('/(auth)/login')} />
+      )}
 
+      <View style={styles.logoBox}>
         <Image
           source={summit.logo}
           style={styles.logo}
           resizeMode="contain"
-          accessibilityLabel={`${summit.shortName} logo`}
+          accessibilityLabel={`${summit.name} logo`}
         />
       </View>
-
-      {title ? (
-        <View style={styles.titleBlock}>
-          <Text style={styles.title} accessibilityRole="header">
-            {title}
-          </Text>
-          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-        </View>
-      ) : null}
     </View>
   );
 }
 
+const LOGO_BOX = 44;
+
 const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: screenPadding,
-    paddingTop: spacing['2'],
-    paddingBottom: spacing['4'],
-  },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: screenPadding,
+    paddingTop: spacing['2'],
+    paddingBottom: spacing['4'],
     minHeight: minTouchTarget,
   },
+  user: { flexDirection: 'row', alignItems: 'center', gap: spacing['3'], flexShrink: 1 },
   avatar: {
     width: minTouchTarget,
     height: minTouchTarget,
@@ -83,22 +72,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: {
-    fontFamily: fontFamily.heading,
-    fontSize: fontSize.base,
-    color: colors.onAccent,
+  avatarText: { fontFamily: fontFamily.heading, fontSize: fontSize.base, color: colors.onAccent },
+  userText: { flexShrink: 1 },
+  hello: { fontFamily: fontFamily.body, fontSize: fontSize.xs, color: colors.textMuted },
+  name: { fontFamily: fontFamily.headingSemiBold, fontSize: fontSize.md, color: colors.text },
+  logoBox: {
+    width: LOGO_BOX,
+    height: LOGO_BOX,
+    borderRadius: radius.md,
+    backgroundColor: colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 6,
   },
-  logo: { width: 40, height: 40 },
-  titleBlock: { marginTop: spacing['5'] },
-  title: {
-    fontFamily: fontFamily.heading,
-    fontSize: fontSize['3xl'],
-    color: colors.text,
-  },
-  subtitle: {
-    fontFamily: fontFamily.body,
-    fontSize: fontSize.base,
-    color: colors.textMuted,
-    marginTop: spacing['1'],
-  },
+  logo: { width: '100%', height: '100%' },
 });

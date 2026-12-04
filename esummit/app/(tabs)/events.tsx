@@ -1,110 +1,73 @@
 /**
- * Events tab — search, day + category filters, square card grid.
+ * Events — /events (PLACEHOLDER LAYOUT: replaced when the Events screen spec arrives)
+ * Day tabs + category chips + square card grid.
  */
 
 import React, { useMemo, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Search } from 'lucide-react-native';
-import { Chip, EventCard, Header, Input, Screen } from '../../src/components';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Chip, EventCard, SegmentedTabs, TabScreen, type SegmentOption } from '../../src/components';
 import { events, summit } from '../../src/data/placeholder';
-import type { EventCategory } from '../../src/data/types';
-import {
-  colors,
-  fontFamily,
-  fontSize,
-  screenPadding,
-  spacing,
-  tabBarClearance,
-} from '../../src/theme';
+import type { EventCategory, SummitDay } from '../../src/data/types';
+import { colors, fontFamily, fontSize, screenPadding, spacing } from '../../src/theme';
 
-const CATEGORIES: EventCategory[] = ['Competition', 'Talk', 'Workshop', 'Networking', 'Showcase'];
-const GAP = spacing['3'];
+const DAY_OPTIONS: SegmentOption<SummitDay>[] = summit.days.map((d, i) => ({
+  value: (i + 1) as SummitDay,
+  label: d.label,
+}));
+
+const GUTTER = spacing['3'];
+
+const CATEGORIES: EventCategory[] = ['Competition', 'Talk', 'Workshop', 'Expo', 'Networking', 'Ceremony'];
 
 export default function EventsScreen(): React.JSX.Element {
-  const { width } = useWindowDimensions();
-  const [query, setQuery] = useState('');
-  const [day, setDay] = useState<number | null>(null);
+  const [day, setDay] = useState<SummitDay>(1);
   const [category, setCategory] = useState<EventCategory | null>(null);
 
-  const cardSize = (width - screenPadding * 2 - GAP) / 2;
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return events.filter(
-      (e) =>
-        (day === null || e.day === day) &&
-        (category === null || e.category === category) &&
-        (q === '' || e.name.toLowerCase().includes(q) || e.venue.toLowerCase().includes(q)),
-    );
-  }, [query, day, category]);
-
-  const header = (
-    <View>
-      <Header title="Events" subtitle={summit.datesLabel} />
-      <View style={styles.filters}>
-        <Input
-          placeholder="Search events or venues"
-          value={query}
-          onChangeText={setQuery}
-          leftIcon={<Search size={18} color={colors.textMuted} strokeWidth={1.75} />}
-          returnKeyType="search"
-          containerStyle={styles.search}
-        />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Chip label="All days" selected={day === null} onPress={() => setDay(null)} />
-          {summit.days.map((d) => (
-            <Chip
-              key={d.day}
-              label={d.label}
-              selected={day === d.day}
-              onPress={() => setDay(d.day)}
-            />
-          ))}
-        </ScrollView>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Chip label="All" selected={category === null} onPress={() => setCategory(null)} />
-          {CATEGORIES.map((c) => (
-            <Chip
-              key={c}
-              label={c}
-              selected={category === c}
-              onPress={() => setCategory(category === c ? null : c)}
-            />
-          ))}
-        </ScrollView>
-      </View>
-    </View>
+  const list = useMemo(
+    () => events.filter((e) => e.day === day && (!category || e.category === category)),
+    [day, category],
   );
 
   return (
-    <Screen edges={['top']}>
-      <FlatList
-        data={filtered}
-        keyExtractor={(e) => e.id}
-        numColumns={2}
-        ListHeaderComponent={header}
-        renderItem={({ item }) => <EventCard event={item} size={cardSize} />}
-        columnWrapperStyle={styles.row}
-        contentContainerStyle={styles.list}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={<Text style={styles.empty}>No events match these filters.</Text>}
-      />
-    </Screen>
+    <TabScreen>
+      <Text style={styles.title}>Events</Text>
+      <SegmentedTabs options={DAY_OPTIONS} value={day} onChange={setDay} />
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.chips}
+        contentContainerStyle={styles.chipsContent}
+      >
+        <Chip label="All" selected={!category} onPress={() => setCategory(null)} />
+        {CATEGORIES.map((c) => (
+          <Chip key={c} label={c} selected={category === c} onPress={() => setCategory(c)} />
+        ))}
+      </ScrollView>
+
+      <View style={styles.grid}>
+        {list.map((e) => (
+          <View key={e.id} style={styles.cell}>
+            <EventCard event={e} />
+          </View>
+        ))}
+      </View>
+      {list.length === 0 ? <Text style={styles.empty}>No events in this category on this day.</Text> : null}
+    </TabScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { paddingBottom: tabBarClearance },
-  filters: { gap: spacing['3'], marginBottom: spacing['4'] },
-  search: { marginHorizontal: screenPadding },
-  chips: { gap: spacing['2'], paddingHorizontal: screenPadding },
-  row: { gap: GAP, paddingHorizontal: screenPadding, marginBottom: GAP },
-  empty: {
-    fontFamily: fontFamily.body,
-    fontSize: fontSize.base,
-    color: colors.textMuted,
-    textAlign: 'center',
-    marginTop: spacing['10'],
+  title: {
+    fontFamily: fontFamily.heading,
+    fontSize: fontSize['3xl'],
+    color: colors.text,
+    marginBottom: spacing['4'],
   },
+  chips: { marginHorizontal: -screenPadding, marginVertical: spacing['4'] },
+  chipsContent: { paddingHorizontal: screenPadding, gap: spacing['2'] },
+  // 12px gutter: 6px padding per cell, cancelled at the outer edges.
+  grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -GUTTER / 2 },
+  cell: { width: '50%', padding: GUTTER / 2 },
+  empty: { fontFamily: fontFamily.body, fontSize: fontSize.base, color: colors.textMuted, textAlign: 'center' },
 });

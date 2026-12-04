@@ -1,7 +1,10 @@
 /**
- * Button — pill-shaped. Variants: primary, secondary (outline), ghost/text, danger.
- * Keeps the original prop API so existing screens continue to work.
- * The loading state swaps the label for a spinner so the width stays stable.
+ * Button — always a pill.
+ *   primary  Rebecca Purple fill, white text (main action)
+ *   white    white fill, black text (e.g. "Continue with Google", actions on purple cards)
+ *   outline  transparent with a border (secondary action)
+ *   text     no background (low-emphasis, e.g. "Skip")
+ * `loading` swaps the label for a spinner without changing the width.
  */
 
 import React from 'react';
@@ -17,13 +20,13 @@ import {
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { colors, durations, fontFamily, fontSize, minTouchTarget, radius, spacing } from '../theme';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'text' | 'danger';
+export type ButtonVariant = 'primary' | 'white' | 'outline' | 'text';
 type Size = 'sm' | 'md' | 'lg';
 
 export interface ButtonProps {
   label: string;
   onPress: () => void;
-  variant?: Variant;
+  variant?: ButtonVariant;
   size?: Size;
   disabled?: boolean;
   loading?: boolean;
@@ -35,6 +38,13 @@ export interface ButtonProps {
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+const fg: Record<ButtonVariant, string> = {
+  primary: colors.onPrimary,
+  white: colors.onWhite,
+  outline: colors.text,
+  text: colors.accent,
+};
 
 export function Button({
   label,
@@ -52,7 +62,6 @@ export function Button({
   const scale = useSharedValue(1);
   const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const isDisabled = disabled || loading;
-  const filled = variant === 'primary' || variant === 'danger';
 
   return (
     <AnimatedPressable
@@ -67,7 +76,6 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
-      hitSlop={size === 'sm' ? 6 : 0}
       style={[
         styles.base,
         variantStyles[variant],
@@ -79,30 +87,19 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={filled ? colors.onPrimary : colors.primary} />
+        <ActivityIndicator size="small" color={fg[variant]} />
       ) : (
         <View style={styles.inner}>
-          {leftIcon ? <View style={styles.iconLeft}>{leftIcon}</View> : null}
-          <Text
-            numberOfLines={1}
-            style={[styles.label, labelSizeStyles[size], { color: labelColor[variant] }]}
-          >
+          {leftIcon}
+          <Text numberOfLines={1} style={[styles.label, labelSize[size], { color: fg[variant] }]}>
             {label}
           </Text>
-          {rightIcon ? <View style={styles.iconRight}>{rightIcon}</View> : null}
+          {rightIcon}
         </View>
       )}
     </AnimatedPressable>
   );
 }
-
-const labelColor: Record<Variant, string> = {
-  primary: colors.onPrimary,
-  danger: colors.onPrimary,
-  secondary: colors.text,
-  ghost: colors.text,
-  text: colors.primary,
-};
 
 const styles = StyleSheet.create({
   base: {
@@ -112,9 +109,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     minHeight: minTouchTarget,
   },
-  inner: { flexDirection: 'row', alignItems: 'center' },
-  iconLeft: { marginRight: spacing['2'] },
-  iconRight: { marginLeft: spacing['2'] },
+  inner: { flexDirection: 'row', alignItems: 'center', gap: spacing['2'] },
   fullWidth: { width: '100%' },
   disabled: { opacity: 0.45 },
   label: { fontFamily: fontFamily.bodySemiBold },
@@ -122,13 +117,8 @@ const styles = StyleSheet.create({
 
 const variantStyles = StyleSheet.create({
   primary: { backgroundColor: colors.primary },
-  danger: { backgroundColor: colors.error },
-  secondary: {
-    backgroundColor: colors.transparent,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-  },
-  ghost: { backgroundColor: colors.card },
+  white: { backgroundColor: colors.white },
+  outline: { backgroundColor: colors.transparent, borderWidth: 1, borderColor: colors.cardBorder },
   text: { backgroundColor: colors.transparent },
 });
 
@@ -138,7 +128,7 @@ const sizeStyles = StyleSheet.create({
   lg: { height: 56, paddingHorizontal: spacing['8'] },
 });
 
-const labelSizeStyles = StyleSheet.create({
+const labelSize = StyleSheet.create({
   sm: { fontSize: fontSize.sm },
   md: { fontSize: fontSize.base },
   lg: { fontSize: fontSize.md },

@@ -1,7 +1,4 @@
-/**
- * SectionTitle — heading row for a content section, with an optional
- * "See all" style action on the right.
- */
+/** SectionTitle — section heading with an optional "See all" action on the right. */
 
 import React from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -16,13 +13,7 @@ interface SectionTitleProps {
   style?: StyleProp<ViewStyle>;
 }
 
-export function SectionTitle({
-  title,
-  subtitle,
-  actionLabel,
-  onActionPress,
-  style,
-}: SectionTitleProps) {
+export function SectionTitle({ title, subtitle, actionLabel, onActionPress, style }: SectionTitleProps) {
   return (
     <View style={[styles.row, style]}>
       <View style={styles.texts}>
@@ -39,7 +30,7 @@ export function SectionTitle({
           style={styles.action}
         >
           <Text style={styles.actionLabel}>{actionLabel}</Text>
-          <ChevronRight size={16} color={colors.primary} strokeWidth={2} />
+          <ChevronRight size={16} color={colors.accent} strokeWidth={2} />
         </Pressable>
       ) : null}
     </View>
@@ -54,26 +45,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing['3'],
   },
   texts: { flex: 1 },
-  title: {
-    fontFamily: fontFamily.heading,
-    fontSize: fontSize.xl,
-    color: colors.text,
-  },
-  subtitle: {
-    fontFamily: fontFamily.body,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  action: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: minTouchTarget,
-    paddingLeft: spacing['3'],
-  },
-  actionLabel: {
-    fontFamily: fontFamily.bodySemiBold,
-    fontSize: fontSize.sm,
-    color: colors.primary,
-  },
+  title: { fontFamily: fontFamily.heading, fontSize: fontSize.xl, color: colors.text },
+  subtitle: { fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.textMuted, marginTop: 2 },
+  action: { flexDirection: 'row', alignItems: 'center', minHeight: minTouchTarget, paddingLeft: spacing['3'] },
+  actionLabel: { fontFamily: fontFamily.bodySemiBold, fontSize: fontSize.sm, color: colors.accent },
 });

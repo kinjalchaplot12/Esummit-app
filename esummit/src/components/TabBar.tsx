@@ -1,7 +1,7 @@
 /**
- * TabBar — floating, rounded bottom tab bar.
- * Active tab: icon inside a small primary pill + white label.
- * Inactive: muted icon + muted label.
+ * TabBar — floating bottom tab bar (12px from the sides, 20px from the bottom).
+ * Active:   icon inside a small primary pill + bold Bright Snow label.
+ * Inactive: textMuted icon + label.
  */
 
 import React from 'react';
@@ -9,17 +9,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { CalendarDays, House, MapPin, Ticket, User, type LucideIcon } from 'lucide-react-native';
-import {
-  colors,
-  fontFamily,
-  fontSize,
-  radius,
-  screenPadding,
-  shadows,
-  spacing,
-  tabBarBottomOffset,
-  tabBarHeight,
-} from '../theme';
+import { colors, fontFamily, fontSize, radius, shadow, spacing, tabBar } from '../theme';
 
 /** Route name → icon. Keys must match files in app/(tabs). */
 const ICONS: Record<string, LucideIcon> = {
@@ -35,7 +25,7 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
 
   return (
     <View
-      style={[styles.wrapper, { bottom: Math.max(insets.bottom, tabBarBottomOffset) }]}
+      style={[styles.wrapper, { bottom: Math.max(insets.bottom, tabBar.bottomInset) }]}
       pointerEvents="box-none"
     >
       <View style={styles.bar}>
@@ -46,14 +36,8 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
           const Icon = ICONS[route.name] ?? House;
 
           const onPress = () => {
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (!focused && !event.defaultPrevented) {
-              navigation.navigate(route.name, route.params);
-            }
+            const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+            if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
           };
 
           return (
@@ -63,7 +47,7 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
               onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
-              accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
+              accessibilityLabel={label}
               style={styles.tab}
             >
               <View style={[styles.iconPill, focused && styles.iconPillActive]}>
@@ -73,10 +57,7 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
                   strokeWidth={focused ? 2.25 : 1.75}
                 />
               </View>
-              <Text
-                numberOfLines={1}
-                style={[styles.label, { color: focused ? colors.text : colors.textMuted }]}
-              >
+              <Text numberOfLines={1} style={[styles.label, focused && styles.labelActive]}>
                 {label}
               </Text>
             </Pressable>
@@ -88,27 +69,18 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
-    position: 'absolute',
-    left: screenPadding,
-    right: screenPadding,
-  },
+  wrapper: { position: 'absolute', left: tabBar.sideInset, right: tabBar.sideInset },
   bar: {
     flexDirection: 'row',
-    height: tabBarHeight,
+    height: tabBar.height,
     backgroundColor: colors.card,
     borderRadius: radius.tabBar,
     borderWidth: 1,
     borderColor: colors.cardBorder,
     paddingHorizontal: spacing['1'],
-    ...shadows.lg,
+    ...shadow,
   },
-  tab: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-  },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
   iconPill: {
     width: 48,
     height: 28,
@@ -117,8 +89,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconPillActive: { backgroundColor: colors.primary },
-  label: {
-    fontFamily: fontFamily.bodyMedium,
-    fontSize: fontSize.xxs + 1,
-  },
+  label: { fontFamily: fontFamily.bodyMedium, fontSize: fontSize.xxs, color: colors.textMuted },
+  labelActive: { fontFamily: fontFamily.bodyBold, color: colors.text },
 });

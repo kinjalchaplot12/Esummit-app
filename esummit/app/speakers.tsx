@@ -1,10 +1,13 @@
-/** Speakers — full list. /speakers */
+/**
+ * Speakers — /speakers (PLACEHOLDER LAYOUT: replaced when the Speakers spec arrives)
+ */
 
 import React from 'react';
-import { FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { ArrowLeft, Linkedin } from 'lucide-react-native';
-import { Badge, IconButton, Screen } from '../src/components';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ArrowLeft } from 'lucide-react-native';
+import { Badge, IconButton } from '../src/components';
 import { speakers } from '../src/data/placeholder';
 import { initials } from '../src/lib/format';
 import { colors, fontFamily, fontSize, radius, screenPadding, spacing } from '../src/theme';
@@ -13,63 +16,44 @@ export default function SpeakersScreen(): React.JSX.Element {
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
 
   return (
-    <Screen edges={['top']}>
-      <FlatList
-        data={speakers}
-        keyExtractor={(s) => s.id}
-        contentContainerStyle={styles.list}
-        showsVerticalScrollIndicator={false}
-        ListHeaderComponent={
-          <View style={styles.header}>
-            <IconButton icon={ArrowLeft} onPress={goBack} accessibilityLabel="Go back" />
-            <Text style={styles.title} accessibilityRole="header">
-              Speakers
-            </Text>
-          </View>
-        }
-        ItemSeparatorComponent={() => <View style={styles.gap} />}
-        renderItem={({ item }) => (
-          <View style={styles.card}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <View style={styles.topBar}>
+        <IconButton icon={ArrowLeft} onPress={goBack} accessibilityLabel="Go back" />
+        <Text style={styles.title}>Speakers</Text>
+      </View>
+      <ScrollView contentContainerStyle={styles.content}>
+        {speakers.map((s) => (
+          <View key={s.id} style={styles.row}>
             <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{initials(item.name)}</Text>
+              <Text style={styles.avatarText}>{initials(s.name)}</Text>
             </View>
-            <View style={styles.info}>
-              <Text style={styles.name}>{item.name}</Text>
-              <Text style={styles.role}>
-                {item.designation}, {item.organization}
-              </Text>
-              {item.bio ? (
-                <Text style={styles.bio} numberOfLines={3}>
-                  {item.bio}
-                </Text>
-              ) : null}
-              {item.isFeatured ? <Badge label="Featured" style={styles.badge} /> : null}
+            <View style={styles.texts}>
+              <Text style={styles.name}>{s.name}</Text>
+              <Text style={styles.role}>{s.role}</Text>
             </View>
-            {item.linkedinUrl ? (
-              <Pressable
-                onPress={() => Linking.openURL(item.linkedinUrl!)}
-                accessibilityRole="link"
-                accessibilityLabel={`${item.name} on LinkedIn`}
-                style={styles.link}
-              >
-                <Linkedin size={18} color={colors.textMuted} strokeWidth={1.75} />
-              </Pressable>
-            ) : null}
+            {s.isKeynote ? <Badge label="Keynote" /> : null}
           </View>
-        )}
-      />
-    </Screen>
+        ))}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: screenPadding, paddingBottom: spacing['10'] },
-  header: { paddingTop: spacing['2'], paddingBottom: spacing['5'], gap: spacing['4'] },
-  title: { fontFamily: fontFamily.heading, fontSize: fontSize['3xl'], color: colors.text },
-  gap: { height: spacing['3'] },
-  card: {
+  safe: { flex: 1, backgroundColor: colors.background },
+  topBar: {
     flexDirection: 'row',
-    gap: spacing['4'],
+    alignItems: 'center',
+    gap: spacing['3'],
+    paddingHorizontal: screenPadding,
+    paddingVertical: spacing['2'],
+  },
+  title: { fontFamily: fontFamily.heading, fontSize: fontSize['2xl'], color: colors.text },
+  content: { padding: screenPadding, gap: spacing['3'] },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing['3'],
     backgroundColor: colors.card,
     borderColor: colors.cardBorder,
     borderWidth: 1,
@@ -77,23 +61,15 @@ const styles = StyleSheet.create({
     padding: spacing['4'],
   },
   avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontFamily: fontFamily.heading, fontSize: fontSize.lg, color: colors.onAccent },
-  info: { flex: 1, gap: 2 },
+  avatarText: { fontFamily: fontFamily.heading, fontSize: fontSize.base, color: colors.onAccent },
+  texts: { flex: 1 },
   name: { fontFamily: fontFamily.headingSemiBold, fontSize: fontSize.md, color: colors.text },
-  role: { fontFamily: fontFamily.bodyMedium, fontSize: fontSize.sm, color: colors.textMuted },
-  bio: {
-    fontFamily: fontFamily.body,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-    marginTop: spacing['1'],
-  },
-  badge: { marginTop: spacing['2'] },
-  link: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  role: { fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.textMuted },
 });

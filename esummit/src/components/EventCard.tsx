@@ -1,16 +1,18 @@
 /**
- * EventCard — square card for an event. Size is set by the parent
- * (pass `size`, or let it fill its column with aspectRatio 1).
+ * EventCard — square event card. Pass `size` for a fixed square (horizontal
+ * rails), or omit it to fill the parent's width (grids).
+ * No image → Indigo Ink placeholder with the category icon.
  */
 
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 import {
+  Award,
   Clock,
   Lightbulb,
   Mic,
-  Presentation,
+  Store,
   Trophy,
   Users,
   type LucideIcon,
@@ -23,13 +25,14 @@ export const categoryIcons: Record<EventCategory, LucideIcon> = {
   Competition: Trophy,
   Talk: Mic,
   Workshop: Lightbulb,
+  Expo: Store,
   Networking: Users,
-  Showcase: Presentation,
+  Ceremony: Award,
 };
 
 interface EventCardProps {
   event: SummitEvent;
-  /** Fixed width/height. Omit to fill the parent's width. */
+  /** Fixed width = height. Omit to fill the parent's width. */
   size?: number;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
@@ -43,7 +46,7 @@ export function EventCard({ event, size, onPress, style }: EventCardProps) {
     <Pressable
       onPress={handlePress}
       accessibilityRole="button"
-      accessibilityLabel={`${event.name}, ${event.category}, ${event.startTime} at ${event.venue}`}
+      accessibilityLabel={`${event.name}. ${event.category}. ${event.startTime} at ${event.venue}`}
       style={({ pressed }) => [
         styles.card,
         size ? { width: size, height: size } : styles.fill,
@@ -55,13 +58,13 @@ export function EventCard({ event, size, onPress, style }: EventCardProps) {
         {event.image ? (
           <Image source={{ uri: event.image }} style={StyleSheet.absoluteFill} resizeMode="cover" />
         ) : (
-          <Icon size={28} color={colors.textMuted} strokeWidth={1.5} />
+          <Icon size={32} color={colors.accent} strokeWidth={1.5} />
         )}
         <Badge label={event.category} style={styles.badge} />
       </View>
 
       <View style={styles.body}>
-        <Text style={styles.name} numberOfLines={2}>
+        <Text style={styles.name} numberOfLines={1}>
           {event.name}
         </Text>
         <View style={styles.meta}>
@@ -87,25 +90,13 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.85 },
   media: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.secondary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   badge: { position: 'absolute', top: spacing['2'], left: spacing['2'] },
-  body: {
-    padding: spacing['3'],
-    gap: spacing['1'],
-  },
-  name: {
-    fontFamily: fontFamily.headingSemiBold,
-    fontSize: fontSize.base,
-    color: colors.text,
-  },
+  body: { paddingHorizontal: spacing['3'], paddingVertical: 10, gap: spacing['1'] },
+  name: { fontFamily: fontFamily.headingSemiBold, fontSize: fontSize.base, color: colors.text },
   meta: { flexDirection: 'row', alignItems: 'center', gap: spacing['1'] },
-  metaText: {
-    flex: 1,
-    fontFamily: fontFamily.body,
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-  },
+  metaText: { flex: 1, fontFamily: fontFamily.body, fontSize: fontSize.xs, color: colors.textMuted },
 });

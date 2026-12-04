@@ -10,17 +10,22 @@
  */
 
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 import { ArrowLeft, Eye, EyeOff, GraduationCap, Lock, Mail, User } from 'lucide-react-native';
-import { Button, IconButton, Input, Screen } from '../../src/components';
+import { Button, IconButton, Input, Screen, SegmentedTabs, type SegmentOption } from '../../src/components';
 import { useAuthActions } from '../../src/features/auth/useAuthActions';
-import { colors, googleColors, fontFamily, fontSize, minTouchTarget, radius, spacing } from '../../src/theme';
+import { colors, googleColors, fontFamily, fontSize, minTouchTarget, spacing } from '../../src/theme';
 
 type Mode = 'login' | 'signup';
 type Field = 'name' | 'college' | 'email' | 'password';
 type Errors = Partial<Record<Field, string>>;
+
+const MODES: SegmentOption<Mode>[] = [
+  { value: 'login', label: 'Login' },
+  { value: 'signup', label: 'Sign up' },
+];
 
 const EMAIL_RE = /^\S+@\S+\.\S+$/;
 const MIN_PASSWORD = 8;
@@ -106,24 +111,12 @@ export default function LoginScreen(): React.JSX.Element {
         {isSignup ? 'Sign up to register for events and get your pass.' : 'Log in to continue to E-Summit.'}
       </Text>
 
-      <View style={styles.toggle} accessibilityRole="tablist">
-        {(['login', 'signup'] as const).map((m) => {
-          const active = mode === m;
-          return (
-            <Pressable
-              key={m}
-              onPress={() => switchMode(m)}
-              style={[styles.toggleItem, active && styles.toggleItemActive]}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-            >
-              <Text style={[styles.toggleLabel, active && styles.toggleLabelActive]}>
-                {m === 'login' ? 'Login' : 'Sign up'}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <SegmentedTabs
+        options={MODES}
+        value={mode}
+        onChange={switchMode}
+        style={styles.toggle}
+      />
 
       <View style={styles.form}>
         {isSignup ? (
@@ -190,7 +183,8 @@ export default function LoginScreen(): React.JSX.Element {
 
         {!isSignup ? (
           <Pressable
-            onPress={() => router.push('/(auth)/forgot-password')}
+            // TODO: forgot-password screen (frontend-only phase)
+            onPress={() => Alert.alert('Forgot password', 'Password reset is coming soon.')}
             style={styles.forgot}
             hitSlop={8}
             accessibilityRole="link"
@@ -221,40 +215,17 @@ export default function LoginScreen(): React.JSX.Element {
         <View style={styles.dividerLine} />
       </View>
 
-      <GoogleButton
+      <Button
+        variant="white"
+        label="Continue with Google"
+        leftIcon={<GoogleG />}
         onPress={() => run('google', auth.loginWithGoogle)}
         loading={busy === 'google'}
         disabled={busy !== null}
+        fullWidth
+        size="lg"
       />
     </Screen>
-  );
-}
-
-function GoogleButton({
-  onPress,
-  loading,
-  disabled,
-}: {
-  onPress: () => void;
-  loading: boolean;
-  disabled: boolean;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel="Continue with Google"
-      accessibilityState={{ disabled, busy: loading }}
-      style={({ pressed }) => [
-        styles.google,
-        pressed && styles.googlePressed,
-        disabled && !loading && styles.googleDisabled,
-      ]}
-    >
-      <GoogleG />
-      <Text style={styles.googleLabel}>{loading ? 'Connecting…' : 'Continue with Google'}</Text>
-    </Pressable>
   );
 }
 
@@ -281,33 +252,14 @@ const styles = StyleSheet.create({
     marginTop: spacing['2'],
     lineHeight: fontSize.base * 1.5,
   },
-  toggle: {
-    flexDirection: 'row',
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    borderRadius: radius.pill,
-    padding: spacing['1'],
-    marginTop: spacing['8'],
-    marginBottom: spacing['6'],
-  },
-  toggleItem: {
-    flex: 1,
-    height: minTouchTarget,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  toggleItemActive: { backgroundColor: colors.primary },
-  toggleLabel: { fontFamily: fontFamily.bodySemiBold, fontSize: fontSize.base, color: colors.textMuted },
-  toggleLabelActive: { color: colors.onPrimary },
+  toggle: { marginTop: spacing['8'], marginBottom: spacing['6'] },
   form: { gap: spacing['3'], marginBottom: spacing['6'] },
   forgot: { alignSelf: 'flex-end', paddingVertical: spacing['1'] },
   forgotLabel: { fontFamily: fontFamily.bodyMedium, fontSize: fontSize.sm, color: colors.accent },
   formError: {
     fontFamily: fontFamily.body,
     fontSize: fontSize.sm,
-    color: colors.error,
+    color: colors.danger,
     textAlign: 'center',
     marginBottom: spacing['4'],
   },
@@ -318,17 +270,5 @@ const styles = StyleSheet.create({
     marginVertical: spacing['6'],
   },
   dividerLine: { flex: 1, height: 1, backgroundColor: colors.cardBorder },
-  dividerLabel: { fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.textDim },
-  google: {
-    height: 56,
-    borderRadius: radius.pill,
-    backgroundColor: colors.onPrimary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing['3'],
-  },
-  googlePressed: { opacity: 0.85 },
-  googleDisabled: { opacity: 0.45 },
-  googleLabel: { fontFamily: fontFamily.bodySemiBold, fontSize: fontSize.md, color: colors.background },
+  dividerLabel: { fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.textMuted },
 });
