@@ -37,3 +37,6 @@ jest.mock('@react-native-async-storage/async-storage', () => {
     }),
   };
 });
+
+// Tests run against the mock layer (src/mocks), never the network.
+process.env.EXPO_PUBLIC_USE_MOCK_API = 'true';

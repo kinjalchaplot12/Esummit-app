@@ -11,14 +11,15 @@ const ENV = {
    * Staging:    'https://api-dev.esummit.ecellmnit.org/api/v1'
    * Local Dev:  'http://localhost:4000/api/v1'
    */
-  API_BASE_URL: 'https://api.esummit.ecellmnit.org/api/v1',
+  API_BASE_URL:
+    process.env.EXPO_PUBLIC_API_URL || 'https://api.esummit.ecellmnit.org/api/v1',
 
   /**
    * When true, all API calls are intercepted by the mock layer in
    * src/mocks and never reach the network.
    * Toggle this to false when connecting to the live backend.
    */
-  USE_MOCK_API: true,
+  USE_MOCK_API: process.env.EXPO_PUBLIC_USE_MOCK_API === 'true',
 
   // ─── App identity ─────────────────────────────────────────────────────
   /** Semver string sent in X-App-Version on every request. */

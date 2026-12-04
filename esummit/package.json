@@ -8,6 +8,7 @@
     "@react-native-async-storage/async-storage": "2.1.0",
     "@react-native-google-signin/google-signin": "^14.0.1",
     "@tanstack/react-query": "^5.64.2",
+    "axios": "^1.22.0",
     "expo": "~57.0.28",
     "expo-brightness": "~57.0.2",
     "expo-camera": "~57.0.6",
