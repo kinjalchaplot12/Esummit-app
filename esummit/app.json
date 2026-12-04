@@ -37,6 +37,14 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "cameraPermission": "E-Summit uses the camera to scan attendee passes at check-in.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "E-Summit needs access to your photos to let you set a profile picture."

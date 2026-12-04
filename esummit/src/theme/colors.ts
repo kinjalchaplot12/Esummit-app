@@ -15,6 +15,7 @@ export const palette = {
   muted: '#A89DB3',
   mint: '#7EE2A8',
   rose: '#FF9B9B',
+  amber: '#FFC46B',
   white: '#FFFFFF',
 } as const;
 
@@ -50,9 +51,13 @@ export const colors = {
   success: palette.mint,
   /** Logout / invalid scan / form errors. */
   danger: palette.rose,
+  /** Already-checked-in scan, caution states. */
+  warning: palette.amber,
 
   // Utility
   overlay: 'rgba(7, 4, 11, 0.6)',
+  /** Dimmed camera area around the scanner window. */
+  scanOverlay: 'rgba(7, 4, 11, 0.72)',
   /** Dark translucent pills / buttons laid over images (category badge, banner buttons). */
   glassDark: 'rgba(7, 4, 11, 0.55)',
   /** Lavender tint boxes behind menu icons (Profile). */
