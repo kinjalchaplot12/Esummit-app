@@ -14,7 +14,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Bookmark, Phone, Share2, type LucideIcon } from 'lucide-react-native';
-import { Button } from '../../src/components';
+import { Button, PressableScale } from '../../src/components';
 import { getEvent } from '../../src/data/placeholder';
 import { formatShortDate, initials } from '../../src/lib/format';
 import { selectIsBookmarked, useBookmarkStore } from '../../src/store/bookmarkStore';
@@ -189,14 +189,14 @@ export default function EventDetailScreen(): React.JSX.Element {
                 </Text>
                 <Text style={styles.coordinatorPhone}>{event.coordinator.phone}</Text>
               </View>
-              <Pressable
+              <PressableScale
                 onPress={call}
                 accessibilityRole="button"
                 accessibilityLabel={`Call ${event.coordinator.name}`}
-                style={({ pressed }) => [styles.callButton, pressed && styles.pressed]}
+                style={styles.callButton}
               >
                 <Phone size={18} color={colors.onPrimary} strokeWidth={2} />
-              </Pressable>
+              </PressableScale>
             </View>
           </View>
         </View>
@@ -240,12 +240,12 @@ function GlassButton({
   active?: boolean;
 }) {
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: active }}
-      style={({ pressed }) => [styles.glass, pressed && styles.pressed]}
+      style={styles.glass}
     >
       <Icon
         size={20}
@@ -253,7 +253,7 @@ function GlassButton({
         fill={active ? colors.accent : colors.transparent}
         strokeWidth={2}
       />
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -286,7 +286,6 @@ const GUTTER = spacing['3'];
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   missing: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing['4'] },
-  pressed: { opacity: 0.7 },
 
   // Banner
   banner: { justifyContent: 'space-between', overflow: 'hidden' },

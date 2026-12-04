@@ -10,7 +10,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Image, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
@@ -19,6 +19,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { MapPin } from 'lucide-react-native';
+import { PressableScale } from '../../components';
 import type { Venue } from '../../data/types';
 import { colors, durations, minTouchTarget, radius } from '../../theme';
 
@@ -216,7 +217,7 @@ function VenuePin({ x, y, selected, zoom, onPress, label }: VenuePinProps) {
     <Animated.View
       style={[styles.pinBox, { left: x - minTouchTarget / 2, top: y - minTouchTarget / 2 }, counterScale]}
     >
-      <Pressable
+      <PressableScale
         onPress={onPress}
         hitSlop={6}
         accessibilityRole="button"
@@ -237,7 +238,7 @@ function VenuePin({ x, y, selected, zoom, onPress, label }: VenuePinProps) {
             strokeWidth={2.25}
           />
         </View>
-      </Pressable>
+      </PressableScale>
     </Animated.View>
   );
 }

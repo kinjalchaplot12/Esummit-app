@@ -8,17 +8,9 @@
  */
 
 import React from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { colors, durations, fontFamily, fontSize, minTouchTarget, radius, spacing } from '../theme';
+import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { colors, fontFamily, fontSize, minTouchTarget, radius, spacing } from '../theme';
+import { PressableScale } from './PressableScale';
 
 export type ButtonVariant = 'primary' | 'white' | 'outline' | 'text';
 type Size = 'sm' | 'md' | 'lg';
@@ -38,8 +30,6 @@ export interface ButtonProps {
   labelColor?: string;
   style?: StyleProp<ViewStyle>;
 }
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const fg: Record<ButtonVariant, string> = {
   primary: colors.onPrimary,
@@ -62,19 +52,11 @@ export function Button({
   labelColor,
   style,
 }: ButtonProps): React.JSX.Element {
-  const scale = useSharedValue(1);
-  const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const isDisabled = disabled || loading;
 
   return (
-    <AnimatedPressable
+    <PressableScale
       onPress={onPress}
-      onPressIn={() => {
-        scale.value = withTiming(0.97, { duration: durations.fast });
-      }}
-      onPressOut={() => {
-        scale.value = withTiming(1, { duration: durations.fast });
-      }}
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
@@ -85,7 +67,6 @@ export function Button({
         sizeStyles[size],
         fullWidth && styles.fullWidth,
         isDisabled && styles.disabled,
-        animStyle,
         style,
       ]}
     >
@@ -100,7 +81,7 @@ export function Button({
           {rightIcon}
         </View>
       )}
-    </AnimatedPressable>
+    </PressableScale>
   );
 }
 

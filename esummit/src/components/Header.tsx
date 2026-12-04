@@ -5,13 +5,14 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useAuthStore, selectUser } from '../store/authStore';
 import { initials } from '../lib/format';
 import { colors, fontFamily, fontSize, minTouchTarget, screenPadding, spacing } from '../theme';
 import { Button } from './Button';
 import { LogoBox } from './LogoBox';
+import { PressableScale } from './PressableScale';
 
 export function Header() {
   const user = useAuthStore(selectUser);
@@ -19,7 +20,7 @@ export function Header() {
   return (
     <View style={styles.bar}>
       {user ? (
-        <Pressable
+        <PressableScale
           onPress={() => router.push('/(tabs)/profile')}
           accessibilityRole="button"
           accessibilityLabel={`Signed in as ${user.name}. Open profile`}
@@ -34,7 +35,7 @@ export function Header() {
               {user.name.split(' ')[0]}
             </Text>
           </View>
-        </Pressable>
+        </PressableScale>
       ) : (
         <Button label="Login" size="sm" onPress={() => router.push('/(auth)/login')} />
       )}

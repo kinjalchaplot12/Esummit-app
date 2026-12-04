@@ -6,6 +6,9 @@
  * 1. Load fonts (Space Grotesk + Inter via @expo-google-fonts)
  * 2. Restore the session via authService (fake for now — see src/features/auth)
  * 3. First launch → /onboarding; then hide splash
+ * 4. <EventReminders /> keeps a local notification 15 min before saved / registered events
+ *
+ * Transitions: pushed screens slide in from the right; auth / onboarding / tabs fade.
  */
 
 import React, { useEffect, useCallback } from 'react';
@@ -30,6 +33,7 @@ import {
 import { useAuthStore } from '../src/store/authStore';
 import { authService } from '../src/features/auth/authService';
 import { hasSeenIntro } from '../src/lib/introFlag';
+import { EventReminders } from '../src/features/reminders/EventReminders';
 import { colors } from '../src/theme';
 
 // Prevent the splash from auto-hiding before we're ready
@@ -93,18 +97,27 @@ function RootLayoutInner(): React.JSX.Element | null {
   return (
     <>
       <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-        <Stack.Screen name="(tabs)"         options={{ headerShown: false }} />
-        <Stack.Screen name="onboarding/index" options={{ headerShown: false, gestureEnabled: false }} />
-        <Stack.Screen name="(auth)"         options={{ headerShown: false }} />
-        <Stack.Screen name="event/[id]"     options={{ headerShown: false, animation: 'slide_from_right' }} />
-        <Stack.Screen name="speakers"       options={{ headerShown: false, animation: 'slide_from_right' }} />
-        <Stack.Screen name="sponsors"       options={{ headerShown: false, animation: 'slide_from_right' }} />
-        <Stack.Screen name="help"           options={{ headerShown: false, animation: 'slide_from_right' }} />
-        <Stack.Screen name="my-events"      options={{ headerShown: false, animation: 'slide_from_right' }} />
-        <Stack.Screen name="scanner"        options={{ headerShown: false, presentation: 'fullScreenModal' }} />
-        <Stack.Screen name="+not-found"     options={{ title: 'Not Found' }} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
+          animation: 'slide_from_right',
+          animationDuration: 280,
+          gestureEnabled: true,
+        }}
+      >
+        <Stack.Screen name="(tabs)"         options={{ animation: 'fade' }} />
+        <Stack.Screen name="onboarding/index" options={{ animation: 'fade', gestureEnabled: false }} />
+        <Stack.Screen name="(auth)"         options={{ animation: 'fade_from_bottom' }} />
+        <Stack.Screen name="event/[id]" />
+        <Stack.Screen name="speakers" />
+        <Stack.Screen name="sponsors" />
+        <Stack.Screen name="help" />
+        <Stack.Screen name="my-events" />
+        <Stack.Screen name="scanner"        options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="+not-found"     options={{ title: 'Not Found', animation: 'fade' }} />
       </Stack>
+      <EventReminders />
     </>
   );
 }

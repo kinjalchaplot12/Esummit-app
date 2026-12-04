@@ -5,10 +5,10 @@
  */
 
 import React from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { ChevronRight, MapPin, Navigation } from 'lucide-react-native';
-import { Button } from '../../components';
+import { Button, PressableScale } from '../../components';
 import type { SummitEvent, Venue } from '../../data/types';
 import { colors, fontFamily, fontSize, minTouchTarget, radius, spacing } from '../../theme';
 
@@ -49,7 +49,7 @@ export function VenueCard({ venue, events }: VenueCardProps) {
     <View style={styles.card}>
       <View style={styles.head}>
         <View style={styles.headText}>
-          <Text style={styles.name} numberOfLines={1} accessibilityRole="header">
+          <Text style={styles.name} numberOfLines={2} accessibilityRole="header">
             {venue.name}
           </Text>
           <Text style={styles.count}>{eventsHereLabel(events.length)}</Text>
@@ -71,12 +71,12 @@ export function VenueCard({ venue, events }: VenueCardProps) {
           nestedScrollEnabled
         >
           {events.map((e) => (
-            <Pressable
+            <PressableScale
               key={e.id}
               onPress={() => router.push(`/event/${e.id}`)}
               accessibilityRole="button"
               accessibilityLabel={`${e.name}, Day ${e.day}, ${e.startTime} to ${e.endTime}`}
-              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+              style={styles.row}
             >
               <View style={styles.dayBox}>
                 <Text style={styles.dayLabel}>DAY</Text>
@@ -91,7 +91,7 @@ export function VenueCard({ venue, events }: VenueCardProps) {
                 </Text>
               </View>
               <ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />
-            </Pressable>
+            </PressableScale>
           ))}
         </ScrollView>
       ) : (
@@ -136,7 +136,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing['2'],
     paddingHorizontal: spacing['3'],
   },
-  rowPressed: { opacity: 0.7 },
   dayBox: {
     width: 40,
     height: 40,

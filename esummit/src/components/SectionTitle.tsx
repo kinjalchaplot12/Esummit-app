@@ -1,9 +1,10 @@
 /** SectionTitle — section heading with an optional "See all" action on the right. */
 
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
 import { colors, fontFamily, fontSize, minTouchTarget, spacing } from '../theme';
+import { PressableScale } from './PressableScale';
 
 interface SectionTitleProps {
   title: string;
@@ -23,7 +24,7 @@ export function SectionTitle({ title, subtitle, actionLabel, onActionPress, styl
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       </View>
       {actionLabel && onActionPress ? (
-        <Pressable
+        <PressableScale
           onPress={onActionPress}
           accessibilityRole="button"
           accessibilityLabel={`${actionLabel}: ${title}`}
@@ -31,7 +32,7 @@ export function SectionTitle({ title, subtitle, actionLabel, onActionPress, styl
         >
           <Text style={styles.actionLabel}>{actionLabel}</Text>
           <ChevronRight size={16} color={colors.accent} strokeWidth={2} />
-        </Pressable>
+        </PressableScale>
       ) : null}
     </View>
   );

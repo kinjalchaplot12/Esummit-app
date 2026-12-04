@@ -16,7 +16,6 @@ export const palette = {
   mint: '#7EE2A8',
   rose: '#FF9B9B',
   amber: '#FFC46B',
-  white: '#FFFFFF',
 } as const;
 
 export const colors = {
@@ -44,7 +43,8 @@ export const colors = {
   onAccent: palette.black,
   /** Text on white buttons. */
   onWhite: palette.black,
-  white: palette.white,
+  /** "White" fills (logo box, white buttons) use Bright Snow so they stay on-palette. */
+  white: palette.brightSnow,
 
   // Status
   /** LIVE / Active / valid scan. */
@@ -60,6 +60,8 @@ export const colors = {
   scanOverlay: 'rgba(7, 4, 11, 0.72)',
   /** Dark translucent pills / buttons laid over images (category badge, banner buttons). */
   glassDark: 'rgba(7, 4, 11, 0.55)',
+  /** Rose tint behind the icon on error states. */
+  dangerTint: 'rgba(255, 155, 155, 0.12)',
   /** Lavender tint boxes behind menu icons (Profile). */
   accentTint: 'rgba(216, 210, 220, 0.12)',
   /** Faint decorative circles on image placeholders. */

@@ -17,6 +17,8 @@ export default function TabsLayout(): React.JSX.Element {
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: colors.background },
+        // Cross-fade between tabs instead of a hard cut.
+        animation: 'fade',
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home', tabBarAccessibilityLabel: 'Home tab' }} />

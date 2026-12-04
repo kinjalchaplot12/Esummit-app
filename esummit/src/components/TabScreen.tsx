@@ -2,10 +2,11 @@
  * TabScreen — shell for the five main tabs: safe area, Header, and a
  * scroll view padded so content clears the floating tab bar.
  * Pass `header` to replace the default Header (e.g. Profile's title + logo bar).
+ * Pass `onRefresh` (+ `refreshing`) to enable pull-to-refresh.
  */
 
 import React from 'react';
-import { ScrollView, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, screenPadding, tabBarClearance } from '../theme';
 import { Header } from './Header';
@@ -14,9 +15,11 @@ interface TabScreenProps {
   children: React.ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
   header?: React.ReactNode;
+  refreshing?: boolean;
+  onRefresh?: () => void;
 }
 
-export function TabScreen({ children, contentStyle, header }: TabScreenProps) {
+export function TabScreen({ children, contentStyle, header, refreshing = false, onRefresh }: TabScreenProps) {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       {header ?? <Header />}
@@ -24,6 +27,19 @@ export function TabScreen({ children, contentStyle, header }: TabScreenProps) {
         contentContainerStyle={[styles.content, contentStyle]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              // iOS spinner
+              tintColor={colors.accent}
+              // Android spinner + disc
+              colors={[colors.primary]}
+              progressBackgroundColor={colors.card}
+            />
+          ) : undefined
+        }
       >
         {children}
       </ScrollView>

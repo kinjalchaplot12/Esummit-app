@@ -8,9 +8,9 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Check } from 'lucide-react-native';
-import { Button, TabScreen } from '../../src/components';
+import { Button, Skeleton, TabScreen } from '../../src/components';
 import { passTiers, summit } from '../../src/data/placeholder';
 import type { PassTier } from '../../src/data/types';
 import { PassCard } from '../../src/features/passes/PassCard';
@@ -44,7 +44,10 @@ export default function PassesScreen(): React.JSX.Element {
       </Text>
 
       {!hydrated ? (
-        <ActivityIndicator color={colors.accent} style={styles.loading} />
+        <View style={styles.loading} accessible accessibilityLabel="Loading passes" accessibilityRole="progressbar">
+          <Skeleton height={220} borderRadius={radius.card} />
+          <Skeleton height={220} borderRadius={radius.card} />
+        </View>
       ) : pass ? (
         <>
           <PassCard pass={pass} summitName={summit.name} />
@@ -102,7 +105,7 @@ const styles = StyleSheet.create({
   content: { gap: spacing['4'] },
   title: { fontFamily: fontFamily.heading, fontSize: fontSize['3xl'], color: colors.text },
   subtitle: { fontFamily: fontFamily.body, fontSize: fontSize.base, color: colors.textMuted, marginTop: -spacing['2'] },
-  loading: { marginTop: spacing['10'] },
+  loading: { gap: spacing['4'] },
   tier: {
     backgroundColor: colors.card,
     borderColor: colors.cardBorder,

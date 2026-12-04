@@ -5,11 +5,12 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { CalendarDays, House, MapPin, Ticket, User, type LucideIcon } from 'lucide-react-native';
 import { colors, fontFamily, fontSize, radius, shadow, spacing, tabBar } from '../theme';
+import { PressableScale } from './PressableScale';
 
 /** Route name → icon. Keys must match files in app/(tabs). */
 const ICONS: Record<string, LucideIcon> = {
@@ -41,7 +42,7 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
           };
 
           return (
-            <Pressable
+            <PressableScale
               key={route.key}
               onPress={onPress}
               onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
@@ -60,7 +61,7 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
               <Text numberOfLines={1} style={[styles.label, focused && styles.labelActive]}>
                 {label}
               </Text>
-            </Pressable>
+            </PressableScale>
           );
         })}
       </View>

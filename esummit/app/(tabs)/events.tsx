@@ -3,15 +3,27 @@
  *   Header (from TabScreen), "Events" title, search (name / venue)
  *   Day tabs: Day 1 / Day 2 / Day 3 with dates (selected = primary)
  *   2-column grid of square EventCards → /event/[id]
+ *   Skeleton grid while loading, empty / error states, pull-to-refresh.
  */
 
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Search, X } from 'lucide-react-native';
-import { EventCard, Input, SegmentedTabs, TabScreen, type SegmentOption } from '../../src/components';
-import { events, summit } from '../../src/data/placeholder';
+import { CalendarX2, Search, SearchX, X } from 'lucide-react-native';
+import {
+  EmptyState,
+  ErrorState,
+  EventCard,
+  EventGridSkeleton,
+  Input,
+  SegmentedTabs,
+  TabScreen,
+  type SegmentOption,
+} from '../../src/components';
+import { summit } from '../../src/data/placeholder';
+import { useEventsQuery } from '../../src/data/queries';
 import type { SummitDay } from '../../src/data/types';
 import { formatDayMonth } from '../../src/lib/format';
+import { usePullToRefresh } from '../../src/lib/usePullToRefresh';
 import { colors, fontFamily, fontSize, spacing } from '../../src/theme';
 
 const DAY_OPTIONS: SegmentOption<SummitDay>[] = summit.days.map((d, i) => ({
@@ -25,17 +37,49 @@ const GUTTER = spacing['3'];
 export default function EventsScreen(): React.JSX.Element {
   const [day, setDay] = useState<SummitDay>(1);
   const [query, setQuery] = useState('');
+  const { data: events, isPending, isError, refetch } = useEventsQuery();
+  const { refreshing, onRefresh } = usePullToRefresh(refetch);
 
+  const trimmed = query.trim();
   const list = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return events
+    const q = trimmed.toLowerCase();
+    return (events ?? [])
       .filter((e) => e.day === day)
       .filter((e) => !q || e.name.toLowerCase().includes(q) || e.venue.toLowerCase().includes(q))
       .sort((a, b) => a.startTime.localeCompare(b.startTime));
-  }, [day, query]);
+  }, [events, day, trimmed]);
+
+  let body: React.ReactNode;
+  if (isPending) {
+    body = <EventGridSkeleton count={6} />;
+  } else if (isError) {
+    body = <ErrorState title="Could not load events" onRetry={() => void refetch()} />;
+  } else if (list.length === 0) {
+    body = trimmed ? (
+      <EmptyState
+        icon={SearchX}
+        title="No events found"
+        message={`Nothing on Day ${day} matches “${trimmed}”. Try another name or venue.`}
+        actionLabel="Clear search"
+        onAction={() => setQuery('')}
+      />
+    ) : (
+      <EmptyState icon={CalendarX2} title="No events found" message={`Nothing is scheduled for Day ${day} yet.`} />
+    );
+  } else {
+    body = (
+      <View style={styles.grid}>
+        {list.map((e) => (
+          <View key={e.id} style={styles.cell}>
+            <EventCard event={e} />
+          </View>
+        ))}
+      </View>
+    );
+  }
 
   return (
-    <TabScreen contentStyle={styles.content}>
+    <TabScreen contentStyle={styles.content} refreshing={refreshing} onRefresh={onRefresh}>
       <Text style={styles.title} accessibilityRole="header">
         Events
       </Text>
@@ -65,19 +109,7 @@ export default function EventsScreen(): React.JSX.Element {
 
       <SegmentedTabs options={DAY_OPTIONS} value={day} onChange={setDay} />
 
-      {list.length > 0 ? (
-        <View style={styles.grid}>
-          {list.map((e) => (
-            <View key={e.id} style={styles.cell}>
-              <EventCard event={e} />
-            </View>
-          ))}
-        </View>
-      ) : (
-        <Text style={styles.empty}>
-          {query.trim() ? `No events on Day ${day} match “${query.trim()}”.` : `No events on Day ${day} yet.`}
-        </Text>
-      )}
+      {body}
     </TabScreen>
   );
 }
@@ -88,11 +120,4 @@ const styles = StyleSheet.create({
   // 12px gutter: 6px padding per cell, cancelled at the outer edges.
   grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -GUTTER / 2 },
   cell: { width: '50%', padding: GUTTER / 2 },
-  empty: {
-    fontFamily: fontFamily.body,
-    fontSize: fontSize.base,
-    color: colors.textMuted,
-    textAlign: 'center',
-    marginTop: spacing['8'],
-  },
 });

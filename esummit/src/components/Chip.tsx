@@ -5,8 +5,9 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { colors, fontFamily, fontSize, minTouchTarget, radius, spacing } from '../theme';
+import { PressableScale } from './PressableScale';
 
 interface ChipProps {
   label: string;
@@ -19,7 +20,7 @@ interface ChipProps {
 export function Chip({ label, selected = false, onPress, icon, tone = 'primary' }: ChipProps) {
   const selectedFg = tone === 'white' ? colors.onWhite : colors.onPrimary;
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
@@ -30,7 +31,7 @@ export function Chip({ label, selected = false, onPress, icon, tone = 'primary' 
       <Text style={[styles.label, { color: selected ? selectedFg : colors.textMuted }]}>
         {label}
       </Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 

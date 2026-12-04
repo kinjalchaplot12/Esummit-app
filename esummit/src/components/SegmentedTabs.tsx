@@ -4,8 +4,9 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, fontFamily, fontSize, minTouchTarget, radius, spacing } from '../theme';
+import { PressableScale } from './PressableScale';
 
 export interface SegmentOption<T extends string | number> {
   value: T;
@@ -32,7 +33,7 @@ export function SegmentedTabs<T extends string | number>({
       {options.map((o) => {
         const active = o.value === value;
         return (
-          <Pressable
+          <PressableScale
             key={String(o.value)}
             onPress={() => onChange(o.value)}
             accessibilityRole="tab"
@@ -48,7 +49,7 @@ export function SegmentedTabs<T extends string | number>({
                 {o.sublabel}
               </Text>
             ) : null}
-          </Pressable>
+          </PressableScale>
         );
       })}
     </View>

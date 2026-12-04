@@ -15,12 +15,25 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft } from 'lucide-react-native';
-import { Badge, Chip, IconButton, LogoBox, SegmentedTabs, type SegmentOption } from '../src/components';
-import { getEvent, pastSpeakers, speakers } from '../src/data/placeholder';
+import { ArrowLeft, History, Mic } from 'lucide-react-native';
+import {
+  Badge,
+  Chip,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  LogoBox,
+  PressableScale,
+  SegmentedTabs,
+  Skeleton,
+  SpeakerGridSkeleton,
+  type SegmentOption,
+} from '../src/components';
+import { getEvent } from '../src/data/placeholder';
+import { usePastSpeakersQuery, useSpeakersQuery } from '../src/data/queries';
 import type { PastSpeaker, Speaker, SpeakerCategory } from '../src/data/types';
 import { initials } from '../src/lib/format';
 import { colors, fontFamily, fontSize, radius, screenPadding, spacing } from '../src/theme';
@@ -34,8 +47,6 @@ const TAB_OPTIONS: SegmentOption<Tab>[] = [
 ];
 
 const CATEGORY_FILTERS: CategoryFilter[] = ['All', 'Founders', 'Investors', 'Industry'];
-
-const PAST_YEARS = Array.from(new Set(pastSpeakers.map((s) => s.year))).sort((a, b) => b - a);
 
 const GUTTER = spacing['3'];
 
@@ -72,12 +83,46 @@ export default function SpeakersScreen(): React.JSX.Element {
 
 function ThisYear() {
   const [filter, setFilter] = useState<CategoryFilter>('All');
+  const { data: speakers, isPending, isError, refetch } = useSpeakersQuery();
 
   const { keynote, rest } = useMemo(() => {
-    const list = filter === 'All' ? speakers : speakers.filter((s) => s.category === filter);
+    const all = speakers ?? [];
+    const list = filter === 'All' ? all : all.filter((s) => s.category === filter);
     const featured = list.find((s) => s.isKeynote) ?? null;
     return { keynote: featured, rest: list.filter((s) => s !== featured) };
-  }, [filter]);
+  }, [filter, speakers]);
+
+  let body: React.ReactNode;
+  if (isPending) {
+    body = <SpeakerGridSkeleton />;
+  } else if (isError) {
+    body = <ErrorState title="Could not load speakers" onRetry={() => void refetch()} />;
+  } else if (!keynote && rest.length === 0) {
+    body = (
+      <EmptyState
+        icon={Mic}
+        title="No speakers here yet"
+        message={filter === 'All' ? 'Speakers will be announced soon.' : `No ${filter.toLowerCase()} announced yet.`}
+        actionLabel={filter === 'All' ? undefined : 'Show all speakers'}
+        onAction={filter === 'All' ? undefined : () => setFilter('All')}
+      />
+    );
+  } else {
+    body = (
+      <>
+        {keynote ? <KeynoteCard speaker={keynote} /> : null}
+        {rest.length > 0 ? (
+          <View style={styles.grid}>
+            {rest.map((s) => (
+              <View key={s.id} style={styles.cell}>
+                <SpeakerCard speaker={s} />
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </>
+    );
+  }
 
   return (
     <>
@@ -87,19 +132,7 @@ function ThisYear() {
         ))}
       </ScrollView>
 
-      {keynote ? <KeynoteCard speaker={keynote} /> : null}
-
-      {rest.length > 0 ? (
-        <View style={styles.grid}>
-          {rest.map((s) => (
-            <View key={s.id} style={styles.cell}>
-              <SpeakerCard speaker={s} />
-            </View>
-          ))}
-        </View>
-      ) : null}
-
-      {!keynote && rest.length === 0 ? <Text style={styles.empty}>No speakers in this category yet.</Text> : null}
+      {body}
     </>
   );
 }
@@ -107,11 +140,11 @@ function ThisYear() {
 function KeynoteCard({ speaker }: { speaker: Speaker }) {
   const time = sessionLabel(speaker);
   return (
-    <Pressable
+    <PressableScale
       onPress={() => openSession(speaker)}
       accessibilityRole="button"
       accessibilityLabel={`Keynote: ${speaker.name}, ${speaker.role}, ${time}. Open session`}
-      style={({ pressed }) => [styles.keynote, pressed && styles.pressed]}
+      style={styles.keynote}
     >
       <View style={styles.keynoteCircle} />
       <Avatar name={speaker.name} photo={speaker.photo} size={72} style={styles.keynoteAvatar} />
@@ -124,18 +157,18 @@ function KeynoteCard({ speaker }: { speaker: Speaker }) {
           {speaker.role} · {time}
         </Text>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
 function SpeakerCard({ speaker }: { speaker: Speaker }) {
   const time = sessionLabel(speaker);
   return (
-    <Pressable
+    <PressableScale
       onPress={() => openSession(speaker)}
       accessibilityRole="button"
       accessibilityLabel={`${speaker.name}, ${speaker.role}, ${time}. Open session`}
-      style={({ pressed }) => [styles.speakerCard, pressed && styles.pressed]}
+      style={styles.speakerCard}
     >
       <Avatar name={speaker.name} photo={speaker.photo} size={72} style={styles.ringed} />
       <Text style={styles.speakerName} numberOfLines={2}>
@@ -144,8 +177,10 @@ function SpeakerCard({ speaker }: { speaker: Speaker }) {
       <Text style={styles.speakerRole} numberOfLines={2}>
         {speaker.role}
       </Text>
-      <Text style={styles.speakerTime}>{time}</Text>
-    </Pressable>
+      <Text style={styles.speakerTime} numberOfLines={1}>
+        {time}
+      </Text>
+    </PressableScale>
   );
 }
 
@@ -153,13 +188,36 @@ function SpeakerCard({ speaker }: { speaker: Speaker }) {
 
 function Past() {
   const [year, setYear] = useState<number | 'all'>('all');
+  const { data: pastSpeakers, isPending, isError, refetch } = usePastSpeakersQuery();
+
+  const years = useMemo(
+    () => Array.from(new Set((pastSpeakers ?? []).map((s) => s.year))).sort((a, b) => b - a),
+    [pastSpeakers],
+  );
   const list = useMemo(
     () =>
-      (year === 'all' ? pastSpeakers : pastSpeakers.filter((s) => s.year === year))
-        .slice()
+      (pastSpeakers ?? [])
+        .filter((s) => year === 'all' || s.year === year)
         .sort((a, b) => b.year - a.year),
-    [year],
+    [year, pastSpeakers],
   );
+
+  let body: React.ReactNode;
+  if (isPending) {
+    body = [0, 1, 2].map((i) => <Skeleton key={i} height={90} borderRadius={radius.card} />);
+  } else if (isError) {
+    body = <ErrorState title="Could not load past speakers" onRetry={() => void refetch()} />;
+  } else if (list.length === 0) {
+    body = (
+      <EmptyState
+        icon={History}
+        title="No past speakers"
+        message={year === 'all' ? 'Past editions will show up here.' : `No speakers recorded for ${year}.`}
+      />
+    );
+  } else {
+    body = list.map((s) => <PastCard key={s.id} speaker={s} />);
+  }
 
   return (
     <>
@@ -169,16 +227,12 @@ function Past() {
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         <Chip label="All years" tone="white" selected={year === 'all'} onPress={() => setYear('all')} />
-        {PAST_YEARS.map((y) => (
+        {years.map((y) => (
           <Chip key={y} label={String(y)} tone="white" selected={year === y} onPress={() => setYear(y)} />
         ))}
       </ScrollView>
 
-      {list.length > 0 ? (
-        list.map((s) => <PastCard key={s.id} speaker={s} />)
-      ) : (
-        <Text style={styles.empty}>No past speakers for this year.</Text>
-      )}
+      {body}
     </>
   );
 }
@@ -250,14 +304,6 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: screenPadding, paddingBottom: spacing['10'], gap: spacing['4'] },
   title: { fontFamily: fontFamily.heading, fontSize: fontSize['3xl'], color: colors.text },
   chips: { gap: spacing['2'], paddingVertical: 3 },
-  pressed: { opacity: 0.8 },
-  empty: {
-    fontFamily: fontFamily.body,
-    fontSize: fontSize.base,
-    color: colors.textMuted,
-    textAlign: 'center',
-    marginTop: spacing['6'],
-  },
 
   // Keynote
   keynote: {

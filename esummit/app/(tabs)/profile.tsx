@@ -11,7 +11,7 @@
  */
 
 import React, { useEffect } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import {
   Award,
@@ -25,7 +25,7 @@ import {
   ScanLine,
   type LucideIcon,
 } from 'lucide-react-native';
-import { Badge, Button, LogoBox, TabScreen } from '../../src/components';
+import { Badge, Button, LogoBox, PressableScale, TabScreen } from '../../src/components';
 import { initials } from '../../src/lib/format';
 import { selectHasScanner, selectUser, useAuthStore } from '../../src/store/authStore';
 import { useBookmarkStore } from '../../src/store/bookmarkStore';
@@ -118,14 +118,14 @@ function SignedIn() {
           </Text>
           <Badge label={pass ? pass.tierName : 'No pass yet'} tone={pass ? 'primary' : 'neutral'} style={styles.passBadge} />
         </View>
-        <Pressable
+        <PressableScale
           onPress={() => router.push('/(tabs)/passes')}
           accessibilityRole="button"
           accessibilityLabel={pass ? 'Show my pass QR code' : 'Get a pass'}
-          style={({ pressed }) => [styles.qrButton, pressed && styles.pressed]}
+          style={styles.qrButton}
         >
           <QrCode size={22} color={colors.onWhite} strokeWidth={2} />
-        </Pressable>
+        </PressableScale>
       </View>
 
       <View style={styles.stats}>
@@ -174,18 +174,18 @@ function MenuRow({
   last: boolean;
 }) {
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.row, !last && styles.rowDivider, pressed && styles.pressed]}
+      style={[styles.row, !last && styles.rowDivider]}
     >
       <View style={styles.rowIcon}>
         <Icon size={18} color={colors.accent} strokeWidth={2} />
       </View>
       <Text style={styles.rowLabel}>{label}</Text>
       <ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -243,7 +243,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pressed: { opacity: 0.7 },
 
   stats: { flexDirection: 'row', gap: spacing['3'] },
   stat: {

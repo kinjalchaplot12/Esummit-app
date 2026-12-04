@@ -8,7 +8,7 @@
  */
 
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -26,6 +26,7 @@ import type { EventCategory, SummitEvent } from '../data/types';
 import { cardScrim, colors, fontFamily, fontSize, radius, spacing } from '../theme';
 import { Badge } from './Badge';
 import { ImagePlaceholder } from './ImagePlaceholder';
+import { PressableScale } from './PressableScale';
 
 export const categoryIcons: Record<EventCategory, LucideIcon> = {
   Competition: Trophy,
@@ -55,16 +56,11 @@ export function EventCard({ event, size, status, onPress, style }: EventCardProp
   const prize = event.prizePool ? ` Prize pool ${event.prizePool}.` : '';
 
   return (
-    <Pressable
+    <PressableScale
       onPress={handlePress}
       accessibilityRole="button"
       accessibilityLabel={`${statusPrefix}${event.name}. ${event.category}. ${event.startTime} at ${event.venue}.${prize}`}
-      style={({ pressed }) => [
-        styles.card,
-        size ? { width: size, height: size } : styles.fill,
-        pressed && styles.pressed,
-        style,
-      ]}
+      style={[styles.card, size ? { width: size, height: size } : styles.fill, style]}
     >
       {event.image ? (
         <Image source={{ uri: event.image }} style={StyleSheet.absoluteFill} resizeMode="cover" />
@@ -116,7 +112,7 @@ export function EventCard({ event, size, status, onPress, style }: EventCardProp
           </Text>
         </View>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -128,10 +124,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   fill: { width: '100%', aspectRatio: 1 },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  // Wraps on narrow cards (small phones): the prize pill drops to its own line,
+  // still right-aligned, instead of truncating the category.
   topRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexWrap: 'wrap',
     alignItems: 'flex-start',
     gap: spacing['1'],
     padding: 10,
@@ -154,6 +151,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
     flexShrink: 0,
+    marginLeft: 'auto',
     backgroundColor: colors.white,
     borderRadius: radius.pill,
     paddingHorizontal: 7,

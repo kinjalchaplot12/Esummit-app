@@ -1,9 +1,10 @@
 /** IconButton — 44px circular button for back / close / utility actions. */
 
 import React from 'react';
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { colors, minTouchTarget } from '../theme';
+import { PressableScale } from './PressableScale';
 
 interface IconButtonProps {
   icon: LucideIcon;
@@ -14,14 +15,14 @@ interface IconButtonProps {
 
 export function IconButton({ icon: Icon, onPress, accessibilityLabel, style }: IconButtonProps) {
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed, style]}
+      style={[styles.button, style]}
     >
       <Icon size={20} color={colors.text} strokeWidth={2} />
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -34,5 +35,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pressed: { opacity: 0.7 },
 });
