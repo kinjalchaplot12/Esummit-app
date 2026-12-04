@@ -1,26 +1,76 @@
 /**
- * Passes — /passes (PLACEHOLDER LAYOUT: replaced when the Passes screen spec arrives)
+ * Passes — /passes
+ *   No pass:  tier cards (name, price, what's included) + "Get pass" (fake purchase for now)
+ *   Has pass: PassCard (gradient, QR, holder, pass ID) + "Your pass includes"
+ *
+ * The pass is cached in AsyncStorage (passStore) and the QR is drawn on-device,
+ * so it works offline. Brightness goes to full while the QR is on screen.
  */
 
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Check } from 'lucide-react-native';
 import { Button, TabScreen } from '../../src/components';
 import { passTiers, summit } from '../../src/data/placeholder';
+import type { PassTier } from '../../src/data/types';
+import { PassCard } from '../../src/features/passes/PassCard';
+import { PassIncludes } from '../../src/features/passes/PassIncludes';
+import { useMaxBrightness } from '../../src/features/passes/useMaxBrightness';
 import { formatPrice } from '../../src/lib/format';
-import { colors, fontFamily, fontSize, passGradient, radius, spacing } from '../../src/theme';
+import { selectUser, useAuthStore } from '../../src/store/authStore';
+import {
+  selectPass,
+  selectPassHydrated,
+  selectPurchasing,
+  usePassStore,
+} from '../../src/store/passStore';
+import { colors, fontFamily, fontSize, radius, spacing } from '../../src/theme';
 
 export default function PassesScreen(): React.JSX.Element {
+  const pass = usePassStore(selectPass);
+  const hydrated = usePassStore(selectPassHydrated);
+  const hydrate = usePassStore((s) => s.hydrate);
+
+  useEffect(() => {
+    void hydrate();
+  }, [hydrate]);
+
+  useMaxBrightness(pass !== null);
+
   return (
     <TabScreen contentStyle={styles.content}>
-      <Text style={styles.title}>Passes</Text>
+      <Text style={styles.title} accessibilityRole="header">
+        {pass ? 'My Pass' : 'Passes'}
+      </Text>
 
-      <LinearGradient {...passGradient} style={styles.pass}>
-        <Text style={styles.passLabel}>{summit.name}</Text>
-        <Text style={styles.passName}>Your pass will appear here</Text>
-      </LinearGradient>
+      {!hydrated ? (
+        <ActivityIndicator color={colors.accent} style={styles.loading} />
+      ) : pass ? (
+        <>
+          <PassCard pass={pass} summitName={summit.name} />
+          <PassIncludes items={pass.includes} />
+        </>
+      ) : (
+        <TierList />
+      )}
+    </TabScreen>
+  );
+}
 
+function TierList() {
+  const user = useAuthStore(selectUser);
+  const purchasing = usePassStore(selectPurchasing);
+  const purchase = usePassStore((s) => s.purchase);
+  const [buyingId, setBuyingId] = useState<string | null>(null);
+
+  const buy = (tier: PassTier) => {
+    setBuyingId(tier.id);
+    void purchase(tier, user?.name ?? 'Guest Attendee').finally(() => setBuyingId(null));
+  };
+
+  return (
+    <>
+      <Text style={styles.subtitle}>Pick a pass to get into the summit.</Text>
       {passTiers.map((t) => (
         <View key={t.id} style={styles.tier}>
           <View style={styles.tierTop}>
@@ -29,23 +79,30 @@ export default function PassesScreen(): React.JSX.Element {
           </View>
           {t.includes.map((line) => (
             <View key={line} style={styles.include}>
-              <Check size={16} color={colors.success} strokeWidth={2} />
+              <Check size={16} color={colors.accent} strokeWidth={2.5} />
               <Text style={styles.includeText}>{line}</Text>
             </View>
           ))}
-          <Button label="Get pass" variant="outline" onPress={() => undefined} fullWidth style={styles.cta} />
+          <Button
+            label="Get pass"
+            accessibilityLabel={`Get ${t.name}, ${formatPrice(t.price)}`}
+            onPress={() => buy(t)}
+            loading={buyingId === t.id}
+            disabled={purchasing && buyingId !== t.id}
+            fullWidth
+            style={styles.cta}
+          />
         </View>
       ))}
-    </TabScreen>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   content: { gap: spacing['4'] },
   title: { fontFamily: fontFamily.heading, fontSize: fontSize['3xl'], color: colors.text },
-  pass: { borderRadius: radius.cardLg, padding: spacing['6'], minHeight: 180, justifyContent: 'flex-end' },
-  passLabel: { fontFamily: fontFamily.bodyMedium, fontSize: fontSize.sm, color: colors.onPrimary },
-  passName: { fontFamily: fontFamily.heading, fontSize: fontSize['2xl'], color: colors.onPrimary, marginTop: spacing['1'] },
+  subtitle: { fontFamily: fontFamily.body, fontSize: fontSize.base, color: colors.textMuted, marginTop: -spacing['2'] },
+  loading: { marginTop: spacing['10'] },
   tier: {
     backgroundColor: colors.card,
     borderColor: colors.cardBorder,
@@ -55,9 +112,9 @@ const styles = StyleSheet.create({
     gap: spacing['2'],
   },
   tierTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: spacing['1'] },
-  tierName: { fontFamily: fontFamily.heading, fontSize: fontSize.xl, color: colors.text },
+  tierName: { flex: 1, fontFamily: fontFamily.heading, fontSize: fontSize.xl, color: colors.text },
   price: { fontFamily: fontFamily.heading, fontSize: fontSize.xl, color: colors.accent },
   include: { flexDirection: 'row', alignItems: 'center', gap: spacing['2'] },
-  includeText: { fontFamily: fontFamily.body, fontSize: fontSize.base, color: colors.textMuted },
+  includeText: { flex: 1, fontFamily: fontFamily.body, fontSize: fontSize.base, color: colors.textMuted },
   cta: { marginTop: spacing['3'] },
 });

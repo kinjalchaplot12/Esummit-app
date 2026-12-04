@@ -57,6 +57,9 @@ export const colors = {
   glassDark: 'rgba(7, 4, 11, 0.55)',
   /** Faint decorative circles on image placeholders. */
   faintCircle: 'rgba(216, 210, 220, 0.08)',
+  /** Secondary text and the dashed divider on the pass gradient. */
+  passMuted: 'rgba(250, 250, 250, 0.72)',
+  passDivider: 'rgba(250, 250, 250, 0.35)',
   transparent: 'transparent',
 } as const;
 
