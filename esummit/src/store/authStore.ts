@@ -11,6 +11,7 @@ import { create } from 'zustand';
 import type { User, UserSummary } from '../lib/schemas';
 import { saveToken, saveTokens, clearTokens } from '../lib/secureStorage';
 import { onUnauthorized } from '../api/client';
+import { authService } from '../features/auth/authService';
 
 interface AuthState {
   user: User | null;
@@ -57,7 +58,7 @@ export const useAuthStore = create<AuthState>((set) => {
     },
 
     logout: async () => {
-      await clearTokens();
+      await Promise.all([clearTokens(), authService.logout().catch(() => undefined)]);
       set({ user: null });
     },
 
@@ -69,7 +70,13 @@ export const useAuthStore = create<AuthState>((set) => {
 export const selectUser           = (s: AuthState) => s.user;
 export const selectIsLoading      = (s: AuthState) => s.isLoading;
 export const selectIsLoggedIn     = (s: AuthState) => s.user !== null;
+/**
+ * Volunteers and admins can scan passes. There is no VOLUNTEER role in the backend
+ * enum yet (app spec §6), so the volunteer tag arrives as `features.scanner`.
+ */
 export const selectHasScanner     = (s: AuthState) =>
-  s.user?.role === 'ADMIN' || s.user?.role === 'EDITOR' || s.user?.features?.scanner === true;
+  s.user?.role === 'ADMIN' ||
+  s.user?.roles?.includes('ADMIN') === true ||
+  s.user?.features?.scanner === true;
 export const selectOnboardingDone = (s: AuthState) => s.user?.onboardingCompleted === true;
 export const selectEmailVerified  = (s: AuthState) => !!s.user?.emailVerified;

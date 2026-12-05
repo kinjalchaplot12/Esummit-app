@@ -1,173 +1,119 @@
 /**
- * Button — primary, secondary, and text variants.
- *
- * Design rules (spec §3.3): real hierarchy, no emoji, Lucide icons only.
- * The loading state replaces children with a spinner so width stays stable.
+ * Button — always a pill.
+ *   primary  Rebecca Purple fill, white text (main action)
+ *   white    white fill, black text (e.g. "Continue with Google", actions on purple cards)
+ *   outline  transparent with a border (secondary action)
+ *   text     no background (low-emphasis, e.g. "Skip")
+ * `loading` swaps the label for a spinner without changing the width.
  */
 
 import React from 'react';
-import {
-  TouchableOpacity,
-  Text,
-  ActivityIndicator,
-  StyleSheet,
-  ViewStyle,
-  TextStyle,
-  View,
-  AccessibilityRole,
-} from 'react-native';
-import { colors, typography, spacing, radii, durations } from '../theme';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-} from 'react-native-reanimated';
+import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { colors, fontFamily, fontSize, minTouchTarget, radius, spacing } from '../theme';
+import { PressableScale } from './PressableScale';
 
-type Variant = 'primary' | 'secondary' | 'text' | 'danger';
-type Size    = 'sm' | 'md' | 'lg';
+export type ButtonVariant = 'primary' | 'white' | 'outline' | 'text';
+type Size = 'sm' | 'md' | 'lg';
 
-interface ButtonProps {
+export interface ButtonProps {
   label: string;
   onPress: () => void;
-  variant?:   Variant;
-  size?:      Size;
-  disabled?:  boolean;
-  loading?:   boolean;
+  variant?: ButtonVariant;
+  size?: Size;
+  disabled?: boolean;
+  loading?: boolean;
   fullWidth?: boolean;
   accessibilityLabel?: string;
-  leftIcon?:  React.ReactNode;
+  leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
-  style?:     ViewStyle;
+  /** Overrides the variant's label color (e.g. danger "Log out"). */
+  labelColor?: string;
+  style?: StyleProp<ViewStyle>;
 }
 
-const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
+const fg: Record<ButtonVariant, string> = {
+  primary: colors.onPrimary,
+  white: colors.onWhite,
+  outline: colors.text,
+  text: colors.accent,
+};
 
 export function Button({
   label,
   onPress,
-  variant    = 'primary',
-  size       = 'md',
-  disabled   = false,
-  loading    = false,
-  fullWidth  = false,
+  variant = 'primary',
+  size = 'md',
+  disabled = false,
+  loading = false,
+  fullWidth = false,
   accessibilityLabel,
   leftIcon,
   rightIcon,
+  labelColor,
   style,
 }: ButtonProps): React.JSX.Element {
-  const scale = useSharedValue(1);
-
-  const animStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
-  const handlePressIn = () => {
-    scale.value = withTiming(0.97, { duration: durations.fast });
-  };
-  const handlePressOut = () => {
-    scale.value = withTiming(1, { duration: durations.fast });
-  };
-
   const isDisabled = disabled || loading;
 
   return (
-    <AnimatedTouchable
+    <PressableScale
       onPress={onPress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
       disabled={isDisabled}
-      activeOpacity={0.85}
-      accessibilityRole={'button' as AccessibilityRole}
+      accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={[
         styles.base,
-        styles[variant],
-        styles[`size_${size}`],
+        variantStyles[variant],
+        sizeStyles[size],
         fullWidth && styles.fullWidth,
         isDisabled && styles.disabled,
-        animStyle,
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator
-          size="small"
-          color={variant === 'primary' || variant === 'danger'
-            ? colors.textInverse
-            : colors.primary}
-        />
+        <ActivityIndicator size="small" color={labelColor ?? fg[variant]} />
       ) : (
         <View style={styles.inner}>
-          {leftIcon && <View style={styles.iconLeft}>{leftIcon}</View>}
-          <Text
-            style={[
-              styles.label,
-              styles[`label_${variant}`],
-              styles[`labelSize_${size}`],
-            ]}
-            numberOfLines={1}
-          >
+          {leftIcon}
+          <Text numberOfLines={1} style={[styles.label, labelSize[size], { color: labelColor ?? fg[variant] }]}>
             {label}
           </Text>
-          {rightIcon && <View style={styles.iconRight}>{rightIcon}</View>}
+          {rightIcon}
         </View>
       )}
-    </AnimatedTouchable>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: radii.md,
-    alignItems:  'center',
+    borderRadius: radius.pill,
+    alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
+    minHeight: minTouchTarget,
   },
-  inner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  iconLeft:  { marginRight: spacing['2'] },
-  iconRight: { marginLeft:  spacing['2'] },
+  inner: { flexDirection: 'row', alignItems: 'center', gap: spacing['2'] },
   fullWidth: { width: '100%' },
-
-  // ── Variants ──────────────────────────────────────────────────────────
-  primary: {
-    backgroundColor: colors.primary,
-  },
-  secondary: {
-    backgroundColor: 'transparent',
-    borderWidth: 1.5,
-    borderColor: colors.primary,
-  },
-  text: {
-    backgroundColor: 'transparent',
-    paddingHorizontal: 0,
-  },
-  danger: {
-    backgroundColor: colors.error,
-  },
-
-  // ── Sizes ─────────────────────────────────────────────────────────────
-  size_sm: { height: 36, paddingHorizontal: spacing['4'] },
-  size_md: { height: 48, paddingHorizontal: spacing['6'] },
-  size_lg: { height: 56, paddingHorizontal: spacing['8'] },
-
-  // ── Disabled ──────────────────────────────────────────────────────────
   disabled: { opacity: 0.45 },
+  label: { fontFamily: fontFamily.bodySemiBold },
+});
 
-  // ── Label text ────────────────────────────────────────────────────────
-  label: {
-    fontFamily: typography.fontFamilySemiBold,
-    letterSpacing: typography.trackingWide,
-  },
-  label_primary:   { color: colors.textInverse },
-  label_secondary: { color: colors.primary },
-  label_text:      { color: colors.primary },
-  label_danger:    { color: colors.textInverse },
+const variantStyles = StyleSheet.create({
+  primary: { backgroundColor: colors.primary },
+  white: { backgroundColor: colors.white },
+  outline: { backgroundColor: colors.transparent, borderWidth: 1, borderColor: colors.cardBorder },
+  text: { backgroundColor: colors.transparent },
+});
 
-  labelSize_sm: { fontSize: typography.sizeSm },
-  labelSize_md: { fontSize: typography.sizeMd },
-  labelSize_lg: { fontSize: typography.sizeLg },
-} as Record<string, TextStyle | ViewStyle>);
+const sizeStyles = StyleSheet.create({
+  sm: { height: minTouchTarget, paddingHorizontal: spacing['4'] },
+  md: { height: 50, paddingHorizontal: spacing['6'] },
+  lg: { height: 56, paddingHorizontal: spacing['8'] },
+});
+
+const labelSize = StyleSheet.create({
+  sm: { fontSize: fontSize.sm },
+  md: { fontSize: fontSize.base },
+  lg: { fontSize: fontSize.md },
+});

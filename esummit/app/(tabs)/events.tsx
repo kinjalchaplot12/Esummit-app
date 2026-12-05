@@ -1,63 +1,123 @@
 /**
- * Events tab — SDUI placeholder.
- * Phase 5 will replace this with the event list + SDUI header + filters.
- * Guest browsing allowed.
+ * Events — /events
+ *   Header (from TabScreen), "Events" title, search (name / venue)
+ *   Day tabs: Day 1 / Day 2 / Day 3 with dates (selected = primary)
+ *   2-column grid of square EventCards → /event/[id]
+ *   Skeleton grid while loading, empty / error states, pull-to-refresh.
  */
 
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { Screen } from '../../src/components';
-import { colors, typography, spacing } from '../../src/theme';
-import { Calendar } from 'lucide-react-native';
+import React, { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { CalendarX2, Search, SearchX, X } from 'lucide-react-native';
+import {
+  EmptyState,
+  ErrorState,
+  EventCard,
+  EventGridSkeleton,
+  Input,
+  SegmentedTabs,
+  TabScreen,
+  type SegmentOption,
+} from '../../src/components';
+import { summit } from '../../src/data/placeholder';
+import { useEventsQuery } from '../../src/data/queries';
+import type { SummitDay } from '../../src/data/types';
+import { formatDayMonth } from '../../src/lib/format';
+import { usePullToRefresh } from '../../src/lib/usePullToRefresh';
+import { colors, fontFamily, fontSize, spacing } from '../../src/theme';
+
+const DAY_OPTIONS: SegmentOption<SummitDay>[] = summit.days.map((d, i) => ({
+  value: (i + 1) as SummitDay,
+  label: d.label,
+  sublabel: formatDayMonth(d.date),
+}));
+
+const GUTTER = spacing['3'];
 
 export default function EventsScreen(): React.JSX.Element {
-  return (
-    <Screen>
-      <View style={styles.container}>
-        <Calendar size={48} color={colors.primary} strokeWidth={1.5} />
-        <Text style={styles.title}>Events</Text>
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>PHASE 5 — EVENT LIST + DETAIL</Text>
-        </View>
-        <Text style={styles.note}>
-          Browse events by day and category, view details, register, and add to calendar.
-          {'\n\n'}Will use SDUI header + native list with register action.
-        </Text>
+  const [day, setDay] = useState<SummitDay>(1);
+  const [query, setQuery] = useState('');
+  const { data: events, isPending, isError, refetch } = useEventsQuery();
+  const { refreshing, onRefresh } = usePullToRefresh(refetch);
+
+  const trimmed = query.trim();
+  const list = useMemo(() => {
+    const q = trimmed.toLowerCase();
+    return (events ?? [])
+      .filter((e) => e.day === day)
+      .filter((e) => !q || e.name.toLowerCase().includes(q) || e.venue.toLowerCase().includes(q))
+      .sort((a, b) => a.startTime.localeCompare(b.startTime));
+  }, [events, day, trimmed]);
+
+  let body: React.ReactNode;
+  if (isPending) {
+    body = <EventGridSkeleton count={6} />;
+  } else if (isError) {
+    body = <ErrorState title="Could not load events" onRetry={() => void refetch()} />;
+  } else if (list.length === 0) {
+    body = trimmed ? (
+      <EmptyState
+        icon={SearchX}
+        title="No events found"
+        message={`Nothing on Day ${day} matches “${trimmed}”. Try another name or venue.`}
+        actionLabel="Clear search"
+        onAction={() => setQuery('')}
+      />
+    ) : (
+      <EmptyState icon={CalendarX2} title="No events found" message={`Nothing is scheduled for Day ${day} yet.`} />
+    );
+  } else {
+    body = (
+      <View style={styles.grid}>
+        {list.map((e) => (
+          <View key={e.id} style={styles.cell}>
+            <EventCard event={e} />
+          </View>
+        ))}
       </View>
-    </Screen>
+    );
+  }
+
+  return (
+    <TabScreen contentStyle={styles.content} refreshing={refreshing} onRefresh={onRefresh}>
+      <Text style={styles.title} accessibilityRole="header">
+        Events
+      </Text>
+
+      <Input
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Search events or venues"
+        accessibilityLabel="Search events by name or venue"
+        returnKeyType="search"
+        autoCorrect={false}
+        autoCapitalize="none"
+        leftIcon={<Search size={18} color={colors.textMuted} strokeWidth={2} />}
+        rightIcon={
+          query ? (
+            <Pressable
+              onPress={() => setQuery('')}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              hitSlop={12}
+            >
+              <X size={18} color={colors.textMuted} strokeWidth={2} />
+            </Pressable>
+          ) : undefined
+        }
+      />
+
+      <SegmentedTabs options={DAY_OPTIONS} value={day} onChange={setDay} />
+
+      {body}
+    </TabScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex:           1,
-    alignItems:     'center',
-    justifyContent: 'center',
-    padding:        spacing['8'],
-    gap:            spacing['4'],
-  },
-  title: {
-    fontFamily:    typography.fontFamilyBold,
-    fontSize:      typography.size3xl,
-    color:         colors.textPrimary,
-  },
-  badge: {
-    backgroundColor: colors.primaryLight,
-    paddingHorizontal: spacing['4'],
-    paddingVertical:   spacing['1'],
-    borderRadius:      4,
-  },
-  badgeText: {
-    fontFamily:    typography.fontFamilySemiBold,
-    fontSize:      typography.size3xs,
-    color:         colors.primary,
-    letterSpacing: typography.trackingWidest,
-  },
-  note: {
-    fontFamily:  typography.fontFamilyRegular,
-    fontSize:    typography.sizeSm,
-    color:       colors.textTertiary,
-    textAlign:   'center',
-    lineHeight:  typography.sizeSm * typography.lineHeightRelaxed,
-  },
+  content: { gap: spacing['4'] },
+  title: { fontFamily: fontFamily.heading, fontSize: fontSize['3xl'], color: colors.text },
+  // 12px gutter: 6px padding per cell, cancelled at the outer edges.
+  grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -GUTTER / 2 },
+  cell: { width: '50%', padding: GUTTER / 2 },
 });
