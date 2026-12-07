@@ -1,98 +1,42 @@
 /**
- * Unit tests for Password validation and Signup form schema.
- *
- * Rules per spec §5.3:
- * - 8 to 128 characters
- * - At least one uppercase letter
- * - At least one lowercase letter
- * - At least one digit
+ * Sign-up password rules (mobile-api-v1.md §2.7): 8–100 characters, with a
+ * lowercase letter, an uppercase letter and a number.
  */
 
-import { PasswordSchema, SignupFormSchema } from '../schemas';
+import { CIN_RE, isStrongPassword, PASSWORD_RULES, PHONE_RE } from '../schemas';
 
-describe('PasswordSchema', () => {
-  it('accepts a valid password meeting all requirements', () => {
-    const result = PasswordSchema.safeParse('SecurePass123');
-    expect(result.success).toBe(true);
+describe('isStrongPassword', () => {
+  it('accepts a password meeting every rule, at both length limits', () => {
+    expect(isStrongPassword('SecurePass123')).toBe(true);
+    expect(isStrongPassword('Abcdefg1')).toBe(true);
+    expect(isStrongPassword(`Ab1${'x'.repeat(97)}`)).toBe(true); // 100 characters
   });
 
-  it('accepts an 8-character minimum boundary password', () => {
-    const result = PasswordSchema.safeParse('Abc12345');
-    expect(result.success).toBe(true);
+  it.each([
+    ['too short', 'Abc1234'],
+    ['too long', `Ab1${'x'.repeat(98)}`],
+    ['no uppercase', 'lowercase123'],
+    ['no lowercase', 'UPPERCASE123'],
+    ['no number', 'NoNumbersHere'],
+  ])('rejects a password that is %s', (_, pw) => {
+    expect(isStrongPassword(pw)).toBe(false);
   });
 
-  it('accepts a 128-character maximum boundary password', () => {
-    const longPassword = 'A' + 'a'.repeat(126) + '1';
-    expect(longPassword.length).toBe(128);
-    const result = PasswordSchema.safeParse(longPassword);
-    expect(result.success).toBe(true);
-  });
-
-  it('rejects passwords shorter than 8 characters', () => {
-    const result = PasswordSchema.safeParse('Abc1234');
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.errors[0]?.message).toContain('at least 8 characters');
-    }
-  });
-
-  it('rejects passwords longer than 128 characters', () => {
-    const tooLong = 'A' + 'a'.repeat(127) + '1';
-    expect(tooLong.length).toBe(129);
-    const result = PasswordSchema.safeParse(tooLong);
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.errors[0]?.message).toContain('at most 128 characters');
-    }
-  });
-
-  it('rejects passwords with no uppercase letter', () => {
-    const result = PasswordSchema.safeParse('alllowercase123');
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.errors[0]?.message).toContain('uppercase');
-    }
-  });
-
-  it('rejects passwords with no lowercase letter', () => {
-    const result = PasswordSchema.safeParse('ALLUPPERCASE123');
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.errors[0]?.message).toContain('lowercase');
-    }
-  });
-
-  it('rejects passwords with no numbers', () => {
-    const result = PasswordSchema.safeParse('NoNumbersHere');
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.errors[0]?.message).toContain('number');
-    }
+  it('reports each rule separately for the live checklist', () => {
+    expect(PASSWORD_RULES.map((r) => r.test('abc'))).toEqual([false, true, false, false]);
   });
 });
 
-describe('SignupFormSchema', () => {
-  it('passes when password and confirmPassword match', () => {
-    const result = SignupFormSchema.safeParse({
-      name:            'Test Delegate',
-      email:           'delegate@example.com',
-      password:        'ValidPass123',
-      confirmPassword: 'ValidPass123',
-    });
-    expect(result.success).toBe(true);
+describe('form rules', () => {
+  it('accepts phone numbers with spaces, + - and brackets', () => {
+    expect(PHONE_RE.test('+91 98765 43210')).toBe(true);
+    expect(PHONE_RE.test('(0141) 252-9087')).toBe(true);
+    expect(PHONE_RE.test('call me')).toBe(false);
   });
 
-  it('fails when password and confirmPassword do not match', () => {
-    const result = SignupFormSchema.safeParse({
-      name:            'Test Delegate',
-      email:           'delegate@example.com',
-      password:        'ValidPass123',
-      confirmPassword: 'MismatchPassword999',
-    });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      const flattened = result.error.flatten().fieldErrors;
-      expect(flattened.confirmPassword).toContain('Passwords do not match');
-    }
+  it('accepts only private limited CINs', () => {
+    expect(CIN_RE.test('U72900RJ2024PTC012345')).toBe(true);
+    expect(CIN_RE.test('U72900RJ2024PLC012345')).toBe(false); // public limited
+    expect(CIN_RE.test('U72900RJ2024PTC01234')).toBe(false); // 20 characters
   });
 });

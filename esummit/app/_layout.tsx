@@ -4,7 +4,7 @@
  *
  * Flow:
  * 1. Load fonts (Space Grotesk + Inter via @expo-google-fonts)
- * 2. Restore the session via authService (fake for now — see src/features/auth)
+ * 2. Restore the session via authService (GET /users/me with the stored token)
  * 3. First launch → /onboarding; then hide splash
  * 4. <EventReminders /> keeps a local notification 15 min before saved / registered events
  *
@@ -114,6 +114,7 @@ function RootLayoutInner(): React.JSX.Element | null {
         <Stack.Screen name="sponsors" />
         <Stack.Screen name="help" />
         <Stack.Screen name="my-events" />
+        <Stack.Screen name="complete-profile" />
         <Stack.Screen name="scanner"        options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="+not-found"     options={{ title: 'Not Found', animation: 'fade' }} />
       </Stack>

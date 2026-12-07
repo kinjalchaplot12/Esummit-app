@@ -1,23 +1,25 @@
 // Environment configuration — the ONE place to change API settings.
-// To switch from mock to real API: set USE_MOCK_API to false.
-// To point at a different server: change API_BASE_URL.
-// NEVER put secrets, DB URLs, or AWS keys here.
+// EXPO_PUBLIC_* values are inlined into the app bundle, so they are PUBLIC.
+// NEVER put secrets, DB URLs, or keys here.
+
+/** Mobile API v1 servers (mobile-api-v1.md §1). Both use the SAME real database. */
+export const API_SERVERS = {
+  production: 'https://esummit.ecellmnit.org.in/api/v1',
+  testing: 'https://dev.esummit.ecellmnit.org.in/api/v1',
+} as const;
 
 const ENV = {
   // ─── API ──────────────────────────────────────────────────────────────
   /**
-   * Base URL for the Mobile API v1.
-   * Production: 'https://api.esummit.ecellmnit.org/api/v1'
-   * Staging:    'https://api-dev.esummit.ecellmnit.org/api/v1'
-   * Local Dev:  'http://localhost:4000/api/v1'
+   * Base URL for Mobile API v1. Set EXPO_PUBLIC_API_URL to switch servers
+   * (e.g. the testing server, or http://<LAN-IP>:3000/api/v1 for a local
+   * copy of the website). Defaults to production.
    */
-  API_BASE_URL:
-    process.env.EXPO_PUBLIC_API_URL || 'https://api.esummit.ecellmnit.org/api/v1',
+  API_BASE_URL: process.env.EXPO_PUBLIC_API_URL || API_SERVERS.production,
 
   /**
-   * When true, all API calls are intercepted by the mock layer in
-   * src/mocks and never reach the network.
-   * Toggle this to false when connecting to the live backend.
+   * true = every API call is answered by src/mocks (no network, no real data).
+   * Use this while building screens; the testing server writes to the real DB.
    */
   USE_MOCK_API: process.env.EXPO_PUBLIC_USE_MOCK_API === 'true',
 
@@ -25,27 +27,23 @@ const ENV = {
   /** Semver string sent in X-App-Version on every request. */
   APP_VERSION: '1.0.0',
 
-  // ─── OAuth — these are PUBLIC by design (not secrets) ─────────────────
-  /**
-   * Google OAuth client IDs. These are safe to ship in the app bundle.
-   * Replace placeholders with real values from Google Cloud Console.
-   */
-  GOOGLE_IOS_CLIENT_ID:
-    'PLACEHOLDER_GOOGLE_IOS_CLIENT_ID.apps.googleusercontent.com',
-  GOOGLE_ANDROID_CLIENT_ID:
-    'PLACEHOLDER_GOOGLE_ANDROID_CLIENT_ID.apps.googleusercontent.com',
-  GOOGLE_WEB_CLIENT_ID:
-    'PLACEHOLDER_GOOGLE_WEB_CLIENT_ID.apps.googleusercontent.com',
+  // ─── Google Sign-In — client IDs are PUBLIC by design ─────────────────
+  /** E-Summit's web OAuth client ID (ask the organisers, §2.3). Empty = Google sign-in disabled. */
+  GOOGLE_WEB_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '',
+  GOOGLE_IOS_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '',
+
+  // ─── Website ──────────────────────────────────────────────────────────
+  /** Fixed links (mobile-app-guide.md §11). */
+  WEBSITE_URL: 'https://esummit.ecellmnit.org.in',
+  PRIVACY_URL: 'https://esummit.ecellmnit.org.in/privacy',
+  TERMS_URL: 'https://esummit.ecellmnit.org.in/terms',
 
   // ─── Crash reporting ──────────────────────────────────────────────────
-  /**
-   * Sentry Data Source Name. Public — it is safe in the bundle.
-   * Replace placeholder with the real DSN from sentry.io.
-   */
+  /** Sentry DSN (public). Replace the placeholder with the real DSN. */
   SENTRY_DSN: 'PLACEHOLDER_SENTRY_DSN',
 
   // ─── Universal links ──────────────────────────────────────────────────
-  UNIVERSAL_LINK_DOMAIN: 'esummit.ecellmnit.org',
+  UNIVERSAL_LINK_DOMAIN: 'esummit.ecellmnit.org.in',
 } as const;
 
 export default ENV;

@@ -3,6 +3,9 @@
  * Configures test environment mocks for React Native and Expo packages.
  */
 
+// Tests never touch a real server: every API call goes to src/mocks.
+process.env.EXPO_PUBLIC_USE_MOCK_API = 'true';
+
 // Silence noisy console warnings in tests if needed
 // Mock SecureStore
 jest.mock('expo-secure-store', () => {

@@ -18,15 +18,20 @@ import type {
 
 // ─── Summit ───────────────────────────────────────────────────────────────────
 
+/**
+ * The summit itself. Not content from the API (there is no summit endpoint):
+ * the name and dates are fixed in mobile-app-guide.md §1 — 15–17 January 2027,
+ * MNIT Jaipur. Dates are India dates.
+ */
 export const summit: SummitInfo = {
-  name: 'E-Summit Name',
-  tagline: 'Placeholder tagline for the summit goes here.',
-  startDate: '2027-02-12',
-  endDate: '2027-02-14',
+  name: 'E-Summit ’27',
+  tagline: 'E-Cell MNIT Jaipur’s entrepreneurship summit.',
+  startDate: '2027-01-15',
+  endDate: '2027-01-17',
   days: [
-    { label: 'Day 1', date: '2027-02-12' },
-    { label: 'Day 2', date: '2027-02-13' },
-    { label: 'Day 3', date: '2027-02-14' },
+    { label: 'Day 1', date: '2027-01-15' },
+    { label: 'Day 2', date: '2027-01-16' },
+    { label: 'Day 3', date: '2027-01-17' },
   ],
   logo: require('../../assets/images/logo.png'),
 };

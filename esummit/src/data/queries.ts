@@ -1,15 +1,21 @@
 /**
- * List data through React Query, so every list screen gets loading, error,
- * retry and pull-to-refresh behaviour for free.
+ * Server data through React Query: every screen gets loading, error, retry and
+ * pull-to-refresh behaviour for free.
  *
- * FRONTEND-ONLY: the query functions resolve the placeholder content after a
- * short delay (so skeletons are visible and tested). When the backend is wired,
- * swap each `queryFn` for the matching `api.*` call — screens do not change.
+ * Events, participation, passes and the vote overview come from Mobile API v1.
+ * Speakers still use placeholder content (not wired yet).
+ *
+ * Query keys include the signed-in user's id, so signing in or out reloads the
+ * personalised fields (isRegistered, team, eligible) instead of showing stale ones.
  */
 
-import { useQuery } from '@tanstack/react-query';
-import { events, pastSpeakers, speakers } from './placeholder';
-import type { PastSpeaker, Speaker, SummitEvent } from './types';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import { api, type EventTrack } from '../api/client';
+import { toAppEvent, type AppEvent } from '../features/events/model';
+import { selectUser, useAuthStore } from '../store/authStore';
+import { pastSpeakers, speakers } from './placeholder';
+import type { PastSpeaker, Speaker } from './types';
 
 /** Simulated network latency for placeholder data. */
 const PLACEHOLDER_LATENCY_MS = 450;
@@ -19,16 +25,91 @@ function resolveLater<T>(value: T): Promise<T> {
 }
 
 export const queryKeys = {
-  events: ['events'] as const,
+  events: (who: string, track: EventTrack) => ['events', who, track] as const,
+  event: (who: string, slug: string) => ['event', who, slug] as const,
+  participation: (who: string, slug: string) => ['participation', who, slug] as const,
+  myPasses: (who: string) => ['myPasses', who] as const,
+  influencerOverview: (who: string) => ['influencerOverview', who] as const,
   speakers: ['speakers'] as const,
   pastSpeakers: ['speakers', 'past'] as const,
 };
 
+/** Cache identity: the user's id, or "guest". */
+function useWho(): string {
+  return useAuthStore((s) => s.user?.id ?? 'guest');
+}
+
+/**
+ * Main summit or School Track (mobile-app-guide.md §2): school students see
+ * the School Track first; everyone else, and signed-out visitors, the main site.
+ */
+export function useEventTrack(): EventTrack {
+  return useAuthStore((s) => (s.user?.profession === 'SCHOOL_STUDENT' ? 'schools' : 'main'));
+}
+
 export function useEventsQuery() {
-  return useQuery<SummitEvent[]>({
-    queryKey: queryKeys.events,
-    queryFn: () => resolveLater(events),
+  const who = useWho();
+  const track = useEventTrack();
+  return useQuery<AppEvent[]>({
+    queryKey: queryKeys.events(who, track),
+    queryFn: async () => (await api.listAllEvents(track)).map(toAppEvent),
   });
+}
+
+export function useEventQuery(slug: string) {
+  const who = useWho();
+  return useQuery({
+    queryKey: queryKeys.event(who, slug),
+    queryFn: async () => {
+      const e = await api.getEvent(slug);
+      return { event: toAppEvent(e), documents: e.documents };
+    },
+    enabled: !!slug,
+  });
+}
+
+export function useParticipationQuery(slug: string) {
+  const who = useWho();
+  return useQuery({
+    queryKey: queryKeys.participation(who, slug),
+    queryFn: () => api.getParticipation(slug),
+    enabled: !!slug,
+    staleTime: 0, // the action area must reflect the latest state
+  });
+}
+
+/** Home: "Buy your pass" when the signed-in user has no active pass (§12.6). */
+export function useMyPassesQuery() {
+  const user = useAuthStore(selectUser);
+  return useQuery({
+    queryKey: queryKeys.myPasses(user?.id ?? 'guest'),
+    queryFn: () => api.getMyPasses(),
+    enabled: !!user,
+  });
+}
+
+/** Home: "Vote for creators" while voting is open (§16.8). */
+export function useInfluencerOverviewQuery() {
+  const who = useWho();
+  return useQuery({
+    queryKey: queryKeys.influencerOverview(who),
+    queryFn: () => api.getInfluencerOverview(),
+    retry: 1,
+  });
+}
+
+/** After any registration or team action: reload the event, its participation and the lists. */
+export function useInvalidateEvent() {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (slug: string) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['participation'] }),
+        queryClient.invalidateQueries({ queryKey: ['event'] }),
+        queryClient.invalidateQueries({ queryKey: ['events'] }),
+      ]).then(() => slug),
+    [queryClient],
+  );
 }
 
 export function useSpeakersQuery() {

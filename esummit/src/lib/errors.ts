@@ -71,6 +71,34 @@ export class AppApiError extends Error {
 }
 
 /**
+ * The text to show the user for a failed call. The server's `error.message` is
+ * written for people (mobile-api-v1.md §1.1), so it is shown as it is.
+ */
+export function errorMessage(err: unknown, fallback = 'Something went wrong. Please try again.'): string {
+  if (err instanceof AppApiError && err.message) return err.message;
+  return fallback;
+}
+
+/**
+ * VALIDATION_ERROR → `{ fieldPath: message }` from `details.issues`, so each
+ * message can sit under its field. The first message per field wins.
+ */
+export function fieldErrors(err: unknown): Record<string, string> {
+  if (!(err instanceof AppApiError) || err.code !== 'VALIDATION_ERROR') return {};
+  const issues = err.details?.issues;
+  const out: Record<string, string> = {};
+  if (Array.isArray(issues)) {
+    for (const issue of issues) {
+      const path = (issue as { path?: unknown })?.path;
+      const message = (issue as { message?: unknown })?.message;
+      const key = Array.isArray(path) ? path.join('.') : typeof path === 'string' ? path : null;
+      if (key && typeof message === 'string' && !(key in out)) out[key] = message;
+    }
+  }
+  return out;
+}
+
+/**
  * Compares two semver strings (MAJOR.MINOR.PATCH).
  * Returns:
  *   -1  if a < b  (a is older)

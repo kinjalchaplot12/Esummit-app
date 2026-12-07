@@ -1,56 +1,57 @@
 /**
- * API client — single module for all HTTP communication with the v1 backend.
+ * API client — the one module that talks to Mobile API v1.
  *
- * Implements Mobile API v1 (openapi-v1.yaml & mobile-api-v1.md):
- * - Standard Success Envelope unwrapping: { success: true, data: T, meta }
- * - Standard Error Envelope parsing into AppApiError: { success: false, error: { code, message, details } }
- * - Attaches Authorization: Bearer <accessToken>, X-App-Version, X-Platform headers.
- * - Automatic silent token refresh on 401 TOKEN_EXPIRED using stored refreshToken.
- * - On terminal 401: clears session and triggers unauthorized listener.
- * - When USE_MOCK_API is true, intercepted by src/mocks.
+ * Contract: mobile-api-v1.md (1.11.0) and openapi-v1.yaml. Only documented
+ * endpoints are called; the backend is shared with the live websites and is
+ * never changed from here.
+ *
+ * - Unwraps `{ success: true, data, meta }`; errors become AppApiError with the
+ *   server's `error.code` and ready-to-show `error.message`.
+ * - Sends `Authorization: Bearer` whenever a token is stored (public endpoints
+ *   use it to personalise results, §2.1 rule 6). `auth: false` never sends one.
+ * - §2.1 token rules: on 401 TOKEN_EXPIRED → ONE refresh (single-flight; other
+ *   requests wait for it), save the new pair first, then retry once. On
+ *   INVALID_TOKEN / UNAUTHORIZED, or a rejected refresh → clear tokens and fire
+ *   `onUnauthorized`. A refresh that fails because the phone is offline does
+ *   NOT sign the user out.
+ * - When ENV.USE_MOCK_API is true every call is answered by src/mocks.
  */
 
 import { Platform } from 'react-native';
 import { z } from 'zod';
 import ENV from '../config/env';
 import { AppApiError } from '../lib/errors';
+import { clearTokens, getAccessToken, getRefreshToken, saveTokens } from '../lib/secureStorage';
+import { mockRequest } from '../mocks/handlers';
 import {
-  getAccessToken,
-  getRefreshToken,
-  saveTokens,
-  clearTokens,
-} from '../lib/secureStorage';
-import { mockHandlers, type MockHandlerKey } from '../mocks/handlers';
-
-import {
-  AppConfigSchema,
-  UserSchema,
   AuthSuccessDataSchema,
   AuthTokensSchema,
-  SendOtpResponseDataSchema,
+  CancelRegistrationResponseSchema,
+  CreateTeamResponseSchema,
+  EventDetailSchema,
+  EventListResponseSchema,
+  InfluencerOverviewSchema,
+  JoinTeamResponseSchema,
+  LeaveTeamResponseSchema,
   MessageResponseSchema,
-  EventSchema,
-  EventListResponseDataSchema,
-  EventRegistrationSuccessDataSchema,
-  UserRegistrationStatusDataSchema,
-  type AppConfig,
-  type User,
-  type AuthSuccessData,
-  type AuthTokens,
-  type SendOtpResponseData,
-  type MessageResponse,
-  type Event,
-  type EventListResponseData,
-  type EventRegistrationSuccessData,
-  type UserRegistrationStatusData,
-  type OnboardingCompletePayload,
-  type ProfileUpdatePayload,
+  MyPassesSchema,
+  OnboardingFormDataSchema,
+  OnboardingSaveResponseSchema,
+  ParticipationSchema,
+  RegisterEventResponseSchema,
+  RegisterResponseSchema,
+  RemoveMemberResponseSchema,
+  UserSchema,
+  type ApiEvent,
+  type OnboardingInput,
+  type StartupDetailsInput,
 } from '../lib/schemas';
 
-// ─── 401 Event Bus ────────────────────────────────────────────────────────────
-// Auth store listens to this to clear user state on authentication failure.
+// ─── 401 event bus ────────────────────────────────────────────────────────────
+// The auth store listens so a revoked session signs the user out everywhere.
+
 type UnauthorizedListener = () => void;
-const unauthorizedListeners: Set<UnauthorizedListener> = new Set();
+const unauthorizedListeners = new Set<UnauthorizedListener>();
 
 export function onUnauthorized(fn: UnauthorizedListener): () => void {
   unauthorizedListeners.add(fn);
@@ -61,268 +62,260 @@ function emitUnauthorized(): void {
   unauthorizedListeners.forEach((fn) => fn());
 }
 
-// ─── Core fetch wrapper with silent refresh ───────────────────────────────────
+// ─── Transport ────────────────────────────────────────────────────────────────
+
+type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
 interface RequestOptions {
-  method?:     'GET' | 'POST' | 'PATCH' | 'DELETE';
-  body?:       unknown | FormData;
-  token?:      string | null;
-  isFormData?: boolean;
-  _isRetry?:   boolean;
+  method?: Method;
+  body?: unknown;
+  /** false = never attach the Bearer token (sign-in endpoints). Default true. */
+  auth?: boolean;
+  /** Use this access token instead of the stored one (right after sign-in). */
+  token?: string;
 }
 
-let isRefreshing = false;
-let refreshSubscribers: Array<(newToken: string | null) => void> = [];
-
-function onTokenRefreshed(token: string | null) {
-  refreshSubscribers.forEach((cb) => cb(token));
-  refreshSubscribers = [];
+interface RawResponse {
+  status: number;
+  json: unknown;
+  retryAfter: string | null;
 }
 
-async function apiFetch<T>(
+const NETWORK_ERROR = () =>
+  new AppApiError(0, 'NETWORK_ERROR', "Couldn't connect. Check your connection and try again.");
+
+async function send(path: string, method: Method, body: unknown, token: string | null): Promise<RawResponse> {
+  if (ENV.USE_MOCK_API) {
+    const { status, json } = await mockRequest(method, path, body, token);
+    return { status, json, retryAfter: null };
+  }
+
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'X-App-Version': ENV.APP_VERSION,
+    'X-Platform': Platform.OS,
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+  let response: Response;
+  try {
+    response = await fetch(`${ENV.API_BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw NETWORK_ERROR();
+  }
+
+  let json: unknown = null;
+  try {
+    json = await response.json();
+  } catch {
+    // Non-JSON body (proxy error page etc.) — handled as a generic failure below.
+  }
+  return { status: response.status, json, retryAfter: response.headers.get('Retry-After') };
+}
+
+function toApiError(raw: RawResponse): AppApiError {
+  const err = (raw.json as { error?: { code?: unknown; message?: unknown; details?: unknown } } | null)?.error;
+  const code = typeof err?.code === 'string' ? err.code : raw.status >= 500 ? 'INTERNAL_SERVER_ERROR' : 'UNKNOWN_ERROR';
+  const message =
+    typeof err?.message === 'string' ? err.message : 'Something went wrong on our side. Please try again.';
+  const details = (err?.details && typeof err.details === 'object' ? err.details : {}) as Record<string, unknown>;
+  if (raw.retryAfter) details.retryAfterSeconds = Number(raw.retryAfter);
+  return new AppApiError(raw.status, code, message, details);
+}
+
+// ─── Single-flight refresh (§2.1 rules 2–3) ───────────────────────────────────
+
+let refreshing: Promise<string> | null = null;
+
+/** Resolves to a new access token, or rejects (AppApiError). Only one runs at a time. */
+function refreshAccessToken(): Promise<string> {
+  if (!refreshing) {
+    refreshing = (async () => {
+      const refreshToken = await getRefreshToken();
+      if (!refreshToken) throw new AppApiError(401, 'INVALID_TOKEN', 'Please sign in again.');
+      const raw = await send('/auth/token/refresh', 'POST', { refreshToken }, null);
+      if (raw.status < 200 || raw.status >= 300) throw toApiError(raw);
+      const tokens = AuthTokensSchema.parse(unwrap(raw.json));
+      await saveTokens({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken });
+      return tokens.accessToken;
+    })().finally(() => {
+      refreshing = null;
+    });
+  }
+  return refreshing;
+}
+
+async function signOutLocally(): Promise<void> {
+  await clearTokens().catch(() => undefined);
+  emitUnauthorized();
+}
+
+function unwrap(json: unknown): unknown {
+  const env = json as { success?: unknown; data?: unknown } | null;
+  return env && env.success === true && 'data' in env ? env.data : json;
+}
+
+async function request<T>(
   path: string,
   schema: z.ZodType<T, z.ZodTypeDef, unknown>,
   options: RequestOptions = {},
 ): Promise<T> {
-  const { method = 'GET', body, isFormData = false, _isRetry = false } = options;
+  const { method = 'GET', body, auth = true } = options;
+  let token = auth ? (options.token ?? (await getAccessToken())) : null;
 
-  // ── Mock path ──────────────────────────────────────────────────────────
-  if (ENV.USE_MOCK_API) {
-    // Normalise parametric route keys for mock lookup (e.g. /events/hackathon-2027 -> /events/:slug)
-    let handlerKey = `${method} ${path}`;
-    if (!mockHandlers[handlerKey as MockHandlerKey]) {
-      if (path.startsWith('/events/') && path.endsWith('/register')) {
-        handlerKey = `${method} /events/:slug/register`;
-      } else if (path.startsWith('/events/') && path.endsWith('/registration')) {
-        handlerKey = `${method} /events/:slug/registration`;
-      } else if (path.startsWith('/events/')) {
-        handlerKey = `${method} /events/:slug`;
+  let raw = await send(path, method, body, token);
+
+  if (raw.status === 401 && token) {
+    const code = toApiError(raw).code;
+    if (code === 'TOKEN_EXPIRED') {
+      try {
+        token = await refreshAccessToken();
+      } catch (err) {
+        // Offline during refresh: keep the session, surface the network error.
+        if (err instanceof AppApiError && err.code === 'NETWORK_ERROR') throw err;
+        await signOutLocally();
+        throw new AppApiError(401, 'INVALID_TOKEN', 'Your session has ended. Please sign in again.');
       }
+      raw = await send(path, method, body, token);
     }
-
-    const handler = mockHandlers[handlerKey as MockHandlerKey];
-    if (!handler) {
-      throw new AppApiError(404, 'MockNotFound', `No mock handler for ${method} ${path}`);
-    }
-
-    try {
-      const result = await (handler as unknown as (b: unknown, p?: string) => Promise<unknown>)(body ?? {}, path);
-      return schema.parse(result);
-    } catch (err: unknown) {
-      if (err && typeof err === 'object' && 'statusCode' in err) {
-        const e = err as { statusCode: number; code: string; message: string; details?: Record<string, unknown> };
-        if (e.statusCode === 401 && e.code !== 'INVALID_CREDENTIALS' && e.code !== 'OTP_INVALID') {
-          emitUnauthorized();
-        }
-        throw new AppApiError(e.statusCode, e.code, e.message, e.details);
+    if (raw.status === 401) {
+      const again = toApiError(raw);
+      if (['TOKEN_EXPIRED', 'INVALID_TOKEN', 'UNAUTHORIZED'].includes(again.code)) {
+        await signOutLocally();
       }
-      if (err instanceof z.ZodError) {
-        throw new AppApiError(0, 'SchemaValidation', err.message);
-      }
-      throw err;
+      throw again;
     }
   }
 
-  // ── Real HTTP path ─────────────────────────────────────────────────────
-  const token = options.token ?? (await getAccessToken());
-  const headers: Record<string, string> = {
-    'X-App-Version': ENV.APP_VERSION,
-    'X-Platform':    Platform.OS,
-  };
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+  if (raw.status < 200 || raw.status >= 300) throw toApiError(raw);
+
+  const parsed = schema.safeParse(unwrap(raw.json));
+  if (!parsed.success) {
+    if (__DEV__) console.warn(`[api] ${method} ${path} response did not match schema`, parsed.error.issues);
+    throw new AppApiError(0, 'SCHEMA_MISMATCH', 'The app received data it did not expect. Please update the app.');
   }
-  if (!isFormData) {
-    headers['Content-Type'] = 'application/json';
-  }
-
-  const url = `${ENV.API_BASE_URL}${path}`;
-  const response = await fetch(url, {
-    method,
-    headers,
-    body: isFormData
-      ? (body as FormData)
-      : body !== undefined
-      ? JSON.stringify(body)
-      : undefined,
-  });
-
-  // Handle Token Expiry & Silent Refresh (mobile-api-v1.md §5.3)
-  if (response.status === 401 && !_isRetry) {
-    let errorCode = 'UNAUTHORIZED';
-    try {
-      const errJson = await response.clone().json();
-      errorCode = errJson?.error?.code ?? errJson?.code ?? 'UNAUTHORIZED';
-    } catch {
-      // Body not JSON
-    }
-
-    if (errorCode === 'TOKEN_EXPIRED') {
-      if (!isRefreshing) {
-        isRefreshing = true;
-        try {
-          const storedRefreshToken = await getRefreshToken();
-          if (!storedRefreshToken) throw new Error('No refresh token available');
-
-          const refreshRes = await fetch(`${ENV.API_BASE_URL}/auth/token/refresh`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ refreshToken: storedRefreshToken }),
-          });
-
-          if (!refreshRes.ok) throw new Error('Refresh request failed');
-
-          const refreshJson = await refreshRes.json();
-          const tokens = AuthTokensSchema.parse(refreshJson.data ?? refreshJson);
-          await saveTokens({
-            accessToken:  tokens.accessToken,
-            refreshToken: tokens.refreshToken,
-          });
-
-          isRefreshing = false;
-          onTokenRefreshed(tokens.accessToken);
-
-          // Retry original request
-          return apiFetch(path, schema, { ...options, _isRetry: true, token: tokens.accessToken });
-        } catch {
-          isRefreshing = false;
-          onTokenRefreshed(null);
-          await clearTokens();
-          emitUnauthorized();
-          throw new AppApiError(401, 'UNAUTHORIZED', 'Session expired. Please log in again.');
-        }
-      } else {
-        // Wait for active refresh to complete
-        return new Promise<T>((resolve, reject) => {
-          refreshSubscribers.push((newToken) => {
-            if (newToken) {
-              resolve(apiFetch(path, schema, { ...options, _isRetry: true, token: newToken }));
-            } else {
-              reject(new AppApiError(401, 'UNAUTHORIZED', 'Session expired. Please log in again.'));
-            }
-          });
-        });
-      }
-    }
-
-    // Terminal 401 (invalid credentials, revoked session)
-    await clearTokens();
-    emitUnauthorized();
-    throw new AppApiError(401, errorCode, 'Session expired or unauthorized.');
-  }
-
-  const json = await response.json();
-
-  if (!response.ok) {
-    const errorObj = json?.error ?? json;
-    const code     = typeof errorObj?.code === 'string' ? errorObj.code : 'UNKNOWN_ERROR';
-    const message  = typeof errorObj?.message === 'string'
-      ? errorObj.message
-      : typeof errorObj?.error === 'string'
-      ? errorObj.error
-      : 'An unexpected server error occurred.';
-    const details  = errorObj?.details;
-    throw new AppApiError(response.status, code, message, details);
-  }
-
-  // Unwrap v1 standard envelope if present: { success: true, data: T, meta: ... }
-  const dataToValidate = json?.success === true && 'data' in json ? json.data : json;
-
-  try {
-    return schema.parse(dataToValidate);
-  } catch (err: unknown) {
-    if (err instanceof z.ZodError) {
-      throw new AppApiError(0, 'SchemaValidation', `Response schema mismatch: ${err.message}`);
-    }
-    throw err;
-  }
+  return parsed.data;
 }
 
-// ─── Typed API Surface (Mobile API v1) ────────────────────────────────────────
+// ─── Typed API surface (only documented endpoints) ────────────────────────────
+
+export type EventTrack = 'main' | 'schools';
+
+const slugPath = (slug: string) => `/events/${encodeURIComponent(slug)}`;
+
+/** Upper bound on pages fetched for one list, so a server bug can't loop forever. */
+const MAX_EVENT_PAGES = 10;
 
 export const api = {
-  // ── 1. Startup & Config ────────────────────────────────────────────────────
-  getConfig: (): Promise<AppConfig> =>
-    apiFetch('/config', AppConfigSchema),
+  // §2 Authentication — sign-in endpoints never carry a token.
+  login: (body: { email: string; password: string }) =>
+    request('/auth/login', AuthSuccessDataSchema, { method: 'POST', body, auth: false }),
 
-  // ── 2. Authentication (mobile-api-v1.md §3.1) ──────────────────────────────
-  loginWithGoogle: (body: { idToken: string }): Promise<AuthSuccessData> =>
-    apiFetch('/auth/google', AuthSuccessDataSchema, { method: 'POST', body }),
+  register: (body: {
+    name: string;
+    email: string;
+    password: string;
+    confirmPassword: string;
+    referralCode?: string;
+  }) => request('/auth/register', RegisterResponseSchema, { method: 'POST', body, auth: false }),
 
-  sendOtp: (body: { email: string }): Promise<SendOtpResponseData> =>
-    apiFetch('/auth/otp/send', SendOtpResponseDataSchema, { method: 'POST', body }),
+  resendVerification: (email: string) =>
+    request('/auth/resend-verification', MessageResponseSchema, {
+      method: 'POST',
+      body: { email },
+      auth: false,
+    }),
 
-  verifyOtp: (body: { email: string; otp: string }): Promise<AuthSuccessData> =>
-    apiFetch('/auth/otp/verify', AuthSuccessDataSchema, { method: 'POST', body }),
+  forgotPassword: (email: string) =>
+    request('/auth/forgot-password', MessageResponseSchema, {
+      method: 'POST',
+      body: { email },
+      auth: false,
+    }),
 
-  refreshToken: (body: { refreshToken: string }): Promise<AuthTokens> =>
-    apiFetch('/auth/token/refresh', AuthTokensSchema, { method: 'POST', body }),
+  loginWithGoogle: (idToken: string) =>
+    request('/auth/google', AuthSuccessDataSchema, { method: 'POST', body: { idToken }, auth: false }),
 
-  logout: (body?: { refreshToken?: string }): Promise<MessageResponse> =>
-    apiFetch('/auth/logout', MessageResponseSchema, { method: 'POST', body: body ?? {} }),
+  logout: (refreshToken: string | null) =>
+    request('/auth/logout', MessageResponseSchema, {
+      method: 'POST',
+      body: refreshToken ? { refreshToken } : {},
+    }),
 
-  // ── 3. Users (mobile-api-v1.md §3.2) ───────────────────────────────────────
-  getMe: (): Promise<User> =>
-    apiFetch('/users/me', UserSchema),
+  // §4 Profile & onboarding
+  getMe: (token?: string) => request('/users/me', UserSchema, { token }),
 
-  // ── 4. Events & Registrations (mobile-api-v1.md §3.3) ──────────────────────
-  listEvents: (params?: {
-    status?: 'NOT_STARTED' | 'OPEN' | 'CLOSED';
-    page?: number;
-    limit?: number;
-  }): Promise<EventListResponseData> => {
-    const query = new URLSearchParams();
-    if (params?.status) query.append('status', params.status);
-    if (params?.page)   query.append('page', String(params.page));
-    if (params?.limit)  query.append('limit', String(params.limit));
-    const qs = query.toString() ? `?${query.toString()}` : '';
-    return apiFetch(`/events${qs}`, EventListResponseDataSchema);
+  getOnboarding: () => request('/users/me/onboarding', OnboardingFormDataSchema),
+
+  saveOnboarding: (body: OnboardingInput) =>
+    request('/users/me/onboarding', OnboardingSaveResponseSchema, { method: 'POST', body }),
+
+  // §3 Events
+  listEvents: (params: { track?: EventTrack; page?: number; limit?: number } = {}) => {
+    const q = new URLSearchParams();
+    if (params.track) q.set('track', params.track);
+    if (params.page) q.set('page', String(params.page));
+    if (params.limit) q.set('limit', String(params.limit));
+    const qs = q.toString();
+    return request(`/events${qs ? `?${qs}` : ''}`, EventListResponseSchema);
   },
 
-  getEventBySlug: (slug: string): Promise<Event> =>
-    apiFetch(`/events/${slug}`, EventSchema),
+  /** Every page of GET /events (50 per page), in the server's date order. */
+  listAllEvents: async (track?: EventTrack): Promise<ApiEvent[]> => {
+    const all: ApiEvent[] = [];
+    for (let page = 1; page <= MAX_EVENT_PAGES; page++) {
+      const res = await api.listEvents({ track, page, limit: 50 });
+      all.push(...res.events);
+      if (!res.pagination.hasNextPage) break;
+    }
+    return all;
+  },
 
-  registerForEvent: (slug: string): Promise<EventRegistrationSuccessData> =>
-    apiFetch(`/events/${slug}/register`, EventRegistrationSuccessDataSchema, { method: 'POST' }),
+  getEvent: (slug: string) => request(slugPath(slug), EventDetailSchema),
 
-  getEventRegistration: (slug: string): Promise<UserRegistrationStatusData> =>
-    apiFetch(`/events/${slug}/registration`, UserRegistrationStatusDataSchema),
+  getParticipation: (slug: string) => request(`${slugPath(slug)}/participation`, ParticipationSchema),
 
-  // ── 5. Compatibility Surface (Phase 3 App Shell UI) ────────────────────────
-  login: (body: { email: string; password?: string }): Promise<AuthSuccessData> =>
-    apiFetch('/auth/login', AuthSuccessDataSchema, { method: 'POST', body }),
+  /** §3.4 — individual registration (Founders' 10 sends `startup`). */
+  registerForEvent: (slug: string, startup?: StartupDetailsInput) =>
+    request(`${slugPath(slug)}/register`, RegisterEventResponseSchema, {
+      method: 'POST',
+      body: startup ? { startup } : undefined,
+    }),
 
-  signup: (body: { name: string; email: string; password?: string }): Promise<AuthSuccessData> =>
-    apiFetch('/auth/signup', AuthSuccessDataSchema, { method: 'POST', body }),
+  /** §12.2 — cancel an individual registration. */
+  cancelRegistration: (slug: string) =>
+    request(`${slugPath(slug)}/register`, CancelRegistrationResponseSchema, { method: 'DELETE' }),
 
-  loginWithApple: (body?: { identityToken?: string; nonce?: string }): Promise<AuthSuccessData> =>
-    apiFetch('/auth/apple', AuthSuccessDataSchema, { method: 'POST', body: body ?? {} }),
+  // §5.2 Teams
+  createTeam: (slug: string, name: string, startup?: StartupDetailsInput) =>
+    request(`${slugPath(slug)}/teams`, CreateTeamResponseSchema, {
+      method: 'POST',
+      body: startup ? { name, startup } : { name },
+    }),
 
-  resendVerification: (): Promise<MessageResponse> =>
-    apiFetch('/auth/resend-verification', MessageResponseSchema, { method: 'POST' }),
+  joinTeam: (slug: string, joinCode: string) =>
+    request(`${slugPath(slug)}/teams/join`, JoinTeamResponseSchema, {
+      method: 'POST',
+      body: { joinCode },
+    }),
 
-  forgotPassword: (body: { email: string }): Promise<MessageResponse> =>
-    apiFetch('/auth/forgot-password', MessageResponseSchema, { method: 'POST', body }),
+  leaveTeam: (slug: string) =>
+    request(`${slugPath(slug)}/teams/leave`, LeaveTeamResponseSchema, { method: 'POST' }),
 
-  requestSetPassword: (body: { email: string }): Promise<MessageResponse> =>
-    apiFetch('/auth/request-set-password', MessageResponseSchema, { method: 'POST', body }),
+  removeTeamMember: (slug: string, userId: string) =>
+    request(`${slugPath(slug)}/teams/remove-member`, RemoveMemberResponseSchema, {
+      method: 'POST',
+      body: { userId },
+    }),
 
-  logoutAll: (): Promise<MessageResponse> =>
-    apiFetch('/auth/logout-all', MessageResponseSchema, { method: 'POST' }),
+  // §12.6 — Home's "Buy your pass" card only needs hasActivePass + buyUrl.
+  getMyPasses: () => request('/users/me/passes', MyPassesSchema),
 
-  completeOnboarding: (body: OnboardingCompletePayload): Promise<User> =>
-    apiFetch('/onboarding/complete', UserSchema, { method: 'POST', body }),
-
-  updateProfile: (body: ProfileUpdatePayload): Promise<User> =>
-    apiFetch('/profile', UserSchema, { method: 'PATCH', body }),
-
-  uploadProfilePhoto: (formData: FormData): Promise<{ profilePhotoUrl: string }> =>
-    apiFetch(
-      '/profile/photo',
-      z.object({ profilePhotoUrl: z.string() }),
-      { method: 'POST', body: formData, isFormData: true },
-    ),
-
-  deleteAccount: (body: { password?: string }): Promise<MessageResponse> =>
-    apiFetch('/account/delete', MessageResponseSchema, { method: 'POST', body }),
+  // §16.2 — Home's "Vote for creators" card.
+  getInfluencerOverview: () => request('/influencers/categories', InfluencerOverviewSchema),
 };

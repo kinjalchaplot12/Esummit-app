@@ -1,289 +1,401 @@
 /**
- * Zod schemas aligned with Mobile API v1 (openapi-v1.yaml & mobile-api-v1.md).
- * Every API response and form payload is validated against these schemas.
+ * Zod schemas for Mobile API v1 (mobile-api-v1.md 1.11.0, openapi-v1.yaml).
+ *
+ * These describe the `data` payload of each success response (the client
+ * unwraps the `{ success, data, meta }` envelope). Nullable fields use
+ * `.nullish()` so a missing key and `null` are treated the same.
+ *
+ * Only what the app uses today is modelled: auth, profile, onboarding,
+ * events, participation, registration, teams, passes (for Home) and the
+ * Influencer Summit voting overview (for Home).
  */
 
 import { z } from 'zod';
 
-// ─── 1. Standard Envelopes & Meta ─────────────────────────────────────────────
-
-export const ResponseMetaSchema = z.object({
-  timestamp: z.string(),
-});
-export type ResponseMeta = z.infer<typeof ResponseMetaSchema>;
+// ─── Envelope ─────────────────────────────────────────────────────────────────
 
 export const ErrorObjectSchema = z.object({
-  code:    z.string(),
+  code: z.string(),
   message: z.string(),
   details: z.record(z.unknown()).optional(),
 });
-export type ErrorObject = z.infer<typeof ErrorObjectSchema>;
 
-export const EnvelopeErrorSchema = z.object({
-  success: z.literal(false),
-  error:   ErrorObjectSchema,
-  meta:    ResponseMetaSchema,
-});
-export type EnvelopeError = z.infer<typeof EnvelopeErrorSchema>;
-
-/** Generic wrapper for successful v1 envelope responses. */
-export function createEnvelopeSchema<T extends z.ZodTypeAny>(dataSchema: T) {
-  return z.object({
-    success: z.literal(true),
-    data:    dataSchema,
-    meta:    ResponseMetaSchema,
-  });
-}
-
-// ─── 2. Roles & User Models (Prisma 7 verified) ──────────────────────────────
+// ─── Shared enums ─────────────────────────────────────────────────────────────
 
 export const RoleSchema = z.enum(['STUDENT', 'EDITOR', 'ADMIN']);
 export type Role = z.infer<typeof RoleSchema>;
 
-export const GenderSchema = z.enum([
-  'MALE',
-  'FEMALE',
-  'NON_BINARY',
-  'PREFER_NOT_TO_SAY',
+export const ProfessionSchema = z.enum([
+  'COLLEGE_STUDENT',
+  'SCHOOL_STUDENT',
+  'PROFESSIONAL',
+  'ENTREPRENEUR',
+  'OTHER',
 ]);
-export type Gender = z.infer<typeof GenderSchema>;
+export type Profession = z.infer<typeof ProfessionSchema>;
 
-/** Compact user summary returned on login/OTP verification. */
-export const UserSummarySchema = z.object({
-  id:                  z.string(),
-  name:                z.string(),
-  email:               z.string().email(),
-  profilePhotoUrl:     z.string().nullable().optional(),
-  role:                RoleSchema,
-  onboardingCompleted: z.boolean(),
+export const ContentTrackSchema = z.enum(['MAIN', 'SCHOOLS', 'BOTH']);
+export type ContentTrack = z.infer<typeof ContentTrackSchema>;
+
+export const RegistrationModeSchema = z.enum(['INDIVIDUAL_ONLY', 'TEAM_ONLY', 'INDIVIDUAL_OR_TEAM']);
+export type RegistrationMode = z.infer<typeof RegistrationModeSchema>;
+
+/** Unknown future values fall back to NONE instead of failing the whole event. */
+export const EventFeatureSchema = z
+  .enum(['NONE', 'FOUNDERS10_STARTUP_DETAILS', 'GENISYS_TEAM_PASS', 'INFLUENCER_SUMMIT'])
+  .catch('NONE');
+export type EventFeature = z.infer<typeof EventFeatureSchema>;
+
+const PaginationSchema = z.object({
+  page: z.number(),
+  limit: z.number(),
+  totalItems: z.number(),
+  totalPages: z.number(),
+  hasNextPage: z.boolean(),
 });
-export type UserSummary = z.infer<typeof UserSummarySchema>;
 
-/** Full User profile returned from GET /users/me. */
-export const UserSchema = z.object({
-  id:                     z.string(),
-  name:                   z.string(),
-  email:                  z.string().email(),
-  emailVerified:          z.string().nullable().optional(),
-  role:                   RoleSchema,
-  gender:                 z.string().nullable().optional(),
-  phoneNumber:            z.string().nullable().optional(),
-  branch:                 z.string().nullable().optional(), // Maps to College / Institution in onboarding
-  year:                   z.number().nullable().optional(), // Maps to Age in onboarding
-  hostelOrDayScholar:     z.string().nullable().optional(),
-  profilePhotoUrl:        z.string().nullable().optional(),
-  onboardingCompleted:    z.boolean(),
-  promotionalEmailsOptIn: z.boolean().default(false),
-  createdAt:              z.string().optional(),
-  updatedAt:              z.string().optional(),
-  // Compatibility fields for mobile UI helpers
-  college:                z.string().nullable().optional(),
-  roles:                  z.array(RoleSchema).optional(),
-  features: z.object({
-    scanner: z.boolean(),
-  }).optional(),
-  notificationPreferences: z.object({
-    eventReminders: z.boolean().default(true),
-    announcements:  z.boolean().default(true),
-    liveUpdates:    z.boolean().default(true),
-    ticketUpdates:  z.boolean().default(true),
-  }).optional(),
-});
-export type User = z.infer<typeof UserSchema>;
+export const MessageResponseSchema = z.object({ message: z.string() });
+export type MessageResponse = z.infer<typeof MessageResponseSchema>;
 
-// ─── 3. Auth Tokens & Payloads ───────────────────────────────────────────────
+// ─── Auth (§2) ────────────────────────────────────────────────────────────────
 
 export const AuthTokensSchema = z.object({
-  accessToken:  z.string(),
-  expiresIn:    z.number(),
-  tokenType:    z.string().default('Bearer'),
+  accessToken: z.string(),
+  expiresIn: z.number(),
+  tokenType: z.string().default('Bearer'),
   refreshToken: z.string(),
 });
 export type AuthTokens = z.infer<typeof AuthTokensSchema>;
 
+/** §2.2 — the `user` object returned by every sign-in. */
+export const AuthUserSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  profilePhotoUrl: z.string().nullish(),
+  role: RoleSchema.catch('STUDENT'),
+  onboardingCompleted: z.boolean(),
+});
+export type AuthUser = z.infer<typeof AuthUserSchema>;
+
 export const AuthSuccessDataSchema = z.object({
-  user:   UserSummarySchema,
+  user: AuthUserSchema,
   tokens: AuthTokensSchema,
 });
 export type AuthSuccessData = z.infer<typeof AuthSuccessDataSchema>;
 
-export const GoogleLoginPayloadSchema = z.object({
-  idToken: z.string().min(1, 'Google ID token is required'),
-});
-export type GoogleLoginPayload = z.infer<typeof GoogleLoginPayloadSchema>;
-
-export const SendOtpPayloadSchema = z.object({
-  email: z.string().email('Please enter a valid email address'),
-});
-export type SendOtpPayload = z.infer<typeof SendOtpPayloadSchema>;
-
-export const SendOtpResponseDataSchema = z.object({
-  message:            z.string(),
-  expiresInSeconds:   z.number(),
-  resendAfterSeconds: z.number(),
-});
-export type SendOtpResponseData = z.infer<typeof SendOtpResponseDataSchema>;
-
-export const VerifyOtpPayloadSchema = z.object({
-  email: z.string().email('Please enter a valid email address'),
-  otp:   z.string().regex(/^[0-9]{6}$/, 'OTP must be exactly 6 digits'),
-});
-export type VerifyOtpPayload = z.infer<typeof VerifyOtpPayloadSchema>;
-
-export const RefreshTokenPayloadSchema = z.object({
-  refreshToken: z.string().min(1),
-});
-export type RefreshTokenPayload = z.infer<typeof RefreshTokenPayloadSchema>;
-
-export const LogoutPayloadSchema = z.object({
-  refreshToken: z.string().min(1),
-});
-export type LogoutPayload = z.infer<typeof LogoutPayloadSchema>;
-
-export const MessageResponseSchema = z.object({
+/** §2.7 — sign-up returns no tokens; the user must verify their email first. */
+export const RegisterResponseSchema = z.object({
+  email: z.string(),
   message: z.string(),
 });
-export type MessageResponse = z.infer<typeof MessageResponseSchema>;
+export type RegisterResponse = z.infer<typeof RegisterResponseSchema>;
 
-// ─── 4. Event Models (Prisma 7 verified) ─────────────────────────────────────
+// ─── Profile & onboarding (§4) ────────────────────────────────────────────────
 
-export const RegistrationStatusSchema = z.enum(['NOT_STARTED', 'OPEN', 'CLOSED']);
-export type RegistrationStatus = z.infer<typeof RegistrationStatusSchema>;
+/** §4.1 — GET /users/me. */
+export const UserSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  emailVerified: z.string().nullish(),
+  role: RoleSchema.catch('STUDENT'),
+  firstName: z.string().nullish(),
+  lastName: z.string().nullish(),
+  phoneNumber: z.string().nullish(),
+  country: z.string().nullish(),
+  pincode: z.string().nullish(),
+  profession: ProfessionSchema.nullish(),
+  instituteName: z.string().nullish(),
+  referralCode: z.string().nullish(),
+  profilePhotoUrl: z.string().nullish(),
+  onboardingCompleted: z.boolean(),
+  hasPassword: z.boolean().optional(),
+  hasGoogle: z.boolean().optional(),
+  hasApple: z.boolean().optional(),
+});
+export type User = z.infer<typeof UserSchema>;
+
+const OnboardingProfileSchema = z.object({
+  firstName: z.string().nullish(),
+  lastName: z.string().nullish(),
+  phoneNumber: z.string().nullish(),
+  country: z.string().nullish(),
+  pincode: z.string().nullish(),
+  profession: ProfessionSchema.nullish(),
+  instituteName: z.string().nullish(),
+  referralCode: z.string().nullish(),
+  onboardingCompleted: z.boolean(),
+});
+export type OnboardingProfile = z.infer<typeof OnboardingProfileSchema>;
+
+/** §4.2 — GET /users/me/onboarding: saved answers + the form's options. */
+export const OnboardingFormDataSchema = z.object({
+  profile: OnboardingProfileSchema,
+  form: z.object({
+    professions: z.array(
+      z.object({ value: ProfessionSchema, label: z.string(), instituteLabel: z.string() }),
+    ),
+    guardianConsentText: z.string(),
+  }),
+});
+export type OnboardingFormData = z.infer<typeof OnboardingFormDataSchema>;
+
+/** §4.3 — POST /users/me/onboarding body. */
+export interface OnboardingInput {
+  firstName: string;
+  lastName: string;
+  phoneNumber: string;
+  country: string;
+  pincode: string;
+  profession: Profession;
+  instituteName: string;
+  referralCode?: string;
+  guardianConsent?: boolean;
+}
+
+export const OnboardingSaveResponseSchema = z.object({ profile: OnboardingProfileSchema });
+
+// ─── Events (§3) ──────────────────────────────────────────────────────────────
 
 export const EventSchema = z.object({
-  id:                   z.string(),
-  title:                z.string(),
-  slug:                 z.string(),
-  description:          z.string(),
-  date:                 z.string(),
-  location:             z.string(),
-  bannerImageUrl:       z.string().nullable().optional(),
-  registrationEnabled:  z.boolean(),
-  registrationStatus:   RegistrationStatusSchema,
-  registrationOpensAt:  z.string().nullable().optional(),
-  registrationClosesAt: z.string().nullable().optional(),
-  capacity:             z.number().nullable().optional(),
-  registeredCount:      z.number().optional(),
-  isRegistered:         z.boolean().optional(),
+  id: z.string(),
+  title: z.string(),
+  slug: z.string(),
+  description: z.string().default(''),
+  date: z.string(),
+  dateTba: z.boolean().default(false),
+  endsAt: z.string().nullish(),
+  location: z.string().nullish(),
+  bannerImageUrl: z.string().nullish(),
+  cardImageUrl: z.string().nullish(),
+  registrationEnabled: z.boolean().optional(),
+  registrationStatus: z.string().optional(),
+  registrationOpensAt: z.string().nullish(),
+  registrationClosesAt: z.string().nullish(),
+  capacity: z.number().nullish(),
+  registeredCount: z.number().default(0),
+  isRegistered: z.boolean().default(false),
+  registrationOpen: z.boolean().default(false),
+  registrationMode: RegistrationModeSchema.catch('INDIVIDUAL_ONLY'),
+  minTeamSize: z.number().default(1),
+  maxTeamSize: z.number().default(1),
+  requiresSubmission: z.boolean().default(false),
+  submissionDeadline: z.string().nullish(),
+  eligibleProfessions: z.array(ProfessionSchema.catch('OTHER')).default([]),
+  track: ContentTrackSchema.catch('MAIN'),
+  feature: EventFeatureSchema.default('NONE'),
 });
-export type Event = z.infer<typeof EventSchema>;
+export type ApiEvent = z.infer<typeof EventSchema>;
 
-export const EventListResponseDataSchema = z.object({
+export const EventDocumentSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  fileName: z.string().nullish(),
+  sizeBytes: z.number().nullish(),
+  url: z.string(),
+});
+export type EventDocument = z.infer<typeof EventDocumentSchema>;
+
+/** §3.3 — GET /events/{slug}: the event plus its documents. */
+export const EventDetailSchema = EventSchema.extend({
+  documents: z.array(EventDocumentSchema).default([]),
+});
+export type ApiEventDetail = z.infer<typeof EventDetailSchema>;
+
+export const EventListResponseSchema = z.object({
   events: z.array(EventSchema),
-  pagination: z.object({
-    page:        z.number(),
-    limit:       z.number(),
-    totalItems:  z.number(),
-    totalPages:  z.number(),
-    hasNextPage: z.boolean(),
-  }),
+  pagination: PaginationSchema,
 });
-export type EventListResponseData = z.infer<typeof EventListResponseDataSchema>;
+export type EventListResponse = z.infer<typeof EventListResponseSchema>;
 
-export const EventRegistrationSchema = z.object({
-  id:           z.string(),
-  eventId:      z.string(),
-  userId:       z.string(),
-  registeredAt: z.string(),
+// ─── Participation (§5.1) ─────────────────────────────────────────────────────
+
+export const RoundStateSchema = z
+  .enum([
+    'LOCKED',
+    'UPCOMING',
+    'OPEN',
+    'SUBMITTED',
+    'AWAITING_RESULT',
+    'MISSED',
+    'SHORTLISTED',
+    'NOT_SHORTLISTED',
+    'QUALIFIED',
+  ])
+  .catch('UPCOMING');
+export type RoundState = z.infer<typeof RoundStateSchema>;
+
+const SubmissionKindSchema = z.enum(['NONE', 'FILE', 'LINK']).catch('NONE');
+
+const SubmissionSchema = z.object({
+  version: z.number(),
+  fileName: z.string().nullish(),
+  fileSizeBytes: z.number().nullish(),
+  linkUrl: z.string().nullish(),
+  submittedAt: z.string(),
 });
-export type EventRegistration = z.infer<typeof EventRegistrationSchema>;
 
-export const EventRegistrationSuccessDataSchema = z.object({
-  registration: EventRegistrationSchema,
+export const TeamMemberSchema = z.object({
+  userId: z.string(),
+  name: z.string(),
+  email: z.string().nullish(),
+  school: z.string().nullish(),
+  role: z.enum(['LEADER', 'MEMBER']).catch('MEMBER'),
+  joinedAt: z.string().nullish(),
+});
+export type TeamMember = z.infer<typeof TeamMemberSchema>;
+
+export const TeamSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  joinCode: z.string().nullish(),
+  status: z.enum(['FORMING', 'READY', 'DISQUALIFIED']).catch('FORMING'),
+  isLeader: z.boolean().default(false),
+  members: z.array(TeamMemberSchema).default([]),
+  latestSubmission: SubmissionSchema.omit({ linkUrl: true }).nullish(),
+});
+export type Team = z.infer<typeof TeamSchema>;
+
+export const ParticipationSchema = z.object({
+  signedIn: z.boolean().default(false),
+  onboardingCompleted: z.boolean().nullish(),
+  eligible: z.boolean().nullish(),
+  registered: z.boolean().default(false),
   event: z.object({
+    slug: z.string(),
     title: z.string(),
-    slug:  z.string(),
+    registrationOpen: z.boolean().default(false),
+    registrationMode: RegistrationModeSchema.catch('INDIVIDUAL_ONLY'),
+    minTeamSize: z.number().default(1),
+    maxTeamSize: z.number().default(1),
+    requiresSubmission: z.boolean().default(false),
+    submissionDeadline: z.string().nullish(),
+    submissionOpen: z.boolean().default(false),
+    maxUploadBytes: z.number().nullish(),
+    asksStartupDetails: z.boolean().default(false),
+    rounds: z
+      .array(
+        z.object({
+          number: z.number(),
+          name: z.string(),
+          submissionKind: SubmissionKindSchema,
+          isOnCampus: z.boolean().default(false),
+        }),
+      )
+      .default([]),
   }),
+  team: TeamSchema.nullish(),
+  teamsLocked: z.boolean().default(false),
+  submission: SubmissionSchema.nullish(),
+  startup: z
+    .object({ companyName: z.string(), startupName: z.string(), cin: z.string() })
+    .nullish(),
+  track: z
+    .object({
+      phase: z.object({ number: z.number(), name: z.string() }).nullish(),
+      phaseConfirmed: z.boolean().default(false),
+      rounds: z
+        .array(
+          z.object({
+            number: z.number(),
+            name: z.string(),
+            submissionKind: SubmissionKindSchema,
+            isOnCampus: z.boolean().default(false),
+            state: RoundStateSchema,
+            canSubmit: z.boolean().default(false),
+            instructions: z.string().nullish(),
+            opensAt: z.string().nullish(),
+            closesAt: z.string().nullish(),
+            submission: SubmissionSchema.nullish(),
+          }),
+        )
+        .default([]),
+    })
+    .nullish(),
+  /** Only on the Influencer Summit event; the app links to the website for it for now. */
+  influencerSummit: z.unknown().nullish(),
 });
-export type EventRegistrationSuccessData = z.infer<typeof EventRegistrationSuccessDataSchema>;
+export type Participation = z.infer<typeof ParticipationSchema>;
 
-export const UserRegistrationStatusDataSchema = z.object({
-  isRegistered: z.boolean(),
-  registration: z.object({
-    id:           z.string(),
-    registeredAt: z.string(),
-  }).nullable(),
+// ─── Registration & teams (§3.4, §5.2, §12.2) ─────────────────────────────────
+
+/** Founders' 10 only (`asksStartupDetails`). */
+export interface StartupDetailsInput {
+  companyName: string;
+  startupName: string;
+  cin: string;
+  privateLimited: true;
+}
+
+export const RegisterEventResponseSchema = z.object({
+  registration: z.object({ id: z.string(), registeredAt: z.string() }).passthrough(),
+  event: z.object({ title: z.string(), slug: z.string() }),
 });
-export type UserRegistrationStatusData = z.infer<typeof UserRegistrationStatusDataSchema>;
 
-// ─── 5. AppConfig (Startup Gating) ───────────────────────────────────────────
+export const CancelRegistrationResponseSchema = z.object({ cancelled: z.boolean() });
+
+export const CreateTeamResponseSchema = z.object({
+  team: z.object({ name: z.string(), joinCode: z.string() }),
+});
+export const JoinTeamResponseSchema = z.object({ team: z.object({ name: z.string() }) });
+export const LeaveTeamResponseSchema = z.object({ disbanded: z.boolean().default(false) });
+export const RemoveMemberResponseSchema = z.object({ removed: z.boolean() });
+
+// ─── Passes (§12.6) — only what Home needs ────────────────────────────────────
+
+export const MyPassesSchema = z.object({
+  hasActivePass: z.boolean(),
+  buyUrl: z.string(),
+});
+export type MyPassesSummary = z.infer<typeof MyPassesSchema>;
+
+// ─── Influencer Summit voting (§16.2) — only what Home needs ──────────────────
+
+export const InfluencerOverviewSchema = z.object({
+  program: z.object({
+    voting: z.enum(['OPEN', 'SOON', 'CLOSED']).catch('CLOSED'),
+    voteUrl: z.string(),
+    tagline: z.string().nullish(),
+  }),
+  categories: z.array(z.object({ slug: z.string() }).passthrough()).default([]),
+});
+export type InfluencerOverview = z.infer<typeof InfluencerOverviewSchema>;
+
+// ─── App config (no v1 endpoint yet; kept for src/store/configStore.ts) ───────
 
 export const AppConfigSchema = z.object({
-  minSupportedVersionIos:     z.string(),
+  minSupportedVersionIos: z.string(),
   minSupportedVersionAndroid: z.string(),
-  latestVersionIos:           z.string(),
-  latestVersionAndroid:       z.string(),
-  maintenanceMode:            z.boolean(),
-  maintenanceMessage:         z.string().nullable(),
-  iosStoreUrl:                z.string().url(),
-  androidStoreUrl:            z.string().url(),
-  offlinePackTtlHours:        z.number().int().default(24),
+  latestVersionIos: z.string(),
+  latestVersionAndroid: z.string(),
+  maintenanceMode: z.boolean(),
+  maintenanceMessage: z.string().nullable(),
+  iosStoreUrl: z.string().url(),
+  androidStoreUrl: z.string().url(),
+  offlinePackTtlHours: z.number().int().default(24),
   features: z.object({
-    kitSystemEnabled:   z.boolean().default(true),
+    kitSystemEnabled: z.boolean().default(true),
     caApplicationsOpen: z.boolean().default(true),
-    idSubmissionOpen:   z.boolean().default(true),
+    idSubmissionOpen: z.boolean().default(true),
   }),
 });
 export type AppConfig = z.infer<typeof AppConfigSchema>;
 
-// ─── 6. Client Form Validation Schemas ────────────────────────────────────────
+// ─── Client-side form rules (mirror the server's, §2.7 and §4.3) ──────────────
 
-export const PasswordSchema = z
-  .string()
-  .min(8,   'Password must be at least 8 characters')
-  .max(128, 'Password must be at most 128 characters')
-  .refine((v) => /[A-Z]/.test(v), 'Must include at least one uppercase letter')
-  .refine((v) => /[a-z]/.test(v), 'Must include at least one lowercase letter')
-  .refine((v) => /[0-9]/.test(v), 'Must include at least one number');
+/** §2.7: 8–100 characters with a lowercase letter, an uppercase letter and a number. */
+export const PASSWORD_RULES: { label: string; test: (v: string) => boolean }[] = [
+  { label: 'At least 8 characters', test: (v) => v.length >= 8 && v.length <= 100 },
+  { label: 'A lowercase letter', test: (v) => /[a-z]/.test(v) },
+  { label: 'An uppercase letter', test: (v) => /[A-Z]/.test(v) },
+  { label: 'A number', test: (v) => /[0-9]/.test(v) },
+];
 
-export const LoginFormSchema = z.object({
-  email:    z.string().email('Enter a valid email address'),
-  password: z.string().min(1, 'Password is required'),
-});
-export type LoginForm = z.infer<typeof LoginFormSchema>;
+export const isStrongPassword = (v: string) => PASSWORD_RULES.every((r) => r.test(v));
 
-export const SignupFormSchema = z.object({
-  name:            z.string().min(1, 'Name is required').max(100),
-  email:           z.string().email('Enter a valid email address'),
-  password:        PasswordSchema,
-  confirmPassword: z.string(),
-}).refine((d) => d.password === d.confirmPassword, {
-  message: 'Passwords do not match',
-  path:    ['confirmPassword'],
-});
-export type SignupForm = z.infer<typeof SignupFormSchema>;
+/** §4.3 phone rule: 7–20 characters of digits, spaces and + - ( ). */
+export const PHONE_RE = /^[+0-9\s\-()]{7,20}$/;
 
-export const ForgotPasswordFormSchema = z.object({
-  email: z.string().email('Enter a valid email address'),
-});
-export type ForgotPasswordForm = z.infer<typeof ForgotPasswordFormSchema>;
-
-export const DeleteAccountFormSchema = z.object({
-  password: z.string().min(1, 'Enter your password to confirm deletion'),
-});
-export type DeleteAccountForm = z.infer<typeof DeleteAccountFormSchema>;
-
-export const OnboardingCompletePayloadSchema = z.object({
-  name:        z.string().min(1).max(100),
-  gender:      GenderSchema,
-  phoneNumber: z.string().min(7).max(20),
-  college:     z.string().min(1).max(200),
-});
-export type OnboardingCompletePayload = z.infer<typeof OnboardingCompletePayloadSchema>;
-
-export const ProfileUpdatePayloadSchema = z.object({
-  name:        z.string().min(1).max(100).optional(),
-  gender:      GenderSchema.optional(),
-  phoneNumber: z.string().min(7).max(20).optional(),
-  college:     z.string().min(1).max(200).optional(),
-  branch:      z.string().optional(),
-  year:        z.number().optional(),
-  promotionalEmailsOptIn: z.boolean().optional(),
-  notificationPreferences: z.object({
-    eventReminders: z.boolean().optional(),
-    announcements:  z.boolean().optional(),
-    liveUpdates:    z.boolean().optional(),
-    ticketUpdates:  z.boolean().optional(),
-  }).optional(),
-});
-export type ProfileUpdatePayload = z.infer<typeof ProfileUpdatePayloadSchema>;
+/** §3.4 CIN rule: 21 characters, private limited (PTC at characters 13–15). */
+export const CIN_RE = /^[LU][0-9]{5}[A-Z]{2}[0-9]{4}PTC[0-9]{6}$/;

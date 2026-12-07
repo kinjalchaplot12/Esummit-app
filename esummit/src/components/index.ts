@@ -2,7 +2,7 @@
 export { Badge, type BadgeTone } from './Badge';
 export { Button, type ButtonVariant } from './Button';
 export { Chip } from './Chip';
-export { EventCard, categoryIcons } from './EventCard';
+export { EventCard, registrationTag } from './EventCard';
 export { Header } from './Header';
 export { IconButton } from './IconButton';
 export { ImagePlaceholder } from './ImagePlaceholder';
@@ -16,3 +16,4 @@ export { EventGridSkeleton, EventRowSkeleton, Skeleton, SpeakerGridSkeleton } fr
 export { EmptyState, ErrorState } from './StateView';
 export { TabBar } from './TabBar';
 export { TabScreen } from './TabScreen';
+export { Checkbox } from './Checkbox';

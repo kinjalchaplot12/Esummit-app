@@ -1,0 +1,2505 @@
+openapi: 3.1.0
+info:
+  title: E-Summit '27 Mobile API
+  version: 1.11.0
+  description: >
+    Mobile API (v1) for the E-Summit '27 React Native + Expo app. Companion to
+    docs/mobile-api-v1.md, which has the full integration guide (token handling,
+    screen states, upload flow, error handling).
+
+    Status (2026-12-04): every operation is implemented in
+    website/src/app/api/v1 and live on production and on the testing server
+    (both use the same database). The app never sells passes ("Buy" opens
+    buyUrl on the website) and has no admin screens (the Admin operation is
+    not used by the app). Accounts work as on the website: email +
+    password (register, verify, login, forgot/reset, set/change password)
+    and Google; see docs/mobile-app-guide.md for the screens. Since 1.11.0:
+    the Influencer Summit (an event with feature INFLUENCER_SUMMIT:
+    registering for it is applying as a creator; participants vote for one
+    creator per category; counts hidden until the organisers publish them).
+
+    Every response uses an envelope: success responses are
+    { success: true, data, meta }, errors are { success: false, error, meta }.
+    The schemas below describe the `data` payload of each success response.
+servers:
+  - url: https://esummit.ecellmnit.org.in/api/v1
+    description: Production (live since 2026-11-18)
+  - url: https://dev.esummit.ecellmnit.org.in/api/v1
+    description: Testing (live since 2026-11-07; same database as production)
+  - url: http://localhost:3000/api/v1
+    description: Local development
+
+security: []
+
+tags:
+  - name: Auth
+  - name: Profile
+  - name: Events
+  - name: Schools Track & Teams
+  - name: Content
+  - name: Passes & Accommodation
+  - name: Notifications
+  - name: Campus Ambassadors
+  - name: Influencer Summit
+  - name: Admin
+
+paths:
+  /auth/google:
+    post:
+      tags: [Auth]
+      summary: Sign in or register with a Google ID token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idToken]
+              properties:
+                idToken: { type: string, minLength: 20, maxLength: 4096 }
+      responses:
+        "200": { $ref: "#/components/responses/SignIn" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /auth/otp/send:
+    post:
+      tags: [Auth]
+      summary: "Not shown in the app (kept for compatibility): Email a 6-digit sign-in code (response is identical whether or not a code was sent)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          message: { type: string }
+                          expiresInSeconds: { type: integer, example: 300 }
+                          resendAfterSeconds: { type: integer, example: 60 }
+        "400": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /auth/otp/verify:
+    post:
+      tags: [Auth]
+      summary: "Not shown in the app (kept for compatibility): Exchange an email code for tokens"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, otp]
+              properties:
+                email: { type: string, format: email }
+                otp: { type: string, pattern: "^\\d{6}$" }
+      responses:
+        "200": { $ref: "#/components/responses/SignIn" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { description: OTP_INVALID, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorEnvelope" } } } }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /auth/token/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate a refresh token (single-use) for a new token pair
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string, pattern: "^rf_[A-Za-z0-9_-]{43}$" }
+      responses:
+        "200":
+          description: New token pair
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/Tokens" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke this device's session
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: "Create an email + password account (unverified; a verification link is emailed; no tokens)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, confirmPassword]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 100 }
+                email: { type: string, format: email, description: "Trimmed and lower-cased by the server" }
+                password: { type: string, minLength: 8, maxLength: 100, description: "At least one lowercase letter, one uppercase letter and one number" }
+                confirmPassword: { type: string, description: Must equal password }
+                referralCode: { type: string, maxLength: 30, description: "Optional Campus Ambassador code; unknown code -> 400 and nothing is created" }
+      responses:
+        "201":
+          description: Account created; check your email
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          email: { type: string }
+                          message: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { description: EMAIL_IN_USE, $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /auth/verify-email:
+    post:
+      tags: [Auth]
+      summary: "Verify the email from the link's token (only for apps with deep links; otherwise the link opens the website)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, email]
+              properties:
+                token: { type: string }
+                email: { type: string, format: email, description: "Trimmed and lower-cased by the server" }
+      responses:
+        "200":
+          description: Verified (or already verified)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          alreadyVerified: { type: boolean }
+                          message: { type: string }
+        "400": { description: "LINK_INVALID or VALIDATION_ERROR", $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /auth/resend-verification:
+    post:
+      tags: [Auth]
+      summary: "Email a new verification link (same answer whether or not the account exists)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, description: "Trimmed and lower-cased by the server" }
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        "400": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: "Log in with email + password (the same account and password as the website)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, description: "Trimmed and lower-cased by the server" }
+                password: { type: string, minLength: 1 }
+      responses:
+        "200": { $ref: "#/components/responses/SignIn" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { description: INVALID_CREDENTIALS, $ref: "#/components/responses/Error" }
+        "403": { description: EMAIL_NOT_VERIFIED, $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: "Email a password reset link, valid 1 hour (same answer whether or not the account exists)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, description: "Trimmed and lower-cased by the server" }
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        "400": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: "Set a new password from the reset link (only for apps with deep links); signs out every session"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, email, newPassword, confirmPassword]
+              properties:
+                token: { type: string }
+                email: { type: string, format: email, description: "Trimmed and lower-cased by the server" }
+                newPassword: { type: string, minLength: 8, maxLength: 100, description: "At least one lowercase letter, one uppercase letter and one number" }
+                confirmPassword: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        "400": { description: "LINK_INVALID or VALIDATION_ERROR", $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /users/me/password:
+    post:
+      tags: [Profile]
+      summary: "Set a first password (Google accounts) or change it (currentPassword required); other sessions are signed out"
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newPassword, confirmPassword]
+              properties:
+                currentPassword: { type: string, maxLength: 100, description: "Required when the account already has a password (hasPassword)" }
+                newPassword: { type: string, minLength: 8, maxLength: 100, description: "At least one lowercase letter, one uppercase letter and one number" }
+                confirmPassword: { type: string }
+      responses:
+        "200":
+          description: Password set or changed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          changed: { type: boolean, description: "false = a first password was set" }
+                          hasPassword: { const: true }
+                          message: { type: string }
+        "400": { description: "WRONG_PASSWORD or VALIDATION_ERROR", $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { description: EMAIL_NOT_VERIFIED, $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /auth/apple:
+    post:
+      tags: [Auth]
+      summary: "Sign in or register with an Apple identity token (app only: iPhone natively, Android via Apple's web flow)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identityToken]
+              properties:
+                identityToken: { type: string, minLength: 20, maxLength: 8192 }
+                nonce: { type: string, minLength: 8, maxLength: 200, description: "Raw nonce; the token may carry it as is or as its SHA-256" }
+                firstName: { type: string, maxLength: 50, description: "Send on the first sign-in only (Apple shares the name once)" }
+                lastName: { type: string, maxLength: 50 }
+      responses:
+        "200": { $ref: "#/components/responses/SignIn" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { description: "INVALID_TOKEN (unverifiable, or no email for a new account)", $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { description: "SERVICE_UNAVAILABLE: Apple sign-in not switched on; hide the button", $ref: "#/components/responses/Error" }
+
+  /users/me/delete:
+    get:
+      tags: [Profile]
+      summary: "What deleting the account would do (changes nothing)"
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Deletion preview
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          canDelete: { type: boolean }
+                          blockers:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                code: { type: string, enum: [ORGANISER, HAS_PASSES] }
+                                message: { type: string }
+                          keepsLogin: { type: boolean, description: "Login kept for the E-Cell website; only E-Summit data is removed" }
+                          registrations: { type: integer }
+                          teams:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                event: { type: string }
+                                team: { type: string }
+                                outcome: { type: string, enum: [LEAVE, HAND_OVER, DELETE_TEAM] }
+                                newLeader: { type: [string, "null"] }
+                          filesDeleted: { type: integer }
+                          isAmbassador: { type: boolean }
+                          isInfluencer: { type: boolean, description: "Has an Influencer Summit application (deleted with the votes it received; since 1.11.0)" }
+                          influencerVotes: { type: integer, description: "Influencer Summit votes they cast (deleted; since 1.11.0)" }
+                          needsPassword: { type: boolean }
+                          hasApple: { type: boolean }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [Profile]
+      summary: "Delete the account (teams left or handed over automatically); ends every session including this one"
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { const: DELETE }
+                password: { type: string, maxLength: 100, description: "Required when needsPassword" }
+                appleAuthorizationCode: { type: string, description: "Fresh Apple authorization code when hasApple (revokes the Apple link)" }
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          deleted: { const: true }
+                          loginDeleted: { type: boolean }
+                          message: { type: string }
+        "400": { description: "VALIDATION_ERROR or WRONG_PASSWORD", $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { description: "ACCOUNT_LOCKED: organiser, or has passes", $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /users/me:
+    get:
+      tags: [Profile]
+      summary: Current user's profile
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Profile
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/Profile" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /users/me/onboarding:
+    get:
+      tags: [Profile]
+      summary: Saved onboarding answers plus form options and consent text
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Onboarding form
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          profile: { $ref: "#/components/schemas/OnboardingProfile" }
+                          form:
+                            type: object
+                            properties:
+                              professions:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    value: { $ref: "#/components/schemas/Profession" }
+                                    label: { type: string }
+                                    instituteLabel: { type: string }
+                              guardianConsentText: { type: string }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [Profile]
+      summary: Save onboarding (required before registering or joining teams)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OnboardingInput" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          profile: { $ref: "#/components/schemas/OnboardingProfile" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /events:
+    get:
+      tags: [Events]
+      summary: List E-Summit events (Bearer optional; personalises isRegistered)
+      security: [{}, { bearerAuth: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [NOT_STARTED, OPEN, CLOSED] } }
+        - { $ref: "#/components/parameters/Track" }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        "200":
+          description: Events
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          events: { type: array, items: { $ref: "#/components/schemas/Event" } }
+                          pagination: { $ref: "#/components/schemas/Pagination" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /events/{slug}:
+    get:
+      tags: [Events]
+      summary: One event (Bearer optional)
+      security: [{}, { bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/Slug" }]
+      responses:
+        "200":
+          description: Event
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        allOf:
+                          - $ref: "#/components/schemas/Event"
+                          - type: object
+                            properties:
+                              documents:
+                                type: array
+                                description: "Since 1.9.0: public files (rules, problem statements) in display order; open url in the browser"
+                                items:
+                                  type: object
+                                  properties:
+                                    id: { type: string }
+                                    title: { type: string }
+                                    fileName: { type: string }
+                                    sizeBytes: { type: integer }
+                                    url: { type: string, format: uri }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /events/{slug}/register:
+    post:
+      tags: [Events]
+      summary: Register for an individual event (team-only events return TEAM_REGISTRATION_REQUIRED)
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/Slug" }]
+      requestBody:
+        required: false
+        description: Since 1.6.0. Only Founders' 10 (participation.event.asksStartupDetails) and, since 1.11.0, the Influencer Summit (feature INFLUENCER_SUMMIT, where registering is the creator application) need a body.
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                startup: { $ref: "#/components/schemas/StartupDetailsInput" }
+                influencer: { $ref: "#/components/schemas/InfluencerApplicationInput" }
+      responses:
+        "201":
+          description: Registered
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          registration:
+                            type: object
+                            properties:
+                              id: { type: string }
+                              eventId: { type: string }
+                              userId: { type: string }
+                              registeredAt: { type: string, format: date-time }
+                          event:
+                            type: object
+                            properties:
+                              title: { type: string }
+                              slug: { type: string }
+        "400": { description: "VALIDATION_ERROR, STARTUP_DETAILS_REQUIRED or INFLUENCER_DETAILS_REQUIRED", $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "ALREADY_REGISTERED, REGISTRATION_CLOSED, EVENT_FULL, STARTUP_ALREADY_REGISTERED or ALREADY_APPLIED (Influencer Summit)", $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [Events]
+      summary: Cancel an individual registration (on the Influencer Summit, withdraws a pending creator application; INFLUENCER_LOCKED once approved or removed)
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/Slug" }]
+      responses:
+        "200":
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data: { type: object, properties: { cancelled: { const: true } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /events/{slug}/registration:
+    get:
+      tags: [Events]
+      summary: Whether the user is registered (individually or via a team)
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/Slug" }]
+      responses:
+        "200":
+          description: Registration status
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          isRegistered: { type: boolean }
+                          registration:
+                            type: [object, "null"]
+                            properties:
+                              id: { type: string }
+                              registeredAt: { type: string, format: date-time }
+                              teamId: { type: [string, "null"] }
+                              teamRole: { type: [string, "null"], enum: [LEADER, MEMBER, null] }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /schools:
+    get:
+      tags: [Schools Track & Teams]
+      summary: Schools Track screen data (every Schools Track event + the caller's team in each). Bearer optional.
+      security: [{}, { bearerAuth: [] }]
+      responses:
+        "200":
+          description: announced=false means no Schools Track event exists yet. `events` lists every Schools Track event (slug esummit27-schools or esummit27-schools-*); `event`/`participation` repeat the main one.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [announced]
+                        properties:
+                          announced: { type: boolean }
+                          signedIn: { type: boolean }
+                          onboardingCompleted: { type: boolean }
+                          event: { oneOf: [{ $ref: "#/components/schemas/Event" }, { type: "null" }] }
+                          participation:
+                            oneOf:
+                              - type: "null"
+                              - type: object
+                                properties:
+                                  event: { $ref: "#/components/schemas/ParticipationEvent" }
+                                  team: { oneOf: [{ $ref: "#/components/schemas/Team" }, { type: "null" }] }
+                                  eligible: { type: [boolean, "null"], description: "false = not allowed for this event; null = signed out or not onboarded" }
+                                  registered: { type: boolean, description: "Since 1.4.2. Signed up at all (solo, or in a team)" }
+                                  submission: { type: [object, "null"], description: "Since 1.4.4. Latest upload that counts for this user (team's, or own when solo): version, fileName, fileSizeBytes, submittedAt" }
+                                  track: { oneOf: [{ $ref: "#/components/schemas/RoundsTrack" }, { type: "null" }], description: "Since 1.5.0. The user's private path through the event's rounds; null without rounds" }
+                                  teamsLocked: { type: boolean, description: "Since 1.5.0. Team members can no longer change" }
+                                  startup: { type: [object, "null"], description: "Since 1.6.0. Founders' 10: the entry's saved companyName, startupName, cin; null otherwise" }
+                          events:
+                            type: array
+                            description: Every Schools Track event, soonest first (dateTba last). Since 1.3.3.
+                            items:
+                              type: object
+                              properties:
+                                event: { $ref: "#/components/schemas/Event" }
+                                participation:
+                                  type: object
+                                  properties:
+                                    event: { $ref: "#/components/schemas/ParticipationEvent" }
+                                    team: { oneOf: [{ $ref: "#/components/schemas/Team" }, { type: "null" }] }
+                                    eligible: { type: [boolean, "null"] }
+                                    registered: { type: boolean, description: "Since 1.4.2. Signed up at all (solo, or in a team)" }
+                                    submission: { type: [object, "null"], description: "Since 1.4.4. Latest upload that counts for this user (team's, or own when solo): version, fileName, fileSizeBytes, submittedAt" }
+                                    track: { oneOf: [{ $ref: "#/components/schemas/RoundsTrack" }, { type: "null" }], description: "Since 1.5.0. The user's private path through the event's rounds; null without rounds" }
+                                    teamsLocked: { type: boolean, description: "Since 1.5.0. Team members can no longer change" }
+                                    startup: { type: [object, "null"], description: "Since 1.6.0. Founders' 10: the entry's saved companyName, startupName, cin; null otherwise" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /events/{slug}/participation:
+    get:
+      tags: [Schools Track & Teams]
+      summary: Team-event state and the caller's team (Bearer optional)
+      security: [{}, { bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/Slug" }]
+      responses:
+        "200":
+          description: Participation
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          signedIn: { type: boolean }
+                          onboardingCompleted: { type: boolean }
+                          event: { $ref: "#/components/schemas/ParticipationEvent" }
+                          team: { oneOf: [{ $ref: "#/components/schemas/Team" }, { type: "null" }] }
+                          eligible: { type: [boolean, "null"], description: "false = not allowed for this event; null = signed out or not onboarded" }
+                          registered: { type: boolean, description: "Since 1.4.2. Signed up at all (solo, or in a team)" }
+                          submission: { type: [object, "null"], description: "Since 1.4.4. Latest upload that counts for this user (team's, or own when solo): version, fileName, fileSizeBytes, submittedAt" }
+                          track: { oneOf: [{ $ref: "#/components/schemas/RoundsTrack" }, { type: "null" }], description: "Since 1.5.0. The user's private path through the event's rounds; null without rounds" }
+                          teamsLocked: { type: boolean, description: "Since 1.5.0. Team members can no longer change" }
+                          startup: { type: [object, "null"], description: "Since 1.6.0. Founders' 10: the entry's saved companyName, startupName, cin; null otherwise" }
+                          influencerSummit:
+                            oneOf: [{ $ref: "#/components/schemas/InfluencerEntry" }, { type: "null" }]
+                            description: "Since 1.11.0. Only on the Influencer Summit event: creator status, categories for the apply form and the Vote button's data; null on every other event"
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /events/{slug}/teams:
+    post:
+      tags: [Schools Track & Teams]
+      summary: Create a team (caller becomes leader)
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/Slug" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 50, description: "Letters, numbers, spaces and _ . ' & -" }
+                startup: { $ref: "#/components/schemas/StartupDetailsInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          team:
+                            type: object
+                            properties:
+                              name: { type: string }
+                              joinCode: { type: string, example: K7M2QX }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /events/{slug}/teams/join:
+    post:
+      tags: [Schools Track & Teams]
+      summary: Join a team by code
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/Slug" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [joinCode]
+              properties:
+                joinCode: { type: string, description: "6 characters, case-insensitive" }
+      responses:
+        "200":
+          description: Joined
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          team: { type: object, properties: { name: { type: string } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /events/{slug}/teams/leave:
+    post:
+      tags: [Schools Track & Teams]
+      summary: Leave the team (a solo leader disbands it)
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/Slug" }]
+      responses:
+        "200":
+          description: Left
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data: { type: object, properties: { disbanded: { type: boolean } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /events/{slug}/teams/remove-member:
+    post:
+      tags: [Schools Track & Teams]
+      summary: Leader removes a member
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/Slug" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId]
+              properties:
+                userId: { type: string }
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data: { type: object, properties: { removed: { type: boolean } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /events/{slug}/submission/init:
+    post:
+      tags: [Schools Track & Teams]
+      summary: Leader gets a one-time Google Drive upload URL (then PUT the file to it)
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/Slug" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fileName, sizeBytes]
+              properties:
+                fileName: { type: string, maxLength: 200, description: ".pptx, .ppt or .pdf" }
+                sizeBytes: { type: integer, minimum: 1, maximum: 26214400 }
+      responses:
+        "200":
+          description: Upload slot
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          uploadUrl: { type: string, description: "PUT the raw file here with Content-Type = mimeType; no Authorization header" }
+                          uploadToken: { type: string, pattern: "^[a-f0-9]{32}$" }
+                          mimeType: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /events/{slug}/submission/link:
+    post:
+      tags: [Schools Track & Teams]
+      summary: Hand in a Google Drive link for the current round (rounds with submissionKind LINK). Since 1.5.0
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/Slug" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string, maxLength: 500, description: "https://drive.google.com/… or https://docs.google.com/…" }
+      responses:
+        "200":
+          description: Recorded (a new link replaces the previous one as the next version)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data: { type: object, properties: { version: { type: integer } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /events/{slug}/submission/complete:
+    post:
+      tags: [Schools Track & Teams]
+      summary: Verify the uploaded file and record it as the latest version (idempotent)
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/Slug" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [uploadToken]
+              properties:
+                uploadToken: { type: string, pattern: "^[a-f0-9]{32}$" }
+      responses:
+        "200":
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data: { type: object, properties: { version: { type: integer } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /speakers:
+    get:
+      tags: [Content]
+      summary: Published speakers, in display order (public)
+      parameters:
+        - { $ref: "#/components/parameters/Track" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          speakers:
+                            type: array
+                            items: { $ref: "#/components/schemas/Speaker" }
+  /sponsors:
+    get:
+      tags: [Content]
+      summary: Sponsors, in display order (public)
+      parameters:
+        - { $ref: "#/components/parameters/Track" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          sponsors:
+                            type: array
+                            items: { $ref: "#/components/schemas/Sponsor" }
+  /gallery:
+    get:
+      tags: [Content]
+      summary: Photos and videos, newest first (public)
+      parameters:
+        - { name: event, in: query, description: Only items linked to this event slug, schema: { type: string } }
+        - { $ref: "#/components/parameters/Track" }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 30 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          items:
+                            type: array
+                            items: { $ref: "#/components/schemas/GalleryItem" }
+                          pagination: { $ref: "#/components/schemas/Pagination" }
+        "400": { $ref: "#/components/responses/Error" }
+  /testimonials:
+    get:
+      tags: [Content]
+      summary: Testimonials, in display order (public)
+      parameters:
+        - { $ref: "#/components/parameters/Track" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          testimonials:
+                            type: array
+                            items: { $ref: "#/components/schemas/Testimonial" }
+
+  /admin/events/{slug}/registrations:
+    get:
+      tags: [Admin]
+      description: Not used by the app (the app has no admin panel; organisers use the website).
+      summary: Participants of an event (E-Summit admins only; audit-logged)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200":
+          description: Participants
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          event:
+                            type: object
+                            properties:
+                              id: { type: string }
+                              title: { type: string }
+                              slug: { type: string }
+                              capacity: { type: [integer, "null"] }
+                              totalRegistrations: { type: integer }
+                              remainingCapacity: { type: [integer, "null"] }
+                          participants:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                registrationId: { type: string }
+                                registeredAt: { type: string, format: date-time }
+                                team:
+                                  type: [object, "null"]
+                                  properties:
+                                    id: { type: string }
+                                    name: { type: string }
+                                    role: { type: string, enum: [LEADER, MEMBER] }
+                                user:
+                                  type: object
+                                  properties:
+                                    id: { type: string }
+                                    name: { type: string }
+                                    email: { type: string }
+                                    phoneNumber: { type: [string, "null"] }
+                                    profession: { oneOf: [{ $ref: "#/components/schemas/Profession" }, { type: "null" }] }
+                                    instituteName: { type: [string, "null"] }
+                          pagination: { $ref: "#/components/schemas/Pagination" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /contact:
+    get:
+      tags: [Content]
+      summary: "Contact form topics (public)"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          topics:
+                            type: array
+                            items:
+                              type: object
+                              required: [key, label]
+                              properties:
+                                key: { type: string, example: EVENTS }
+                                label: { type: string, example: Events and registration }
+    post:
+      tags: [Content]
+      summary: "Send a message through the contact form (public; a Bearer token is optional and links the message to the account)"
+      description: "Signed in: the message is linked to the account and replies go to the account's email (the email field is ignored). Limits: 5 / hour and 20 / day per IP, 3 / hour and 10 / day per email address."
+      security: [{}, { bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, topic, message]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 100 }
+                email: { type: string, format: email, maxLength: 254 }
+                phone: { type: string, nullable: true, maxLength: 20, description: "7–15 digits; +, spaces, brackets and dashes allowed" }
+                topic: { type: string, enum: [EVENTS, TEAMS, PASSES, STAY, CA, SPONSOR, MEDIA, OTHER] }
+                message: { type: string, minLength: 10, maxLength: 3000 }
+      responses:
+        "201":
+          description: Sent
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          sent: { type: boolean, example: true }
+                          replyTo: { type: string, format: email, description: "Where the confirmation went and replies will go" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /startups:
+    get:
+      tags: [Content]
+      summary: "Approved E-Summit startups, sorted by name (public)"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          startups: { type: array, items: { $ref: "#/components/schemas/Startup" } }
+
+  /team:
+    get:
+      tags: [Content]
+      summary: "Organising team sections and members, in display order; empty sections left out (public)"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          sections: { type: array, items: { $ref: "#/components/schemas/TeamSection" } }
+
+  /passes:
+    get:
+      tags: [Passes & Accommodation]
+      summary: "Pass catalog; buying happens on the website (buyUrl)"
+      security: [{}, { bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Track"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          passes: { type: array, items: { $ref: "#/components/schemas/PassCatalogItem" } }
+                          checkoutEnabled: { type: boolean, description: "false until the website sells passes: show \"On sale soon\" instead of Buy" }
+                          buyUrl: { type: string, format: uri, description: "Website passes page to open in the browser (School Track page for school students)" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /users/me/passes:
+    get:
+      tags: [Passes & Accommodation]
+      summary: "The user's passes with QR data"
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          passes: { type: array, items: { $ref: "#/components/schemas/MyPass" } }
+                          hasActivePass: { type: boolean, description: "true = holds an active MAIN pass; false = show \"Buy your pass\" (opens buyUrl)" }
+                          buyUrl: { type: string, format: uri }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /users/me/accommodation:
+    get:
+      tags: [Passes & Accommodation]
+      summary: "The user's hostel bed (booking happens on the website)"
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          booking:
+                            oneOf: [{ $ref: "#/components/schemas/AccommodationBooking" }, { type: "null" }]
+        "401": { $ref: "#/components/responses/Error" }
+
+  /users/me/notifications:
+    get:
+      tags: [Notifications]
+      summary: "The user's newest notifications (same as My summit on the website) and the unread count"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 30 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          notifications: { type: array, items: { $ref: "#/components/schemas/Notification" } }
+                          unreadCount: { type: integer }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /users/me/notifications/read:
+    post:
+      tags: [Notifications]
+      summary: "Mark the given notifications as read (no ids = all)"
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ids: { type: array, minItems: 1, maxItems: 100, items: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          marked: { type: integer }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /users/me/ambassador:
+    get:
+      tags: [Campus Ambassadors]
+      summary: "The user's Campus Ambassador section: status, application, programme info and (approved) code, numbers, rank"
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AmbassadorOverview"
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [Campus Ambassadors]
+      summary: "Apply to the Campus Ambassador programme (onboarded, applications open, once per person)"
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AmbassadorApplicationInput" }
+      responses:
+        "201":
+          description: Applied (status PENDING)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AmbassadorOverview"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { description: "ONBOARDING_REQUIRED or APPLICATIONS_CLOSED", $ref: "#/components/responses/Error" }
+        "409": { description: ALREADY_APPLIED, $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /users/me/ambassador/details:
+    post:
+      tags: [Campus Ambassadors]
+      summary: "A pending or approved CA adds a missing detail (Instagram ID)"
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [instagram]
+              properties:
+                instagram: { type: string, maxLength: 200, description: "@name, name or an instagram.com profile link; saved as @name" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          instagram: { type: string, example: "@asha.v" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { description: NOT_AMBASSADOR, $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /ambassadors/leaderboard:
+    get:
+      tags: [Campus Ambassadors]
+      summary: "Overall CA leaderboard: rank, name, college, tier (approved CAs only; numbers never shown)"
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          topCount: { type: integer, example: 5 }
+                          rows:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                rank: { type: integer }
+                                name: { type: string }
+                                college: { type: string }
+                                tier: { type: [string, "null"] }
+                                isMe: { type: boolean }
+                                inTopCount: { type: boolean }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { description: NOT_AMBASSADOR, $ref: "#/components/responses/Error" }
+
+  /influencers/categories:
+    get:
+      tags: [Influencer Summit]
+      summary: "Voting overview: settings, every category with creators, the caller's votes and whether they may vote (Bearer optional)"
+      security: [{}, { bearerAuth: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/InfluencerVotingOverview"
+
+  /influencers/categories/{slug}:
+    get:
+      tags: [Influencer Summit]
+      summary: "One category: its creators (fair order, or ranked once results are published) and the caller's vote (Bearer optional)"
+      security: [{}, { bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/InfluencerCategoryPage"
+        "404": { description: "NOT_FOUND: no such category, switched off, or no creators", $ref: "#/components/responses/Error" }
+
+  /influencers/votes:
+    post:
+      tags: [Influencer Summit]
+      summary: "Vote for a creator; a second vote in the same category moves the vote (verified email + completed profile; creators can't vote)"
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [influencerId]
+              properties:
+                influencerId: { type: string }
+      responses:
+        "200":
+          description: Vote saved
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          category:
+                            type: object
+                            properties:
+                              slug: { type: string }
+                              name: { type: string }
+                          myVote:
+                            type: object
+                            properties:
+                              influencerId: { type: string }
+                              displayName: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { description: "EMAIL_NOT_VERIFIED, ONBOARDING_REQUIRED, INFLUENCER_CANNOT_VOTE or VOTING_CLOSED", $ref: "#/components/responses/Error" }
+        "404": { description: "NOT_FOUND: the creator isn't in the vote", $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /influencers/votes/{categorySlug}:
+    delete:
+      tags: [Influencer Summit]
+      summary: "Take back the caller's vote in a category (while voting is open)"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: categorySlug
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          removed: { type: boolean, description: "false when there was no vote" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { description: VOTING_CLOSED, $ref: "#/components/responses/Error" }
+        "404": { description: "NOT_FOUND: no such category", $ref: "#/components/responses/Error" }
+
+  /users/me/influencer:
+    get:
+      tags: [Influencer Summit]
+      summary: "The caller's creator application and (approved) voting link. Read-only: applying is POST /events/{slug}/register with influencer"
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/InfluencerOverview"
+        "401": { $ref: "#/components/responses/Error" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT (15 min)
+
+  parameters:
+    Slug:
+      name: slug
+      in: path
+      required: true
+      schema: { type: string }
+    Track:
+      name: track
+      in: query
+      description: "Since 1.4.0. main = MAIN + BOTH items, schools = SCHOOLS + BOTH items; omit for all items."
+      schema: { type: string, enum: [main, schools] }
+
+  responses:
+    Error:
+      description: Error (see error.code)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    Message:
+      description: OK
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/SuccessEnvelope"
+              - type: object
+                properties:
+                  data: { type: object, properties: { message: { type: string } } }
+    SignIn:
+      description: Signed in
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/SuccessEnvelope"
+              - type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      user: { $ref: "#/components/schemas/AuthUser" }
+                      tokens: { $ref: "#/components/schemas/Tokens" }
+
+  schemas:
+    Meta:
+      type: object
+      properties:
+        timestamp: { type: string, format: date-time }
+
+    SuccessEnvelope:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { const: true }
+        data: {}
+        meta: { $ref: "#/components/schemas/Meta" }
+
+    ErrorEnvelope:
+      type: object
+      required: [success, error, meta]
+      properties:
+        success: { const: false }
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { $ref: "#/components/schemas/ErrorCode" }
+            message: { type: string, description: Safe to show to users }
+            details:
+              type: object
+              properties:
+                issues:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      path: { type: string }
+                      message: { type: string }
+        meta: { $ref: "#/components/schemas/Meta" }
+
+    ErrorCode:
+      type: string
+      enum:
+        - VALIDATION_ERROR
+        - INVALID_REQUEST
+        - UNAUTHORIZED
+        - TOKEN_EXPIRED
+        - INVALID_TOKEN
+        - OTP_INVALID
+        - INVALID_CREDENTIALS
+        - EMAIL_NOT_VERIFIED
+        - EMAIL_IN_USE
+        - LINK_INVALID
+        - WRONG_PASSWORD
+        - ACCOUNT_LOCKED
+        - FORBIDDEN
+        - ONBOARDING_REQUIRED
+        - NOT_FOUND
+        - NOT_ELIGIBLE
+        - ALREADY_REGISTERED
+        - STARTUP_DETAILS_REQUIRED
+        - STARTUP_ALREADY_REGISTERED
+        - EVENT_FULL
+        - REGISTRATION_CLOSED
+        - TEAM_REGISTRATION_REQUIRED
+        - INDIVIDUAL_ONLY
+        - TEAM_NAME_TAKEN
+        - TEAM_NOT_FOUND
+        - TEAM_FULL
+        - TEAM_LOCKED
+        - TEAM_NOT_READY
+        - NOT_IN_TEAM
+        - NOT_TEAM_LEADER
+        - LEADER_HAS_MEMBERS
+        - SUBMISSIONS_UNAVAILABLE
+        - SUBMISSION_CLOSED
+        - UPLOAD_NOT_FOUND
+        - INVALID_FILE
+        - NOT_AMBASSADOR
+        - ALREADY_APPLIED
+        - APPLICATIONS_CLOSED
+        - VOTING_CLOSED
+        - INFLUENCER_CANNOT_VOTE
+        - INFLUENCER_DETAILS_REQUIRED
+        - INFLUENCER_LOCKED
+        - RATE_LIMIT_EXCEEDED
+        - SERVICE_UNAVAILABLE
+        - INTERNAL_SERVER_ERROR
+
+    Tokens:
+      type: object
+      properties:
+        accessToken: { type: string }
+        expiresIn: { type: integer, example: 900 }
+        tokenType: { const: Bearer }
+        refreshToken: { type: string, pattern: "^rf_[A-Za-z0-9_-]{43}$", description: Single-use; rotated on every refresh }
+
+    Role:
+      type: string
+      enum: [STUDENT, EDITOR, ADMIN]
+
+    Profession:
+      type: string
+      enum: [COLLEGE_STUDENT, SCHOOL_STUDENT, PROFESSIONAL, ENTREPRENEUR, OTHER]
+
+    AuthUser:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        profilePhotoUrl: { type: [string, "null"] }
+        role: { $ref: "#/components/schemas/Role" }
+        onboardingCompleted: { type: boolean }
+
+    Profile:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        emailVerified: { type: [string, "null"], format: date-time }
+        role: { $ref: "#/components/schemas/Role" }
+        firstName: { type: [string, "null"] }
+        lastName: { type: [string, "null"] }
+        phoneNumber: { type: [string, "null"] }
+        country: { type: [string, "null"] }
+        pincode: { type: [string, "null"] }
+        profession: { oneOf: [{ $ref: "#/components/schemas/Profession" }, { type: "null" }] }
+        instituteName: { type: [string, "null"] }
+        referredBy: { type: [string, "null"] }
+        referralCode: { type: [string, "null"], description: "Since 1.7.0. Campus Ambassador code the user signed up with" }
+        profilePhotoUrl: { type: [string, "null"] }
+        onboardingCompleted: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        hasPassword: { type: boolean, description: "Since 1.9.0: the account has a password (Change password); false = Set a password" }
+        hasGoogle: { type: boolean, description: "Since 1.9.0: Google sign-in is linked" }
+        hasApple: { type: boolean, description: "Since 1.10.0: Sign in with Apple is linked" }
+
+    OnboardingProfile:
+      type: object
+      properties:
+        id: { type: string }
+        email: { type: string }
+        name: { type: string }
+        firstName: { type: [string, "null"] }
+        lastName: { type: [string, "null"] }
+        phoneNumber: { type: [string, "null"] }
+        country: { type: [string, "null"] }
+        pincode: { type: [string, "null"] }
+        profession: { oneOf: [{ $ref: "#/components/schemas/Profession" }, { type: "null" }] }
+        instituteName: { type: [string, "null"] }
+        referredBy: { type: [string, "null"] }
+        referralCode: { type: [string, "null"], description: "Since 1.7.0. Locked once set" }
+        onboardingCompleted: { type: boolean }
+
+    OnboardingInput:
+      type: object
+      required: [firstName, lastName, phoneNumber, country, pincode, profession, instituteName]
+      properties:
+        firstName: { type: string, minLength: 1, maxLength: 50 }
+        lastName: { type: string, minLength: 1, maxLength: 50 }
+        phoneNumber: { type: string, minLength: 7, maxLength: 20, pattern: "^[+0-9\\s\\-()]+$" }
+        country: { type: string, minLength: 1 }
+        pincode: { type: string, minLength: 3, maxLength: 12 }
+        profession: { $ref: "#/components/schemas/Profession" }
+        instituteName: { type: string, minLength: 2, maxLength: 120 }
+        referredBy: { type: string, maxLength: 80 }
+        referralCode: { type: string, maxLength: 30, description: "Since 1.7.0. Optional Campus Ambassador code (case-insensitive); unknown or own code -> 400 VALIDATION_ERROR; ignored if one is already set" }
+        guardianConsent: { type: boolean, description: Must be true when profession is SCHOOL_STUDENT }
+
+    Event:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        slug: { type: string }
+        description: { type: string, description: "Simple formatting: # headings, - / 1. lists, **bold**, *italic* / _italic_, [text](https://...) links, blank line = paragraph (mobile-api-v1.md 3.1). Render it; never as HTML." }
+        date: { type: string, format: date-time, description: Start time }
+        dateTba: { type: boolean, description: "Date not announced yet: show 'Coming soon' and ignore date/endsAt (date is a far-future placeholder)" }
+        endsAt: { type: [string, "null"], format: date-time, description: End time; null when not set }
+        location: { type: string }
+        bannerImageUrl: { type: [string, "null"] }
+        registrationEnabled: { type: boolean }
+        registrationStatus: { type: string, enum: [NOT_STARTED, OPEN, CLOSED] }
+        registrationOpensAt: { type: [string, "null"], format: date-time }
+        registrationClosesAt: { type: [string, "null"], format: date-time }
+        capacity: { type: [integer, "null"], description: null = unlimited }
+        registeredCount: { type: integer }
+        isRegistered: { type: boolean }
+        registrationOpen: { type: boolean, description: Use this to show/hide registration actions }
+        registrationMode: { type: string, enum: [INDIVIDUAL_ONLY, TEAM_ONLY, INDIVIDUAL_OR_TEAM] }
+        minTeamSize: { type: integer }
+        maxTeamSize: { type: integer }
+        requiresSubmission: { type: boolean, description: "Since 1.4.1. Teams upload a PPT/PPTX/PDF; when false, hide uploads (they return SUBMISSION_CLOSED)" }
+        submissionDeadline: { type: [string, "null"], format: date-time, description: null = submissions stay open }
+        eligibleProfessions:
+          type: array
+          items: { $ref: "#/components/schemas/Profession" }
+          description: "Who may register; empty = everyone"
+        track: { $ref: "#/components/schemas/ContentTrack" }
+        cardImageUrl: { type: [string, "null"], description: "Since 1.9.0: image for list cards" }
+        feature: { type: string, enum: [NONE, FOUNDERS10_STARTUP_DETAILS, GENISYS_TEAM_PASS, INFLUENCER_SUMMIT], description: "Since 1.9.0: special behaviour (Founders' 10 startup details, Genisys team pass; since 1.11.0 the Influencer Summit: registering = creator application)" }
+
+    ContentTrack:
+      type: string
+      enum: [MAIN, SCHOOLS, BOTH]
+      description: "Since 1.4.0. MAIN = main E-Summit, SCHOOLS = School Track, BOTH = both."
+
+    StartupDetailsInput:
+      type: object
+      description: Since 1.6.0. Founders' 10 only; given once per entry by the solo founder or team leader.
+      required: [companyName, startupName, cin, privateLimited]
+      properties:
+        companyName: { type: string, minLength: 2, maxLength: 200 }
+        startupName: { type: string, minLength: 2, maxLength: 200 }
+        cin: { type: string, pattern: "^[LU][0-9]{5}[A-Z]{2}[0-9]{4}PTC[0-9]{6}$", example: U72900RJ2024PTC012345, description: "Private limited company's CIN (PTC); NPL (Section 8) and other types are rejected" }
+        privateLimited: { type: boolean, enum: [true], description: "Founder confirms: private limited, not registered under Section 8" }
+    ParticipationEvent:
+      type: object
+      properties:
+        slug: { type: string }
+        title: { type: string }
+        registrationOpen: { type: boolean }
+        registrationMode: { type: string, enum: [INDIVIDUAL_ONLY, TEAM_ONLY, INDIVIDUAL_OR_TEAM] }
+        minTeamSize: { type: integer }
+        maxTeamSize: { type: integer }
+        requiresSubmission: { type: boolean, description: Since 1.4.1 }
+        submissionDeadline: { type: [string, "null"], format: date-time }
+        submissionOpen: { type: boolean }
+        maxUploadBytes: { type: integer, example: 26214400 }
+        asksStartupDetails: { type: boolean, description: "Since 1.6.0. Founders' 10: send startup when registering solo or creating the team" }
+        rounds:
+          type: array
+          description: Since 1.5.0. The event's rounds in order; empty for a simple event. Dates are per phase (see RoundsTrack).
+          items:
+            type: object
+            properties:
+              number: { type: integer }
+              name: { type: string }
+              submissionKind: { $ref: "#/components/schemas/RoundSubmissionKind" }
+              isOnCampus: { type: boolean }
+
+    RoundSubmissionKind:
+      type: string
+      enum: [NONE, FILE, LINK]
+      description: Since 1.5.0. FILE = PPT/PPTX/PDF upload; LINK = Google Drive link (POST /events/{slug}/submission/link)
+
+    RoundsTrack:
+      type: object
+      description: Since 1.5.0. The caller's private path through an event's rounds.
+      properties:
+        phase:
+          type: [object, "null"]
+          description: The caller's phase (batch), or the one a new entry would join when phaseConfirmed is false
+          properties:
+            number: { type: integer }
+            name: { type: string }
+        phaseConfirmed: { type: boolean }
+        rounds:
+          type: array
+          items:
+            type: object
+            properties:
+              number: { type: integer }
+              name: { type: string }
+              submissionKind: { $ref: "#/components/schemas/RoundSubmissionKind" }
+              isOnCampus: { type: boolean }
+              state:
+                type: string
+                enum: [LOCKED, UPCOMING, OPEN, SUBMITTED, AWAITING_RESULT, MISSED, SHORTLISTED, NOT_SHORTLISTED, QUALIFIED]
+              canSubmit: { type: boolean, description: "True when something can be handed in for this round now" }
+              instructions: { type: [string, "null"], description: "null for LOCKED rounds" }
+              opensAt: { type: [string, "null"], format: date-time }
+              closesAt: { type: [string, "null"], format: date-time }
+              submission:
+                type: [object, "null"]
+                properties:
+                  version: { type: integer }
+                  fileName: { type: [string, "null"] }
+                  fileSizeBytes: { type: [integer, "null"] }
+                  linkUrl: { type: [string, "null"] }
+                  submittedAt: { type: string, format: date-time }
+
+    Team:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        joinCode: { type: string }
+        status: { type: string, enum: [FORMING, READY, DISQUALIFIED] }
+        isLeader: { type: boolean }
+        members:
+          type: array
+          items:
+            type: object
+            properties:
+              userId: { type: string }
+              name: { type: string }
+              email: { type: string }
+              school: { type: [string, "null"] }
+              role: { type: string, enum: [LEADER, MEMBER] }
+              joinedAt: { type: string, format: date-time }
+        latestSubmission:
+          type: [object, "null"]
+          properties:
+            version: { type: integer }
+            fileName: { type: [string, "null"] }
+            fileSizeBytes: { type: [integer, "null"] }
+            submittedAt: { type: string, format: date-time }
+
+    Pagination:
+      type: object
+      properties:
+        page: { type: integer }
+        limit: { type: integer }
+        totalItems: { type: integer }
+        totalPages: { type: integer }
+        hasNextPage: { type: boolean }
+
+    Speaker:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        designation: { type: [string, "null"] }
+        organization: { type: [string, "null"] }
+        talkTitle: { type: [string, "null"] }
+        bio: { type: [string, "null"], description: Plain text; keep line breaks }
+        photoUrl: { type: [string, "null"], format: uri }
+        linkedinUrl: { type: [string, "null"], format: uri }
+        track: { $ref: "#/components/schemas/ContentTrack" }
+
+    Sponsor:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        tier: { type: [string, "null"], description: Free text set by organisers, e.g. Title, Gold }
+        logoUrl: { type: string, format: uri }
+        websiteUrl: { type: [string, "null"], format: uri }
+        track: { $ref: "#/components/schemas/ContentTrack" }
+
+    GalleryItem:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: [string, "null"] }
+        mediaUrl: { type: string, format: uri, description: May be a Google Drive link }
+        mediaType: { type: string, enum: [IMAGE, VIDEO] }
+        createdAt: { type: string, format: date-time }
+        track: { $ref: "#/components/schemas/ContentTrack" }
+        event:
+          type: [object, "null"]
+          properties:
+            slug: { type: string }
+            title: { type: string }
+
+    Testimonial:
+      type: object
+      properties:
+        id: { type: string }
+        quote: { type: string }
+        name: { type: string }
+        role: { type: string }
+        track: { $ref: "#/components/schemas/ContentTrack" }
+
+    Startup:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        slug: { type: string }
+        description: { type: string, description: Plain text; keep line breaks }
+        founderNames: { type: array, items: { type: string } }
+        logoUrl: { type: [string, "null"], format: uri }
+        websiteUrl: { type: [string, "null"], format: uri }
+
+    TeamSection:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        members:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              roleTitle: { type: string }
+              photoUrl: { type: [string, "null"], format: uri }
+              linkedinUrl: { type: [string, "null"], format: uri }
+              bio: { type: [string, "null"] }
+              batchYear: { type: integer }
+
+    PassCatalogItem:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: [string, "null"] }
+        kind: { type: string, enum: [MAIN, ADDON], description: "ADDON = bought on top of a pass in requiresPassTypeIds (e.g. a workshop)" }
+        pricing: { type: string, enum: [PER_PERSON, PER_TEAM], description: "PER_TEAM = one price for the whole team of `event` (Genisys team pass, bought by the leader)" }
+        priceInPaise: { type: integer, description: "Rupees = priceInPaise / 100; 0 = free" }
+        currency: { const: INR }
+        includesAccommodation: { type: boolean }
+        validDays: { type: array, items: { type: string, format: date }, description: "Summit days (India dates) the pass covers; empty for add-ons" }
+        eligibleProfessions: { type: array, items: { $ref: "#/components/schemas/Profession" }, description: "Who may buy it; empty = everyone" }
+        requiresPassTypeIds: { type: array, items: { type: string } }
+        features: { type: array, items: { type: string }, description: "Perks, one line each" }
+        maxPerUser: { type: integer }
+        status: { type: string, enum: [ON_SALE, SOLD_OUT, TEMPORARILY_UNAVAILABLE] }
+        salesOpensAt: { type: [string, "null"], format: date-time }
+        salesClosesAt: { type: [string, "null"], format: date-time }
+        track: { $ref: "#/components/schemas/ContentTrack" }
+        event:
+          type: [object, "null"]
+          properties:
+            slug: { type: string }
+            title: { type: string }
+        available: { type: boolean, description: On sale, inside the sales window, seats left }
+        owned: { type: boolean, description: false when no token is sent }
+
+    MyPass:
+      type: object
+      properties:
+        id: { type: string }
+        passCode: { type: string, example: P27-7KQM-X2RD }
+        status: { type: string, enum: [ACTIVE, UPGRADED, CANCELLED, REVOKED] }
+        qrCodeData: { type: [string, "null"], description: "Render as a QR code (scanned at the gate); null unless ACTIVE" }
+        purchasedAt: { type: string, format: date-time }
+        type:
+          type: object
+          properties:
+            id: { type: string }
+            name: { type: string }
+            kind: { type: string, enum: [MAIN, ADDON] }
+            pricing: { type: string, enum: [PER_PERSON, PER_TEAM] }
+            includesAccommodation: { type: boolean }
+            features: { type: array, items: { type: string } }
+        event:
+          type: [object, "null"]
+          properties:
+            slug: { type: string }
+            title: { type: string }
+        validDays: { type: array, items: { type: string, format: date }, description: Dates in India time }
+        checkIns:
+          type: array
+          items:
+            type: object
+            properties:
+              day: { type: string, format: date }
+              checkedInAt: { type: string, format: date-time }
+        upgradedTo:
+          type: [object, "null"]
+          description: The replacement pass when status is UPGRADED
+          properties:
+            id: { type: string }
+            passCode: { type: string }
+
+    AccommodationBooking:
+      type: object
+      properties:
+        bookingReference: { type: string, example: ACC27-K7M2QX }
+        status: { type: string, enum: [CONFIRMED, CANCELLED] }
+        block:
+          type: object
+          properties:
+            name: { type: string }
+            location: { type: string }
+            checkInDate: { type: string, format: date-time }
+            checkOutDate: { type: string, format: date-time }
+        roomNumber: { type: [string, "null"] }
+        checkInStatus: { type: string, enum: [PENDING, CHECKED_IN, CHECKED_OUT] }
+
+    Notification:
+      type: object
+      properties:
+        id: { type: string }
+        type: { type: string, description: "For the icon, e.g. REGISTERED, TEAM_JOINED, RESULTS_UPDATED, CA_APPROVED; unknown types get a generic icon" }
+        title: { type: string }
+        body: { type: [string, "null"] }
+        link: { type: [string, "null"], description: "Website path, e.g. /events/genisys" }
+        url: { type: [string, "null"], format: uri, description: Full address of link }
+        readAt: { type: [string, "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+
+    AmbassadorApplicationInput:
+      type: object
+      required: [college, city, phone, instagram, motivation]
+      properties:
+        college: { type: string, minLength: 2, maxLength: 160 }
+        yearOfStudy: { type: string, maxLength: 40 }
+        city: { type: string, minLength: 2, maxLength: 80 }
+        phone: { type: string, minLength: 7, maxLength: 20, pattern: "^[+0-9\\s\\-()]+$" }
+        instagram: { type: string, maxLength: 200, description: "@name, name or an instagram.com profile link; saved as @name" }
+        linkedin: { type: string, maxLength: 200, description: "A link (https://…) or a username; optional" }
+        motivation: { type: string, minLength: 30, maxLength: 2000 }
+
+    TitleText:
+      type: object
+      properties:
+        title: { type: string }
+        text: { type: string }
+
+    AmbassadorOverview:
+      type: object
+      properties:
+        status: { type: string, enum: [NONE, PENDING, APPROVED, REJECTED, REMOVED] }
+        applicationsOpen: { type: boolean }
+        missing: { type: array, items: { type: string, enum: [instagram] }, description: "Details to ask for once (pending/approved only)" }
+        application:
+          type: [object, "null"]
+          properties:
+            college: { type: string }
+            yearOfStudy: { type: [string, "null"] }
+            city: { type: string }
+            phone: { type: string }
+            instagram: { type: [string, "null"] }
+            linkedin: { type: [string, "null"] }
+            motivation: { type: string }
+            appliedAt: { type: string, format: date-time }
+            reviewedAt: { type: [string, "null"], format: date-time }
+        program:
+          type: object
+          properties:
+            tagline: { type: string }
+            topCount: { type: integer, example: 5 }
+            speaker: { type: [string, "null"] }
+            topRewards: { type: array, items: { $ref: "#/components/schemas/TitleText" } }
+            responsibilities: { type: array, items: { $ref: "#/components/schemas/TitleText" } }
+            steps: { type: array, items: { $ref: "#/components/schemas/TitleText" } }
+            storySteps: { type: array, items: { type: string } }
+            faq:
+              type: array
+              items:
+                type: object
+                properties:
+                  q: { type: string }
+                  a: { type: string }
+        links:
+          type: object
+          properties:
+            programUrl: { type: string, format: uri }
+            applyUrl: { type: [string, "null"], format: uri, description: "The Influencer Summit event page; null with no event" }
+            dashboardUrl: { type: string, format: uri }
+            leaderboardUrl: { type: string, format: uri }
+        ambassador:
+          type: [object, "null"]
+          description: Filled only when status is APPROVED
+          properties:
+            code: { type: string, example: ASHA27 }
+            link: { type: string, format: uri }
+            shareMessage: { type: string }
+            whatsappMessage: { type: string }
+            stats:
+              type: object
+              properties:
+                signups: { type: integer }
+                passPeople: { type: integer }
+                registrations: { type: integer }
+            rank: { type: [integer, "null"] }
+            totalAmbassadors: { type: integer }
+            inTopCount: { type: boolean }
+            placesToTopCount: { type: integer }
+            tiers:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+                  reward: { type: string }
+                  minPasses: { type: integer }
+                  minRegistrations: { type: integer }
+            currentTier:
+              type: [object, "null"]
+              properties:
+                id: { type: string }
+                name: { type: string }
+            nextTier:
+              type: [object, "null"]
+              properties:
+                id: { type: string }
+                name: { type: string }
+                reward: { type: string }
+                passesNeeded: { type: integer }
+                registrationsNeeded: { type: integer }
+            people:
+              type: array
+              items:
+                type: object
+                properties:
+                  name: { type: string, example: Priya S. }
+                  joinedAt: { type: string, format: date-time }
+                  events: { type: integer }
+                  hasPass: { type: boolean }
+                  pending: { type: boolean, description: "Hasn't finished signing up (doesn't count yet)" }
+                  removed: { type: boolean, description: "Removed by organisers (doesn't count)" }
+
+    InfluencerPlatformKey:
+      type: string
+      enum: [INSTAGRAM, YOUTUBE, X, LINKEDIN, FACEBOOK, SNAPCHAT, THREADS, MOJ_JOSH, OTHER]
+
+    InfluencerPlatform:
+      type: object
+      description: "One platform a creator is on; the first in a list is their main platform"
+      properties:
+        platform: { $ref: "#/components/schemas/InfluencerPlatformKey" }
+        name: { type: [string, "null"], description: "The platform's name for OTHER" }
+        handle: { type: [string, "null"], example: "@riya.tech" }
+        url: { type: string, format: uri }
+        followers: { type: [string, "null"], example: 45K }
+        label: { type: string, example: Instagram, description: "Display name (for OTHER: the name they typed)" }
+        audience: { type: string, enum: [followers, subscribers] }
+
+    InfluencerPublic:
+      type: object
+      properties:
+        id: { type: string }
+        slug: { type: string, example: riya-tech }
+        displayName: { type: string }
+        bio: { type: string }
+        photoUrl: { type: [string, "null"], format: uri, description: "null: show initials" }
+        platforms: { type: array, items: { $ref: "#/components/schemas/InfluencerPlatform" } }
+        shareUrl: { type: string, format: uri, example: "https://esummit.ecellmnit.org.in/v/riya-tech" }
+        votes: { type: [integer, "null"], description: "null until results are published" }
+        rank: { type: [integer, "null"], description: "null until results are published; equal votes share a rank" }
+
+    InfluencerProgram:
+      type: object
+      properties:
+        applicationsOpen: { type: boolean, description: "True while the Influencer Summit event's registration is open" }
+        voting: { type: string, enum: [OPEN, SOON, CLOSED] }
+        votingOpensAt: { type: [string, "null"], format: date-time }
+        votingClosesAt: { type: [string, "null"], format: date-time }
+        resultsPublished: { type: boolean }
+        event:
+          type: [object, "null"]
+          description: "The Influencer Summit event (apply by registering there); null when there is none or it is hidden"
+          properties:
+            slug: { type: string }
+            title: { type: string }
+            url: { type: string, format: uri }
+        voteUrl: { type: string, format: uri }
+        applyUrl: { type: string, format: uri }
+        tagline: { type: string }
+        rules: { type: array, items: { type: string } }
+
+    InfluencerVoter:
+      type: object
+      properties:
+        signedIn: { type: boolean }
+        canVote: { type: boolean }
+        block: { type: [string, "null"], enum: [VOTING_CLOSED, SIGN_IN, EMAIL_NOT_VERIFIED, ONBOARDING, INFLUENCER, null] }
+        blockMessage: { type: [string, "null"] }
+        votedCount: { type: integer }
+        categoryCount: { type: integer }
+
+    InfluencerVotingOverview:
+      type: object
+      properties:
+        program: { $ref: "#/components/schemas/InfluencerProgram" }
+        me: { $ref: "#/components/schemas/InfluencerVoter" }
+        categories:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              slug: { type: string }
+              name: { type: string }
+              description: { type: [string, "null"] }
+              url: { type: string, format: uri }
+              influencerCount: { type: integer }
+              preview:
+                type: array
+                description: Up to 4 creators for the card's faces
+                items:
+                  type: object
+                  properties:
+                    displayName: { type: string }
+                    photoUrl: { type: [string, "null"] }
+              myVote:
+                type: [object, "null"]
+                properties:
+                  influencerId: { type: string }
+                  displayName: { type: string }
+              results:
+                type: [array, "null"]
+                description: Top 3 once results are published; null before
+                items:
+                  type: object
+                  properties:
+                    rank: { type: integer }
+                    votes: { type: integer }
+                    influencer:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        slug: { type: string }
+                        displayName: { type: string }
+                        photoUrl: { type: [string, "null"] }
+
+    InfluencerCategoryPage:
+      type: object
+      properties:
+        program: { $ref: "#/components/schemas/InfluencerProgram" }
+        me: { $ref: "#/components/schemas/InfluencerVoter" }
+        category:
+          type: object
+          properties:
+            id: { type: string }
+            slug: { type: string }
+            name: { type: string }
+            description: { type: [string, "null"] }
+            url: { type: string, format: uri }
+        myVote: { type: [string, "null"], description: "id of the creator the caller voted for here" }
+        influencers: { type: array, items: { $ref: "#/components/schemas/InfluencerPublic" } }
+        categories:
+          type: array
+          items:
+            type: object
+            properties:
+              slug: { type: string }
+              name: { type: string }
+              voted: { type: boolean }
+
+    InfluencerPlatformInput:
+      type: object
+      required: [platform, value]
+      properties:
+        platform: { $ref: "#/components/schemas/InfluencerPlatformKey" }
+        value: { type: string, maxLength: 300, description: "Account ID or link: @name / name / profile link (Instagram, X, Threads, Snapchat), @handle or channel link (YouTube), a link (LinkedIn, Facebook, Moj/Josh, Other)" }
+        name: { type: string, maxLength: 40, description: "Required for OTHER: the platform's name" }
+        followers: { type: string, maxLength: 20, example: 45K, description: "Optional: a number with K, M, L or B" }
+
+    InfluencerApplicationInput:
+      type: object
+      required: [displayName, bio, platforms]
+      properties:
+        displayName: { type: string, minLength: 2, maxLength: 80 }
+        bio: { type: string, minLength: 20, maxLength: 500 }
+        preferredCategoryId: { type: string, description: "An id from the categories list; required while any category exists" }
+        platforms:
+          type: array
+          minItems: 1
+          maxItems: 5
+          description: "The first is the main platform; no platform twice except OTHER"
+          items: { $ref: "#/components/schemas/InfluencerPlatformInput" }
+
+    InfluencerOverview:
+      type: object
+      properties:
+        status: { type: string, enum: [NONE, PENDING, APPROVED, REJECTED, REMOVED] }
+        applicationsOpen: { type: boolean }
+        event:
+          type: [object, "null"]
+          description: "The Influencer Summit event; null when there is none or it is hidden"
+          properties:
+            slug: { type: string }
+            title: { type: string }
+            url: { type: string, format: uri }
+        voting: { type: string, enum: [OPEN, SOON, CLOSED] }
+        categories:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              slug: { type: string }
+              name: { type: string }
+              description: { type: [string, "null"] }
+        application:
+          type: [object, "null"]
+          properties:
+            displayName: { type: string }
+            bio: { type: string }
+            photoUrl: { type: [string, "null"] }
+            platforms: { type: array, items: { $ref: "#/components/schemas/InfluencerPlatform" } }
+            preferredCategory:
+              type: [object, "null"]
+              properties:
+                id: { type: string }
+                name: { type: string }
+            appliedAt: { type: string, format: date-time }
+            reviewedAt: { type: [string, "null"], format: date-time }
+        influencer:
+          type: [object, "null"]
+          description: Filled only when status is APPROVED
+          properties:
+            slug: { type: string }
+            category:
+              type: object
+              properties:
+                slug: { type: string }
+                name: { type: string }
+            shareUrl: { type: string, format: uri }
+            shareMessage: { type: string }
+            storyText: { type: string }
+
+    InfluencerEntry:
+      type: object
+      description: "Since 1.11.0. participation.influencerSummit on the Influencer Summit event"
+      properties:
+        status: { type: string, enum: [NONE, PENDING, APPROVED, REJECTED, REMOVED] }
+        application: { description: "As InfluencerOverview.application" }
+        influencer: { description: "As InfluencerOverview.influencer (APPROVED only)" }
+        categories:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              slug: { type: string }
+              name: { type: string }
+              description: { type: [string, "null"] }
+        vote:
+          type: object
+          properties:
+            state: { type: string, enum: [OPEN, SOON, CLOSED] }
+            opensAt: { type: [string, "null"], format: date-time }
+            closesAt: { type: [string, "null"], format: date-time }
+            resultsPublished: { type: boolean }
+            votedCount: { type: integer }
+            categoryCount: { type: integer }
+            url: { type: string, format: uri }

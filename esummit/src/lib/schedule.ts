@@ -1,9 +1,10 @@
 /**
  * Time maths for the summit schedule. Pure functions — pass `now` in so they
- * are testable. Dates and times are read as device-local time.
+ * are testable. Event times come from the API as real instants (see
+ * src/features/events/model.ts), so no time-zone guessing happens here.
  */
 
-import type { SummitEvent } from '../data/types';
+import type { AppEvent } from '../features/events/model';
 
 /** "2027-02-12" (+ optional "HH:mm") → local Date. */
 export function toLocalDate(isoDate: string, time = '00:00'): Date {
@@ -12,8 +13,12 @@ export function toLocalDate(isoDate: string, time = '00:00'): Date {
   return new Date(y, m - 1, d, hh, mm);
 }
 
-export const eventStart = (e: SummitEvent): Date => toLocalDate(e.date, e.startTime);
-export const eventEnd = (e: SummitEvent): Date => toLocalDate(e.date, e.endTime);
+/** Events without an end time count as one hour long for "live" purposes. */
+const DEFAULT_LENGTH_MS = 60 * 60_000;
+
+export const eventStart = (e: AppEvent): Date | null => e.startsAt;
+export const eventEnd = (e: AppEvent): Date | null =>
+  e.endsAt ?? (e.startsAt ? new Date(e.startsAt.getTime() + DEFAULT_LENGTH_MS) : null);
 
 export interface Countdown {
   days: number;
@@ -40,24 +45,25 @@ export function countdownTo(target: Date, now: Date): Countdown {
 export type ScheduleStatus = 'live' | 'next';
 
 export interface ScheduledEvent {
-  event: SummitEvent;
+  event: AppEvent;
   status: ScheduleStatus;
 }
 
 /**
  * Up to `limit` cards for "Happening now": the live event first (the one that
  * started most recently, if several overlap), then upcoming events in start
- * order. Before the summit there is nothing live, so every card is "next";
- * after the last event ends the list is empty.
+ * order. Events with no date (TBA) are left out. After the last event ends the
+ * list is empty.
  */
-export function happeningNow(events: SummitEvent[], now: Date, limit = 2): ScheduledEvent[] {
+export function happeningNow(events: AppEvent[], now: Date, limit = 2): ScheduledEvent[] {
   const t = now.getTime();
-  const byStart = [...events].sort((a, b) => eventStart(a).getTime() - eventStart(b).getTime());
+  const dated = events.filter((e) => e.startsAt !== null);
+  const byStart = [...dated].sort((a, b) => a.startsAt!.getTime() - b.startsAt!.getTime());
 
   const live = byStart
-    .filter((e) => eventStart(e).getTime() <= t && t < eventEnd(e).getTime())
+    .filter((e) => e.startsAt!.getTime() <= t && t < eventEnd(e)!.getTime())
     .at(-1);
-  const upcoming = byStart.filter((e) => eventStart(e).getTime() > t);
+  const upcoming = byStart.filter((e) => e.startsAt!.getTime() > t);
 
   const result: ScheduledEvent[] = [];
   if (live) result.push({ event: live, status: 'live' });
