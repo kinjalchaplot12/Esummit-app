@@ -63,7 +63,7 @@ function RootLayoutInner(): React.JSX.Element | null {
   const [booted, setBooted] = React.useState(false);
   const [introSeen, setIntroSeen] = React.useState(true);
   const segments = useSegments();
-  const { setUser, setLoading } = useAuthStore();
+  const { user, setUser, setLoading } = useAuthStore();
 
   const bootstrap = useCallback(async () => {
     // First-launch check + session restore
@@ -85,12 +85,20 @@ function RootLayoutInner(): React.JSX.Element | null {
   useEffect(() => {
     if (!ready) return;
     // Route before revealing the app so first-time users never see the tabs flash.
-    if (!introSeen && segments[0] !== 'onboarding') {
+    const at = segments[0] as string | undefined;
+    if (!introSeen && at !== 'onboarding') {
       router.replace('/onboarding');
       setIntroSeen(true); // only redirect once per launch
+    } else if (!user) {
+      // No guest mode: every screen except the intro and sign-in needs an account.
+      if (at !== 'onboarding' && at !== '(auth)') router.replace('/(auth)/login');
+    } else if (!user.onboardingCompleted && at !== 'complete-profile' && at !== '(auth)') {
+      // Signed in but the profile form isn't done yet (§4.2): finish it first.
+      // (The login screen sends new users there itself, keeping their `next`.)
+      router.replace('/complete-profile');
     }
     SplashScreen.hideAsync().catch(() => undefined);
-  }, [ready, introSeen, segments]);
+  }, [ready, introSeen, segments, user]);
 
   if (!ready) return null;
 

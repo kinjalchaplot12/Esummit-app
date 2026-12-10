@@ -12,7 +12,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft, LogOut } from 'lucide-react-native';
 import { api } from '../src/api/client';
 import { Button, Checkbox, Chip, ErrorState, IconButton, Input, Screen } from '../src/components';
 import { errorMessage, fieldErrors } from '../src/lib/errors';
@@ -61,6 +61,7 @@ function validate(v: Values): Errors {
 export default function CompleteProfileScreen(): React.JSX.Element {
   const { next } = useLocalSearchParams<{ next?: string }>();
   const setUser = useAuthStore((s) => s.setUser);
+  const logout = useAuthStore((s) => s.logout);
   const signedIn = useAuthStore((s) => s.user !== null);
   const queryClient = useQueryClient();
 
@@ -94,6 +95,11 @@ export default function CompleteProfileScreen(): React.JSX.Element {
   }, [form.data, v]);
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
+  /** First-time form: the app can't be used without it, so the way out is signing out. */
+  const signOut = async () => {
+    await logout();
+    router.replace('/(auth)/login');
+  };
 
   if (!signedIn) {
     return (
@@ -169,7 +175,11 @@ export default function CompleteProfileScreen(): React.JSX.Element {
   return (
     <Screen scroll keyboardAware contentStyle={styles.content}>
       <View style={styles.topRow}>
-        <IconButton icon={ArrowLeft} onPress={goBack} accessibilityLabel="Go back" />
+        {editing ? (
+          <IconButton icon={ArrowLeft} onPress={goBack} accessibilityLabel="Go back" />
+        ) : (
+          <IconButton icon={LogOut} onPress={() => void signOut()} accessibilityLabel="Sign out" />
+        )}
       </View>
 
       <Text style={styles.title} accessibilityRole="header">

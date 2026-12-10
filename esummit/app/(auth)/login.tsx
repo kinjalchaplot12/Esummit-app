@@ -155,11 +155,9 @@ export default function LoginScreen(): React.JSX.Element {
     }
   };
 
-  // Fresh from the intro there is no history: "back" lets them browse as a guest.
-  const goBack = () => {
-    if (mode === 'forgot' || sent) return switchMode('login');
-    return router.canGoBack() ? router.back() : router.replace('/(tabs)');
-  };
+  // No guest mode: from the plain login / sign-up form there is nowhere to go back to.
+  const canGoBack = mode === 'forgot' || !!sent;
+  const goBack = () => switchMode('login');
 
   const title = sent
     ? sent.title
@@ -185,7 +183,7 @@ export default function LoginScreen(): React.JSX.Element {
       </View>
 
       <View style={styles.topRow}>
-        <IconButton icon={ArrowLeft} onPress={goBack} accessibilityLabel="Go back" />
+        {canGoBack ? <IconButton icon={ArrowLeft} onPress={goBack} accessibilityLabel="Go back" /> : null}
       </View>
 
       <Text style={styles.title} accessibilityRole="header">

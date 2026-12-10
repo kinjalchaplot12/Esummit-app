@@ -101,17 +101,60 @@ async function getGoogleIdToken(): Promise<string> {
       'Google sign-in needs the full app build. Please use your email and password here.',
     );
   }
-  const { GoogleSignin, isSuccessResponse } = mod;
-  GoogleSignin.configure({
-    webClientId: ENV.GOOGLE_WEB_CLIENT_ID,
-    iosClientId: ENV.GOOGLE_IOS_CLIENT_ID || undefined,
-  });
-  await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-  const response = await GoogleSignin.signIn();
-  if (!isSuccessResponse(response) || !response.data.idToken) {
-    throw new AppApiError(0, 'CANCELLED', 'Google sign-in was cancelled.');
+  const { GoogleSignin, isSuccessResponse, isErrorWithCode, statusCodes } = mod;
+  try {
+    GoogleSignin.configure({
+      webClientId: ENV.GOOGLE_WEB_CLIENT_ID,
+      iosClientId: ENV.GOOGLE_IOS_CLIENT_ID || undefined,
+    });
+    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    const response = await GoogleSignin.signIn();
+    if (!isSuccessResponse(response)) {
+      throw new AppApiError(0, 'CANCELLED', 'Google sign-in was cancelled.');
+    }
+    if (!response.data.idToken) {
+      // No ID token = webClientId is not a web OAuth client of the same Google project.
+      throw new AppApiError(
+        0,
+        'GOOGLE_NOT_CONFIGURED',
+        "Google sign-in isn't set up in this build yet. Please use your email and password.",
+      );
+    }
+    return response.data.idToken;
+  } catch (err) {
+    if (err instanceof AppApiError) throw err;
+    throw googleError(err, isErrorWithCode(err) ? err.code : undefined, statusCodes);
   }
-  return response.data.idToken;
+}
+
+/** Native Google Sign-In failure → an AppApiError the login screen can show. */
+function googleError(
+  err: unknown,
+  code: string | undefined,
+  statusCodes: { SIGN_IN_CANCELLED: string; IN_PROGRESS: string; PLAY_SERVICES_NOT_AVAILABLE: string },
+): AppApiError {
+  if (__DEV__) console.warn('[Google sign-in] failed', code, err instanceof Error ? err.message : err);
+  switch (code) {
+    case statusCodes.SIGN_IN_CANCELLED:
+    case statusCodes.IN_PROGRESS:
+      return new AppApiError(0, 'CANCELLED', 'Google sign-in was cancelled.');
+    case statusCodes.PLAY_SERVICES_NOT_AVAILABLE:
+      return new AppApiError(
+        0,
+        'GOOGLE_PLAY_SERVICES',
+        'Google Play services is missing or out of date on this phone. Update it, or use your email and password.',
+      );
+    case '10': // Android DEVELOPER_ERROR: no Android OAuth client for this package name + SHA-1.
+      return new AppApiError(
+        0,
+        'GOOGLE_NOT_CONFIGURED',
+        "Google sign-in isn't set up for this version of the app yet. Please use your email and password.",
+      );
+    case '7': // Android NETWORK_ERROR
+      return new AppApiError(0, 'NETWORK_ERROR', "Couldn't reach Google. Check your connection and try again.");
+    default:
+      return new AppApiError(0, 'GOOGLE_FAILED', 'Google sign-in failed. Please try again.');
+  }
 }
 
 export const authService = {

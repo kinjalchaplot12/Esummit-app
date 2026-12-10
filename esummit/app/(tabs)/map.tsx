@@ -1,7 +1,7 @@
 /**
  * Map — /map
  *   Header, "Venue Map" title
- *   Campus map image: pinch to zoom, drag to pan, double-tap to zoom; venue pins
+ *   Real map (react-native-maps): pinch to zoom, drag to pan; venue pins
  *   Bottom card (above the tab bar): selected venue, "X events here",
  *   Directions (Google Maps) and its events (tap → /event/[id])
  *
