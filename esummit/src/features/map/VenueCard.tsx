@@ -1,26 +1,24 @@
 /**
- * VenueCard — bottom card on the Map tab for the selected venue:
- *   name, "X events here", Directions (Google Maps), and the venue's events
- *   with day / time (tap → Event Detail). Without a selection it shows a hint.
+ * VenueCard — one venue on the Map tab: name, type and "X events here".
+ *
+ * Tapping it opens the phone's Google Maps on the venue's coordinates, like a
+ * shared location in WhatsApp. No map SDK or API key is needed. "Directions"
+ * opens Google Maps with a route to the venue.
  */
 
 import React from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
-import { ChevronRight, MapPin, Navigation } from 'lucide-react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { MapPin, Navigation } from 'lucide-react-native';
 import { Button, PressableScale } from '../../components';
-import type { SummitEvent, Venue } from '../../data/types';
+import type { Venue, VenueCategory } from '../../data/types';
 import { colors, fontFamily, fontSize, minTouchTarget, radius, spacing } from '../../theme';
 
-/** Roughly 2.5 rows, so a longer list visibly continues. */
-const LIST_MAX_HEIGHT = 150;
-
-interface VenueCardProps {
-  venue: Venue | null;
-  events: SummitEvent[];
+/** Shows a pin at the venue. Opens the Google Maps app if installed, otherwise the browser. */
+export function locationUrl(venue: Venue): string {
+  return `https://www.google.com/maps/search/?api=1&query=${venue.lat},${venue.lng}`;
 }
 
-/** Universal directions URL: no API key, works on Android and iOS (app spec §7.4). */
+/** Route from the person's location to the venue. */
 export function directionsUrl(venue: Venue): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${venue.lat},${venue.lng}`;
 }
@@ -29,125 +27,84 @@ export function eventsHereLabel(count: number): string {
   return `${count} ${count === 1 ? 'event' : 'events'} here`;
 }
 
-export function VenueCard({ venue, events }: VenueCardProps) {
-  if (!venue) {
-    return (
-      <View style={[styles.card, styles.hint]}>
-        <View style={styles.hintIcon}>
-          <MapPin size={18} color={colors.onPrimary} strokeWidth={2} />
-        </View>
-        <Text style={styles.hintText}>Tap a pin to see what's happening at that venue.</Text>
-      </View>
-    );
-  }
+const CATEGORY_LABEL: Record<VenueCategory, string> = {
+  HOSTEL: 'Hostel',
+  VENUE: 'Venue',
+  FOOD: 'Food',
+  PARKING: 'Parking',
+  HELP_DESK: 'Help desk',
+  MEDICAL: 'Medical',
+  WASHROOM: 'Washroom',
+  ATM: 'ATM',
+  GATE: 'Gate',
+  OTHER: 'Place',
+};
 
-  const openDirections = () => {
-    Linking.openURL(directionsUrl(venue)).catch(() => undefined);
-  };
+const open = (url: string) => {
+  Linking.openURL(url).catch(() => undefined);
+};
+
+interface VenueCardProps {
+  venue: Venue;
+  eventCount: number;
+}
+
+export function VenueCard({ venue, eventCount }: VenueCardProps) {
+  const subtitle =
+    eventCount > 0
+      ? `${CATEGORY_LABEL[venue.category]} · ${eventsHereLabel(eventCount)}`
+      : CATEGORY_LABEL[venue.category];
 
   return (
-    <View style={styles.card}>
-      <View style={styles.head}>
-        <View style={styles.headText}>
-          <Text style={styles.name} numberOfLines={2} accessibilityRole="header">
-            {venue.name}
-          </Text>
-          <Text style={styles.count}>{eventsHereLabel(events.length)}</Text>
-        </View>
-        <Button
-          label="Directions"
-          size="sm"
-          onPress={openDirections}
-          accessibilityLabel={`Directions to ${venue.name} in Google Maps`}
-          leftIcon={<Navigation size={16} color={colors.onPrimary} strokeWidth={2} />}
-        />
+    <PressableScale
+      onPress={() => open(locationUrl(venue))}
+      accessibilityRole="button"
+      accessibilityLabel={`${venue.name}, ${subtitle}. Open in Google Maps`}
+      style={styles.card}
+    >
+      <View style={styles.icon}>
+        <MapPin size={20} color={colors.onPrimary} strokeWidth={2} />
       </View>
-
-      {events.length > 0 ? (
-        <ScrollView
-          style={styles.list}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          nestedScrollEnabled
-        >
-          {events.map((e) => (
-            <PressableScale
-              key={e.id}
-              onPress={() => router.push(`/event/${e.id}`)}
-              accessibilityRole="button"
-              accessibilityLabel={`${e.name}, Day ${e.day}, ${e.startTime} to ${e.endTime}`}
-              style={styles.row}
-            >
-              <View style={styles.dayBox}>
-                <Text style={styles.dayLabel}>DAY</Text>
-                <Text style={styles.dayNumber}>{e.day}</Text>
-              </View>
-              <View style={styles.rowText}>
-                <Text style={styles.eventName} numberOfLines={1}>
-                  {e.name}
-                </Text>
-                <Text style={styles.time}>
-                  {e.startTime} – {e.endTime}
-                </Text>
-              </View>
-              <ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />
-            </PressableScale>
-          ))}
-        </ScrollView>
-      ) : (
-        <Text style={styles.empty}>No events scheduled here.</Text>
-      )}
-    </View>
+      <View style={styles.text}>
+        <Text style={styles.name} numberOfLines={2}>
+          {venue.name}
+        </Text>
+        <Text style={styles.subtitle}>{subtitle}</Text>
+        <Text style={styles.hint}>Tap to open in Maps</Text>
+      </View>
+      <Button
+        label="Directions"
+        size="sm"
+        onPress={() => open(directionsUrl(venue))}
+        accessibilityLabel={`Directions to ${venue.name} in Google Maps`}
+        leftIcon={<Navigation size={16} color={colors.onPrimary} strokeWidth={2} />}
+      />
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing['3'],
+    minHeight: minTouchTarget,
     backgroundColor: colors.card,
     borderColor: colors.cardBorder,
     borderWidth: 1,
     borderRadius: radius.cardLg,
     padding: spacing['4'],
-    gap: spacing['3'],
   },
-  hint: { flexDirection: 'row', alignItems: 'center', gap: spacing['3'] },
-  hintIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  icon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  hintText: { flex: 1, fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.textMuted },
-  head: { flexDirection: 'row', alignItems: 'center', gap: spacing['3'] },
-  headText: { flex: 1 },
-  name: { fontFamily: fontFamily.heading, fontSize: fontSize.xl, color: colors.text },
-  count: { fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.textMuted, marginTop: 2 },
-  list: { maxHeight: LIST_MAX_HEIGHT },
-  listContent: { gap: spacing['2'] },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing['3'],
-    minHeight: minTouchTarget,
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.md,
-    paddingVertical: spacing['2'],
-    paddingHorizontal: spacing['3'],
-  },
-  dayBox: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.sm,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dayLabel: { fontFamily: fontFamily.bodySemiBold, fontSize: 9, color: colors.onAccent, letterSpacing: 0.5 },
-  dayNumber: { fontFamily: fontFamily.heading, fontSize: fontSize.md, color: colors.onAccent, lineHeight: 18 },
-  rowText: { flex: 1 },
-  eventName: { fontFamily: fontFamily.bodySemiBold, fontSize: fontSize.base, color: colors.text },
-  time: { fontFamily: fontFamily.body, fontSize: fontSize.xs, color: colors.textMuted, marginTop: 2 },
-  empty: { fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.textMuted },
+  text: { flex: 1 },
+  name: { fontFamily: fontFamily.heading, fontSize: fontSize.lg, color: colors.text },
+  subtitle: { fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.textMuted, marginTop: 2 },
+  hint: { fontFamily: fontFamily.body, fontSize: fontSize.xs, color: colors.accent, marginTop: 4 },
 });

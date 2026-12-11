@@ -2,8 +2,8 @@
  * Profile — /profile
  *   Title bar: "Profile" left, logo right (replaces the usual Header)
  *   User card: Lavender initials avatar, name, institute, primary pass badge, white QR button → Passes
- *   Stats: Registered · Saved · Certificates
- *   Menu: My registered events, Saved events, Certificates, Notifications, Help & FAQ
+ *   Stats: Registered · Saved
+ *   Menu: My registered events, Saved events, Notifications, Help & FAQ
  *         + "Scan passes" → /scanner for volunteers / admins
  *   Outlined danger "Log out" → clears the auth store → Login
  *
@@ -14,7 +14,6 @@ import React, { useEffect } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import {
-  Award,
   Bell,
   Bookmark,
   CalendarCheck,
@@ -99,7 +98,6 @@ function SignedIn() {
     },
     { icon: CalendarCheck, label: 'My registered events', onPress: () => router.push({ pathname: '/my-events', params: { list: 'registered' } }) },
     { icon: Bookmark, label: 'Saved events', onPress: () => router.push({ pathname: '/my-events', params: { list: 'saved' } }) },
-    { icon: Award, label: 'Certificates', onPress: comingSoon('Certificates') },
     { icon: Bell, label: 'Notifications', onPress: comingSoon('Notifications') },
     { icon: CircleHelp, label: 'Help & FAQ', onPress: () => router.push('/help') },
   ];
@@ -135,7 +133,6 @@ function SignedIn() {
       <View style={styles.stats}>
         <Stat value={registeredCount} label="Registered" />
         <Stat value={savedCount} label="Saved" />
-        <Stat value={0} label="Certificates" />
       </View>
 
       <View style={styles.menu}>
