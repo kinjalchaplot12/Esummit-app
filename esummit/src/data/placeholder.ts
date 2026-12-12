@@ -13,7 +13,6 @@ import type {
   Speaker,
   SummitEvent,
   SummitInfo,
-  Venue,
 } from './types';
 
 // ─── Summit ───────────────────────────────────────────────────────────────────
@@ -35,18 +34,6 @@ export const summit: SummitInfo = {
   ],
   logo: require('../../assets/images/logo.png'),
 };
-
-// ─── Venues ───────────────────────────────────────────────────────────────────
-// mapX / mapY: position on the campus map image as a fraction (0–1) of its size.
-
-export const venues: Venue[] = [
-  { id: 'venue-1', name: 'Venue Name 1', category: 'VENUE', mapX: 0.22, mapY: 0.3, lat: 26.8640, lng: 75.8100 },
-  { id: 'venue-2', name: 'Venue Name 2', category: 'VENUE', mapX: 0.55, mapY: 0.24, lat: 26.8645, lng: 75.8112 },
-  { id: 'venue-3', name: 'Venue Name 3', category: 'VENUE', mapX: 0.74, mapY: 0.48, lat: 26.8630, lng: 75.8125 },
-  { id: 'venue-4', name: 'Venue Name 4', category: 'VENUE', mapX: 0.4, mapY: 0.62, lat: 26.8622, lng: 75.8106 },
-  { id: 'venue-5', name: 'Venue Name 5', category: 'VENUE', mapX: 0.16, mapY: 0.78, lat: 26.8612, lng: 75.8095 },
-  { id: 'venue-6', name: 'Help Desk Name', category: 'HELP_DESK', mapX: 0.62, mapY: 0.82, lat: 26.8608, lng: 75.8118 },
-];
 
 // ─── Events ───────────────────────────────────────────────────────────────────
 
@@ -193,4 +180,3 @@ export const faq: FaqItem[] = [
 // ─── Lookups ──────────────────────────────────────────────────────────────────
 
 export const getEvent = (id: string) => events.find((e) => e.id === id);
-export const getVenue = (id: string) => venues.find((v) => v.id === id);

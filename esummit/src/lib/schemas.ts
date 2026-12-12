@@ -399,3 +399,27 @@ export const PHONE_RE = /^[+0-9\s\-()]{7,20}$/;
 
 /** §3.4 CIN rule: 21 characters, private limited (PTC at characters 13–15). */
 export const CIN_RE = /^[LU][0-9]{5}[A-Z]{2}[0-9]{4}PTC[0-9]{6}$/;
+
+// ─── §6.5 Campus locations (Map tab) ──────────────────────────────────────────
+
+export const LOCATION_CATEGORIES = [
+  'HOSTEL', 'VENUE', 'FOOD', 'PARKING', 'HELP_DESK', 'MEDICAL', 'WASHROOM', 'ATM', 'GATE', 'OTHER',
+] as const;
+
+/** A category this app version doesn't know yet is shown as "Other". */
+export const LocationCategorySchema = z.enum(LOCATION_CATEGORIES).catch('OTHER');
+export type LocationCategory = z.infer<typeof LocationCategorySchema>;
+
+export const CampusLocationSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  category: LocationCategorySchema,
+  description: z.string().nullable().default(null),
+  latitude: z.number(),
+  longitude: z.number(),
+  imageUrl: z.string().nullable().default(null),
+  displayOrder: z.number().default(0),
+});
+export type CampusLocation = z.infer<typeof CampusLocationSchema>;
+
+export const LocationListResponseSchema = z.object({ locations: z.array(CampusLocationSchema) });

@@ -32,6 +32,7 @@ export const queryKeys = {
   influencerOverview: (who: string) => ['influencerOverview', who] as const,
   speakers: ['speakers'] as const,
   pastSpeakers: ['speakers', 'past'] as const,
+  locations: ['locations'] as const,
 };
 
 /** Cache identity: the user's id, or "guest". */
@@ -95,6 +96,14 @@ export function useInfluencerOverviewQuery() {
     queryKey: queryKeys.influencerOverview(who),
     queryFn: () => api.getInfluencerOverview(),
     retry: 1,
+  });
+}
+
+/** Map tab: campus places from GET /locations (§6.5). The server caches up to 5 minutes. */
+export function useLocationsQuery() {
+  return useQuery({
+    queryKey: queryKeys.locations,
+    queryFn: async () => (await api.listLocations()).locations,
   });
 }
 

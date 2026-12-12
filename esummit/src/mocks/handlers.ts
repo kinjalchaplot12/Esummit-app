@@ -504,6 +504,15 @@ function route(method: string, path: string, body: Record<string, unknown> | und
     });
   }
 
+  // §6.5 Campus locations
+  if (key === 'GET /locations') {
+    return ok({
+      locations: [
+        { id: 'loc_vltc', name: 'VLTC (sample)', category: 'VENUE', description: null, latitude: 26.862974, longitude: 75.81444, imageUrl: null, displayOrder: 0 },
+      ],
+    });
+  }
+
   return fail(404, 'NOT_FOUND', `Mock API has no handler for ${method} ${pathname}`);
 }
 

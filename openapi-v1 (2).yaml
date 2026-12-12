@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: E-Summit '27 Mobile API
-  version: 1.11.0
+  version: 1.14.0
   description: >
     Mobile API (v1) for the E-Summit '27 React Native + Expo app. Companion to
     docs/mobile-api-v1.md, which has the full integration guide (token handling,
@@ -42,6 +42,8 @@ tags:
   - name: Campus Ambassadors
   - name: Influencer Summit
   - name: Admin
+  - name: App data
+    description: Since 1.14.0. App-only tables, changed from the app team's panel with the App data permission (see app-data-guide.md).
 
 paths:
   /auth/google:
@@ -1099,6 +1101,158 @@ paths:
                             type: array
                             items: { $ref: "#/components/schemas/Testimonial" }
 
+  /locations:
+    get:
+      tags: [Content]
+      summary: Campus places for the Map tab, in display order (public; since 1.14.0; changed via /app-admin/locations)
+      description: Hidden places are never returned. Sorted by displayOrder, then name. Open a place at https://www.google.com/maps/search/?api=1&query={latitude},{longitude}.
+      parameters:
+        - name: category
+          in: query
+          required: false
+          description: One category, any letter case (venue = VENUE). Missing = every category.
+          schema: { $ref: "#/components/schemas/LocationCategory" }
+      responses:
+        "200":
+          description: OK (Cache-Control public, max-age=300)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          locations:
+                            type: array
+                            items: { $ref: "#/components/schemas/CampusLocation" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /app-admin/access:
+    get:
+      tags: [App data]
+      summary: Whether the signed-in account holds the App data permission
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          canEditAppData: { type: boolean }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /app-admin/locations:
+    get:
+      tags: [App data]
+      summary: Every campus place, hidden ones included (App data permission)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          locations:
+                            type: array
+                            items: { $ref: "#/components/schemas/CampusLocationAdmin" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [App data]
+      summary: Add a campus place (App data permission)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CampusLocationInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          location: { $ref: "#/components/schemas/CampusLocationAdmin" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /app-admin/locations/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [App data]
+      summary: Change a campus place; send only the fields to change (App data permission)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CampusLocationPatch" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          location: { $ref: "#/components/schemas/CampusLocationAdmin" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [App data]
+      summary: Delete a campus place for good (App data permission; prefer isActive false)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          deleted: { type: boolean, const: true }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
   /admin/events/{slug}/registrations:
     get:
       tags: [Admin]
@@ -1161,7 +1315,7 @@ paths:
   /contact:
     get:
       tags: [Content]
-      summary: "Contact form topics (public)"
+      summary: "Contact form topics and the contact-page team (public)"
       responses:
         "200":
           description: OK
@@ -1183,6 +1337,20 @@ paths:
                               properties:
                                 key: { type: string, example: EVENTS }
                                 label: { type: string, example: Events and registration }
+                          people:
+                            type: array
+                            description: "Since 1.12.0. Team members to show, in display order. Show only the details that aren't null."
+                            items:
+                              type: object
+                              required: [id, name]
+                              properties:
+                                id: { type: string }
+                                name: { type: string }
+                                roleTitle: { type: [string, "null"] }
+                                photoUrl: { type: [string, "null"], format: uri }
+                                email: { type: [string, "null"], format: email }
+                                phone: { type: [string, "null"], description: "As typed, e.g. +91 98765 43210" }
+                                linkedinUrl: { type: [string, "null"], format: uri }
     post:
       tags: [Content]
       summary: "Send a message through the contact form (public; a Bearer token is optional and links the message to the account)"
@@ -1909,7 +2077,7 @@ components:
         asksStartupDetails: { type: boolean, description: "Since 1.6.0. Founders' 10: send startup when registering solo or creating the team" }
         rounds:
           type: array
-          description: Since 1.5.0. The event's rounds in order; empty for a simple event. Dates are per phase (see RoundsTrack).
+          description: Since 1.5.0. The event's rounds in order; empty for a simple event. Since 1.13.0 with the dates a new entry would get (the caller's own dates are in RoundsTrack).
           items:
             type: object
             properties:
@@ -1917,6 +2085,8 @@ components:
               name: { type: string }
               submissionKind: { $ref: "#/components/schemas/RoundSubmissionKind" }
               isOnCampus: { type: boolean }
+              opensAt: { type: [string, "null"], format: date-time, description: "Since 1.13.0. null = not announced" }
+              closesAt: { type: [string, "null"], format: date-time, description: "Since 1.13.0. The round's deadline; null = not announced" }
 
     RoundSubmissionKind:
       type: string
@@ -1929,7 +2099,7 @@ components:
       properties:
         phase:
           type: [object, "null"]
-          description: The caller's phase (batch), or the one a new entry would join when phaseConfirmed is false
+          description: The caller's phase (batch), or the one a new entry would join when phaseConfirmed is false. Since 1.13.0 never shown to users; show only round dates.
           properties:
             number: { type: integer }
             name: { type: string }
@@ -1948,8 +2118,8 @@ components:
                 enum: [LOCKED, UPCOMING, OPEN, SUBMITTED, AWAITING_RESULT, MISSED, SHORTLISTED, NOT_SHORTLISTED, QUALIFIED]
               canSubmit: { type: boolean, description: "True when something can be handed in for this round now" }
               instructions: { type: [string, "null"], description: "null for LOCKED rounds" }
-              opensAt: { type: [string, "null"], format: date-time }
-              closesAt: { type: [string, "null"], format: date-time }
+              opensAt: { type: [string, "null"], format: date-time, description: "Since 1.13.0 also set for LOCKED rounds" }
+              closesAt: { type: [string, "null"], format: date-time, description: "The round's deadline. Since 1.13.0 also set for LOCKED rounds" }
               submission:
                 type: [object, "null"]
                 properties:
@@ -2007,6 +2177,7 @@ components:
         photoUrl: { type: [string, "null"], format: uri }
         linkedinUrl: { type: [string, "null"], format: uri }
         track: { $ref: "#/components/schemas/ContentTrack" }
+        isPast: { type: boolean, description: "Since 1.12.0. true = a past speaker (earlier E-Summit); show under \"Past speakers\". Each group is returned only while switched on." }
 
     Sponsor:
       type: object
@@ -2041,6 +2212,66 @@ components:
         name: { type: string }
         role: { type: string }
         track: { $ref: "#/components/schemas/ContentTrack" }
+
+    LocationCategory:
+      type: string
+      description: Since 1.14.0.
+      enum: [HOSTEL, VENUE, FOOD, PARKING, HELP_DESK, MEDICAL, WASHROOM, ATM, GATE, OTHER]
+
+    CampusLocation:
+      type: object
+      description: Since 1.14.0. A campus place for the Map tab.
+      required: [id, name, category, description, latitude, longitude, imageUrl, displayOrder]
+      properties:
+        id: { type: string, description: Opaque }
+        name: { type: string, maxLength: 100 }
+        category: { $ref: "#/components/schemas/LocationCategory" }
+        description: { type: [string, "null"], maxLength: 500 }
+        latitude: { type: number, format: double, minimum: -90, maximum: 90, example: 26.862974 }
+        longitude: { type: number, format: double, minimum: -180, maximum: 180, example: 75.81444 }
+        imageUrl: { type: [string, "null"], description: https link }
+        displayOrder: { type: integer, minimum: 0 }
+
+    CampusLocationAdmin:
+      description: Since 1.14.0. A campus place as the app team's panel sees it.
+      allOf:
+        - $ref: "#/components/schemas/CampusLocation"
+        - type: object
+          required: [isActive, createdAt, updatedAt]
+          properties:
+            isActive: { type: boolean, description: "false = hidden from GET /locations" }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+
+    CampusLocationInput:
+      type: object
+      description: Since 1.14.0. Unknown fields are refused. A latitude string with one comma ("26.862974, 75.814440") fills both coordinates.
+      additionalProperties: false
+      required: [name, category, latitude, longitude]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        category: { $ref: "#/components/schemas/LocationCategory" }
+        description: { type: [string, "null"], maxLength: 500 }
+        latitude: { oneOf: [{ type: number, minimum: -90, maximum: 90 }, { type: string }] }
+        longitude: { oneOf: [{ type: number, minimum: -180, maximum: 180 }, { type: string }] }
+        imageUrl: { type: [string, "null"], maxLength: 500, description: https link }
+        displayOrder: { type: integer, minimum: 0, maximum: 10000, default: 0 }
+        isActive: { type: boolean, default: true }
+
+    CampusLocationPatch:
+      type: object
+      description: Since 1.14.0. Only the fields sent change (at least one). "" or null clears description / imageUrl. Unknown fields are refused.
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        category: { $ref: "#/components/schemas/LocationCategory" }
+        description: { type: [string, "null"], maxLength: 500 }
+        latitude: { oneOf: [{ type: number, minimum: -90, maximum: 90 }, { type: string }] }
+        longitude: { oneOf: [{ type: number, minimum: -180, maximum: 180 }, { type: string }] }
+        imageUrl: { type: [string, "null"], maxLength: 500 }
+        displayOrder: { type: integer, minimum: 0, maximum: 10000 }
+        isActive: { type: boolean }
 
     Startup:
       type: object

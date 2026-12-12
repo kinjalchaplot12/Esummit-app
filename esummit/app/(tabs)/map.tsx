@@ -1,35 +1,55 @@
 /**
  * Map — /map
- *   Header, "Venue Map" title, then one card per venue.
- *   Tapping a card opens Google Maps on that venue's coordinates (like a
- *   location shared in WhatsApp); "Directions" opens a route to it.
- *   No in-app map, so no map SDK or API key.
+ *   Header, "Venue Map" title, then one card per campus place from
+ *   GET /locations (mobile-api-v1.md §6.5, app-data-guide.md §6).
+ *   Tapping a card opens Google Maps on that place (like a location shared in
+ *   WhatsApp); "Directions" opens a route to it. No in-app map, no API key.
+ *   Places are managed by organisers (app-only data), never hard-coded here.
  */
 
-import React from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Header } from '../../src/components';
-import { events, venues } from '../../src/data/placeholder';
+import { MapPin } from 'lucide-react-native';
+import { EmptyState, ErrorState, Header, Skeleton } from '../../src/components';
+import { useLocationsQuery } from '../../src/data/queries';
 import { VenueCard } from '../../src/features/map/VenueCard';
-import { colors, fontFamily, fontSize, screenPadding, spacing, tabBarClearance } from '../../src/theme';
-
-/** venueId → number of events there. */
-const eventCount: Record<string, number> = {};
-for (const e of events) eventCount[e.venueId] = (eventCount[e.venueId] ?? 0) + 1;
+import { colors, fontFamily, fontSize, radius, screenPadding, spacing, tabBarClearance } from '../../src/theme';
 
 export default function MapScreen(): React.JSX.Element {
+  const { data: places, isPending, isError, refetch } = useLocationsQuery();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await refetch().catch(() => undefined);
+    setRefreshing(false);
+  }, [refetch]);
+
+  let body: React.ReactNode;
+  if (isPending) {
+    body = [0, 1, 2, 3].map((i) => <Skeleton key={i} height={88} borderRadius={radius.cardLg} />);
+  } else if (isError) {
+    body = <ErrorState title="Could not load places" onRetry={() => void refetch()} />;
+  } else if (places.length === 0) {
+    body = <EmptyState icon={MapPin} title="Places coming soon" message="Campus places will appear here." />;
+  } else {
+    body = places.map((p) => <VenueCard key={p.id} place={p} />);
+  }
+
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <Header />
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.body}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}
+      >
         <Text style={styles.title} accessibilityRole="header">
           Venue Map
         </Text>
-        <Text style={styles.subtitle}>Tap a venue to see it in Google Maps.</Text>
-        {venues.map((v) => (
-          <VenueCard key={v.id} venue={v} eventCount={eventCount[v.id] ?? 0} />
-        ))}
+        <Text style={styles.subtitle}>Tap a place to see it in Google Maps.</Text>
+        {body}
       </ScrollView>
     </SafeAreaView>
   );

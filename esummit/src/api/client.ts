@@ -32,6 +32,7 @@ import {
   EventListResponseSchema,
   InfluencerOverviewSchema,
   JoinTeamResponseSchema,
+  LocationListResponseSchema,
   LeaveTeamResponseSchema,
   MessageResponseSchema,
   MyPassesSchema,
@@ -318,4 +319,7 @@ export const api = {
 
   // §16.2 — Home's "Vote for creators" card.
   getInfluencerOverview: () => request('/influencers/categories', InfluencerOverviewSchema),
+
+  // §6.5 — Map tab: active campus places, in display order (public).
+  listLocations: () => request('/locations', LocationListResponseSchema, { auth: false }),
 };

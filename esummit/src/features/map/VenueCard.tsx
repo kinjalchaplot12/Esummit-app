@@ -1,33 +1,29 @@
 /**
- * VenueCard — one venue on the Map tab: name, type and "X events here".
+ * VenueCard — one campus place on the Map tab: name, category, optional description.
  *
- * Tapping it opens the phone's Google Maps on the venue's coordinates, like a
+ * Tapping it opens the phone's Google Maps on the place's coordinates, like a
  * shared location in WhatsApp. No map SDK or API key is needed. "Directions"
- * opens Google Maps with a route to the venue.
+ * opens Google Maps with a route to the place (app-data-guide.md §6).
  */
 
 import React from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { MapPin, Navigation } from 'lucide-react-native';
 import { Button, PressableScale } from '../../components';
-import type { Venue, VenueCategory } from '../../data/types';
+import type { CampusLocation, LocationCategory } from '../../lib/schemas';
 import { colors, fontFamily, fontSize, minTouchTarget, radius, spacing } from '../../theme';
 
-/** Shows a pin at the venue. Opens the Google Maps app if installed, otherwise the browser. */
-export function locationUrl(venue: Venue): string {
-  return `https://www.google.com/maps/search/?api=1&query=${venue.lat},${venue.lng}`;
+/** Shows a pin at the place. Opens the Google Maps app if installed, otherwise the browser. */
+export function locationUrl(place: CampusLocation): string {
+  return `https://www.google.com/maps/search/?api=1&query=${place.latitude},${place.longitude}`;
 }
 
-/** Route from the person's location to the venue. */
-export function directionsUrl(venue: Venue): string {
-  return `https://www.google.com/maps/dir/?api=1&destination=${venue.lat},${venue.lng}`;
+/** Route from the person's location to the place. */
+export function directionsUrl(place: CampusLocation): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}`;
 }
 
-export function eventsHereLabel(count: number): string {
-  return `${count} ${count === 1 ? 'event' : 'events'} here`;
-}
-
-const CATEGORY_LABEL: Record<VenueCategory, string> = {
+export const CATEGORY_LABEL: Record<LocationCategory, string> = {
   HOSTEL: 'Hostel',
   VENUE: 'Venue',
   FOOD: 'Food',
@@ -37,29 +33,21 @@ const CATEGORY_LABEL: Record<VenueCategory, string> = {
   WASHROOM: 'Washroom',
   ATM: 'ATM',
   GATE: 'Gate',
-  OTHER: 'Place',
+  OTHER: 'Other',
 };
 
 const open = (url: string) => {
   Linking.openURL(url).catch(() => undefined);
 };
 
-interface VenueCardProps {
-  venue: Venue;
-  eventCount: number;
-}
-
-export function VenueCard({ venue, eventCount }: VenueCardProps) {
-  const subtitle =
-    eventCount > 0
-      ? `${CATEGORY_LABEL[venue.category]} · ${eventsHereLabel(eventCount)}`
-      : CATEGORY_LABEL[venue.category];
+export function VenueCard({ place }: { place: CampusLocation }) {
+  const category = CATEGORY_LABEL[place.category];
 
   return (
     <PressableScale
-      onPress={() => open(locationUrl(venue))}
+      onPress={() => open(locationUrl(place))}
       accessibilityRole="button"
-      accessibilityLabel={`${venue.name}, ${subtitle}. Open in Google Maps`}
+      accessibilityLabel={`${place.name}, ${category}. Open in Google Maps`}
       style={styles.card}
     >
       <View style={styles.icon}>
@@ -67,16 +55,18 @@ export function VenueCard({ venue, eventCount }: VenueCardProps) {
       </View>
       <View style={styles.text}>
         <Text style={styles.name} numberOfLines={2}>
-          {venue.name}
+          {place.name}
         </Text>
-        <Text style={styles.subtitle}>{subtitle}</Text>
+        <Text style={styles.subtitle} numberOfLines={2}>
+          {place.description ? `${category} · ${place.description}` : category}
+        </Text>
         <Text style={styles.hint}>Tap to open in Maps</Text>
       </View>
       <Button
         label="Directions"
         size="sm"
-        onPress={() => open(directionsUrl(venue))}
-        accessibilityLabel={`Directions to ${venue.name} in Google Maps`}
+        onPress={() => open(directionsUrl(place))}
+        accessibilityLabel={`Directions to ${place.name} in Google Maps`}
         leftIcon={<Navigation size={16} color={colors.onPrimary} strokeWidth={2} />}
       />
     </PressableScale>
