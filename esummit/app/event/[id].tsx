@@ -632,10 +632,8 @@ function TeamCard({
 function RoundsTrack({ track }: { track: NonNullable<Participation['track']> }) {
   return (
     <Card>
-      <View style={styles.rowBetween}>
-        <Text style={styles.cardTitle}>Your rounds</Text>
-        {track.phase ? <Badge label={track.phase.name} tone="neutral" /> : null}
-      </View>
+      {/* Phases are never shown to users (1.13.0): only each round's dates. */}
+      <Text style={styles.cardTitle}>Your rounds</Text>
       {track.rounds.map((r) => {
         const { text, icon: Icon, tone } = roundState(r);
         return (

@@ -26,11 +26,10 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { Badge, Button, LogoBox, PressableScale, TabScreen } from '../../src/components';
-import { useEventsQuery } from '../../src/data/queries';
+import { useEventsQuery, useMyPassesQuery } from '../../src/data/queries';
 import { initials } from '../../src/lib/format';
 import { selectHasScanner, selectUser, useAuthStore } from '../../src/store/authStore';
 import { useBookmarkStore } from '../../src/store/bookmarkStore';
-import { selectPass, usePassStore } from '../../src/store/passStore';
 import {
   colors,
   fontFamily,
@@ -69,17 +68,17 @@ function SignedIn() {
   const hasScanner = useAuthStore(selectHasScanner);
   const logout = useAuthStore((s) => s.logout);
 
-  const pass = usePassStore(selectPass);
-  const hydratePass = usePassStore((s) => s.hydrate);
+  const { data: myPasses } = useMyPassesQuery();
+  const activePass = myPasses?.passes.find((p) => p.status === 'ACTIVE' && p.type.kind === 'MAIN') ?? null;
+  const pass = activePass ? { tierName: activePass.type.name } : null;
   const savedCount = useBookmarkStore((s) => s.ids.length);
   const hydrateBookmarks = useBookmarkStore((s) => s.hydrate);
   const { data: events } = useEventsQuery();
   const registeredCount = (events ?? []).filter((e) => e.isRegistered).length;
 
   useEffect(() => {
-    void hydratePass();
     void hydrateBookmarks();
-  }, [hydratePass, hydrateBookmarks]);
+  }, [hydrateBookmarks]);
 
   if (!user) return null;
 

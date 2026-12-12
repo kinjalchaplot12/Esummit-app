@@ -51,13 +51,16 @@ export function Skeleton({ width = '100%', height = 16, borderRadius = radius.sm
 }
 
 /** A square card shape with two text bars near the bottom, matching EventCard. */
+/** Same shape as EventCard: a 4:5 poster with the details below. */
 function CardShape() {
   return (
     <View style={styles.cardShape}>
-      <Skeleton width="45%" height={18} borderRadius={radius.pill} />
+      <View style={styles.posterShape} />
       <View style={styles.cardLines}>
         <Skeleton width="80%" height={14} />
+        <Skeleton width="45%" height={18} borderRadius={radius.pill} />
         <Skeleton width="55%" height={10} />
+        <Skeleton width="45%" height={10} />
       </View>
     </View>
   );
@@ -129,15 +132,14 @@ const styles = StyleSheet.create({
   rowCell: { flex: 1 },
   cardShape: {
     width: '100%',
-    aspectRatio: 1,
     borderRadius: 22,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.cardBorder,
-    padding: spacing['3'],
-    justifyContent: 'space-between',
+    overflow: 'hidden',
   },
-  cardLines: { gap: spacing['2'] },
+  posterShape: { width: '100%', aspectRatio: 4 / 5, backgroundColor: colors.surfaceAlt },
+  cardLines: { gap: spacing['2'], padding: spacing['3'] },
   speakers: { gap: spacing['4'] },
   speakerShape: {
     alignItems: 'center',

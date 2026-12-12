@@ -1,13 +1,19 @@
 # E-Summit ’27 — Mobile API v1: Developer Guide
 
 **For:** the React Native + Expo app team
-**Version:** `1.14.0` (December 11, 2026)
+**Version:** `1.17.0` (December 12, 2026)
 **Read with:** [`mobile-app-guide.md`](./mobile-app-guide.md), which describes every screen and flow of the app (what to build); this file is the API contract (how to call it).
 **Machine-readable spec:** [`openapi-v1.yaml`](./openapi-v1.yaml) (same contract as this guide)
 
 > [!IMPORTANT]
 > **Status (December 4, 2026): everything in this guide is live, on production and on the testing server.**
 > Every endpoint is implemented in `website/src/app/api/v1/` and deployed with the website. Production (`esummit.ecellmnit.org.in`) has been live since November 18, 2026. Both servers use the **same real database**, so test with clearly marked test accounts.
+>
+> **New in 1.17.0:** contact-page team members have a `category` (`GET /contact`, §17.1): show them grouped under it.
+>
+> **New in 1.16.0:** investors (`GET /investors`, §6.6: people, like speakers, with this year's and past investors) and past sponsors (`isPast` on `GET /sponsors`, §6.2). Each group is switched on or off by the organisers, like speakers.
+>
+> **New in 1.15.0:** round dates only for the round the user is in: before registering only round 1 has dates, and a later round's dates arrive once the user qualifies for it; rounds already passed aren't shown (§5.1).
 >
 > **New in 1.14.0:** campus locations for the Map tab (`GET /locations`, §6.5), and **app-only data**: tables that exist only for the app, which the app team may change from its own small panel with the **App data permission** (`/app-admin/...`, §7A; full guide: [`app-data-guide.md`](./app-data-guide.md)).
 >
@@ -487,7 +493,7 @@ Public; send a Bearer token if you have one. One call returns everything the scr
 - `participation.team` is `null` when signed out or not in a team. `latestSubmission` is `null` before the first upload.
 - `status`: `FORMING` (fewer than `minTeamSize` members), `READY` (can submit) or `DISQUALIFIED`.
 - Use each event's `slug` (e.g. `esummit27-schools`, `esummit27-schools-bazaar`) in the team endpoints below. Don't hard-code slugs.
-- **Rounds (since 1.5.0).** Some events run over several rounds (e.g. "Video pitch" → "Business plan" → "Finale" on campus). `participation.event.rounds` lists them in order (`[{ number, name, submissionKind, isOnCampus, opensAt, closesAt }]`, empty for a simple event). Since 1.13.0 `opensAt` / `closesAt` are the dates a **new** entry would get (the batch open now, else the next to open; `null` = not announced): show them as each round's dates and deadline before the user registers. `submissionKind` is `FILE` (PPT/PPTX/PDF upload, §5.3), `LINK` (a Google Drive link, §5.4) or `NONE`. An event with rounds always has `event.requiresSubmission: false`: submissions go per round instead.
+- **Rounds (since 1.5.0).** Some events run over several rounds (e.g. "Video pitch" → "Business plan" → "Finale" on campus). `participation.event.rounds` lists them in order (`[{ number, name, submissionKind, isOnCampus, opensAt, closesAt }]`, empty for a simple event). Since 1.13.0 `opensAt` / `closesAt` are the dates a **new** entry would get (the batch open now, else the next to open). **Only the current round's dates are shown** (since 1.15.0, organisers' decision): here only **round 1** has dates (`null` there = not announced); later rounds always have `null` dates. Before the user registers, list every round's name, with dates only for round 1. `submissionKind` is `FILE` (PPT/PPTX/PDF upload, §5.3), `LINK` (a Google Drive link, §5.4) or `NONE`. An event with rounds always has `event.requiresSubmission: false`: submissions go per round instead.
 - **`participation.track`** (since 1.5.0): the user's private path through the rounds, or `null` (signed out, not registered, or an event without rounds):
   ```json
   {
@@ -503,8 +509,9 @@ Public; send a Bearer token if you have one. One call returns everything the scr
   }
   ```
   - A **phase** is a batch: the user joins the phase whose round 1 is open when they first submit (or register, if round 1 asks for nothing) and stays in it for every round. Dates (`opensAt`, `closesAt`) are that phase's. `phaseConfirmed: false` means not joined yet; `phase` is then the phase a new entry would join.
-  - **Never show the phase to the user** (since 1.13.0, organisers' decision): no "Phase 1" / "You're in phase 2". Show only each round's dates: "Opens …" (if not open yet) and "Deadline …" (`closesAt`; for `submissionKind: NONE` say "Ends …"; for `isOnCampus` show the day from `opensAt`). Since 1.13.0 `LOCKED` rounds also carry their `opensAt` / `closesAt` so the user can plan ahead (still no `instructions` or `submission`).
-  - `state`: `LOCKED` (an earlier round isn't passed; only its dates are shown), `UPCOMING` (not open yet or dates not announced), `OPEN` (nothing handed in yet), `SUBMITTED` (handed in, can still be replaced), `AWAITING_RESULT`, `MISSED` (closed without a submission), `SHORTLISTED`, `NOT_SHORTLISTED` (show "Not shortlisted"), `QUALIFIED` (the on-campus round: show "You're through, you need an E-Summit pass").
+  - **Never show the phase to the user** (since 1.13.0, organisers' decision): no "Phase 1" / "You're in phase 2". Show only each round's dates: "Opens …" (if not open yet) and "Deadline …" (`closesAt`; for `submissionKind: NONE` say "Ends …"; for `isOnCampus` show the day from `opensAt`). Since 1.15.0 `LOCKED` rounds have `opensAt` / `closesAt` `null` again: a round's dates arrive only once the user qualifies for it (organisers' decision). Show a `LOCKED` round's **name only**.
+  - **Show only the current round and the later rounds' names** (since 1.15.0): leave out rounds already passed, i.e. `SHORTLISTED` rounds that are followed by another round (keep a `SHORTLISTED` last round). The current round is the first one that isn't `SHORTLISTED`.
+  - `state`: `LOCKED` (an earlier round isn't passed; name only, no dates), `UPCOMING` (not open yet or dates not announced), `OPEN` (nothing handed in yet), `SUBMITTED` (handed in, can still be replaced), `AWAITING_RESULT`, `MISSED` (closed without a submission), `SHORTLISTED`, `NOT_SHORTLISTED` (show "Not shortlisted"), `QUALIFIED` (the on-campus round: show "You're through, you need an E-Summit pass").
   - Submit only when `canSubmit` is `true` (in a team, only the leader, and the team must be `READY`). Results appear only after organisers publish them for the user's phase.
 - `participation.teamsLocked` (since 1.5.0): `true` when team members can no longer change (after the submission deadline, or after the team's round 1 closes). Hide leave/remove when `true`.
 - `participation.event.asksStartupDetails` (since 1.6.0): `true` only for Founders' 10. The solo founder or team leader sends `startup` when registering (§3.4) or creating the team (§5.2); people joining with a code send nothing. `participation.startup` is the entry's saved `{ companyName, startupName, cin }` (or `null`); show it on the registered screen.
@@ -589,7 +596,7 @@ For rounds with `submissionKind: "LINK"` (e.g. a video). The user uploads the fi
 
 ---
 
-## 6. Site content — speakers, sponsors, gallery, testimonials
+## 6. Site content — speakers, sponsors, investors, gallery, testimonials
 
 Startups and the organising team are in §12.3–12.4.
 
@@ -628,8 +635,10 @@ Every field except `id`, `name`, `track` and `isPast` may be `null`. `bio` is pl
 ### 6.2 Sponsors — `GET /sponsors`
 
 Sponsors in display order. Query parameter: `track` (optional, §6.0).
+
+**This year's and past sponsors (since 1.16.0):** each sponsor has `isPast` (`true` = sponsored an earlier E-Summit). As with speakers, the organisers switch each group on or off; a switched-off group is simply not returned, so the list can be empty. Show this year's sponsors (`isPast: false`, grouped by tier) first and the past ones under a **"Past partners"** heading (no tiers).
 ```json
-{ "sponsors": [ { "id": "cm…", "name": "Acme", "tier": "Gold", "logoUrl": "https://…", "websiteUrl": "https://acme.com", "track": "BOTH" } ] }
+{ "sponsors": [ { "id": "cm…", "name": "Acme", "tier": "Gold", "logoUrl": "https://…", "websiteUrl": "https://acme.com", "track": "BOTH", "isPast": false } ] }
 ```
 `tier` is free text set by organisers (e.g. `"Title"`, `"Gold"`) or `null`; to group by tier, keep the order the API returns. `websiteUrl` may be `null`.
 
@@ -673,6 +682,24 @@ Places on campus for the **Map tab** (VLTC, OAT, hostels, canteens, help desk…
 - Events still give their place as free text (`location`); they aren't linked to these places yet.
 
 ---
+
+### 6.6 Investors — `GET /investors` (since 1.16.0)
+
+Published investors (people: angels, VC partners, fund managers) in display order. Hidden investors are never returned. Query parameter: `track` (optional, §6.0). Public, no token.
+
+**This year's and past investors:** same rules as speakers (§6.1). Each investor has `isPast`; each group is returned only while the organisers have it switched on, so the list can be empty (then leave the investors block out). Show this year's investors first and the past ones under a **"Past investors"** heading (on the home screen as their own sliding row).
+```json
+{
+  "investors": [
+    {
+      "id": "cm…", "name": "Asha Rao", "designation": "Partner", "organization": "Seed Fund",
+      "bio": "Asha backs…", "photoUrl": "https://…", "linkedinUrl": "https://www.linkedin.com/in/…",
+      "track": "MAIN", "isPast": false
+    }
+  ]
+}
+```
+Every field except `id`, `name`, `track` and `isPast` may be `null`. `organization` is the investor's firm or fund. `bio` is plain text; keep its line breaks. Errors: `VALIDATION_ERROR` (bad `track`).
 
 ## 7. Admin — `GET /admin/events/{slug}/registrations`
 
@@ -753,6 +780,7 @@ Unknown fields are refused (`VALIDATION_ERROR`). Sending `"26.862974, 75.814440"
 | `POST /events/{slug}/submission/link` | Bearer + onboarded | 5.4 |
 | `GET /speakers` | – | 6.1 |
 | `GET /sponsors` | – | 6.2 |
+| `GET /investors` | – | 6.6 |
 | `GET /gallery` | – | 6.3 |
 | `GET /testimonials` | – | 6.4 |
 | `GET /locations` | – | 6.5 |
@@ -1173,13 +1201,13 @@ Ranked by people who bought a pass, then their event registrations, then sign-up
 | Stay signed in / sign out | `POST /auth/token/refresh`, `/auth/logout` | §2.1 rules |
 | Onboarding (profile form, referral code) | `GET` + `POST /users/me/onboarding` | §4 |
 | Profile page | `GET /users/me`, `GET /users/me/passes`, `GET /users/me/ambassador` | "Buy your pass" when `hasActivePass` is false |
-| Home | `GET /events?track=main`, `/speakers`, `/sponsors`, `/testimonials`, `GET /users/me/passes` | Track filter §6.0 |
+| Home | `GET /events?track=main`, `/speakers`, `/investors`, `/sponsors`, `/testimonials`, `GET /users/me/passes` | Track filter §6.0 |
 | Events list and schedule | `GET /events` | Group by day of `date`; `dateTba` events go to "Coming soon" |
 | Event details, register, cancel | `GET /events/{slug}`, `GET /events/{slug}/participation`, `POST`/`DELETE /events/{slug}/register` | §3, §12.1–12.2 |
 | Teams (create, join, leave, remove) | `POST /events/{slug}/teams`, `/teams/join`, `/teams/leave`, `/teams/remove-member` | §5.2 |
 | Submissions (PPT/PDF, links) | `POST /events/{slug}/submission/init`, `/complete`, `/link` | §5.3–5.4 |
 | School Track | `GET /schools`, `GET /events?track=schools`, `/speakers?track=schools` … | §5.1, §6.0 |
-| Speakers / sponsors / gallery / testimonials | `GET /speakers`, `/sponsors`, `/gallery`, `/testimonials` | §6 |
+| Speakers / investors / sponsors / gallery / testimonials | `GET /speakers`, `/investors`, `/sponsors`, `/gallery`, `/testimonials` | §6 |
 | Map tab (campus places, open in Google Maps) | `GET /locations` | §6.5 |
 | App team's panel for app-only data (App data permission) | `GET /app-admin/access`, `/app-admin/locations` | §7A, `app-data-guide.md` |
 | Startups | `GET /startups` | §12.3 |
@@ -1439,9 +1467,11 @@ Public. `data.topics`: `[{ "key": "EVENTS", "label": "Events and registration" }
 `data.people` (since 1.12.0): team members visitors can reach, managed in the admin panel, in display order:
 ```json
 [{ "id": "cm…", "name": "Neha Sharma", "roleTitle": "Sponsorship lead", "photoUrl": "https://…",
-   "email": "neha@…", "phone": null, "linkedinUrl": null }]
+   "email": "neha@…", "phone": null, "linkedinUrl": null, "category": "Sponsorship" }]
 ```
-Only `id` and `name` are always set. **Show only the details that aren't `null`**: email → open the mail app, phone → Call and WhatsApp (`https://wa.me/<digits>`, add 91 to a 10-digit number), LinkedIn → open the link. With no people, leave the section out.
+Only `id` and `name` are always set. **Show only the details that aren't `null`**: email → open the mail app, phone → WhatsApp (`https://wa.me/<digits>`, add 91 to a 10-digit number; the website shows only a WhatsApp button, a Call button is optional), LinkedIn → open the link. With no people, leave the section out.
+
+`category` (since 1.17.0): the heading the person sits under, e.g. `"Overall Coordinators"`, `"Sponsorship"`, `"Technical"`, or `null`. Group people by it (ignoring letter case and extra spaces), in the order each category's first person appears; people with `null` go under "Our team".
 
 ### 17.2 Send — `POST /contact`
 Public; the Bearer token is **optional**. When it's sent, the message is linked to the account, and `email` is ignored: replies go to the account's email.
@@ -1458,6 +1488,9 @@ Public; the Bearer token is **optional**. When it's sent, the message is linked 
 
 ## Changelog
 
+- **1.17.0 (2026-12-12):** `GET /contact` (§17.1): `people[]` adds `category` (heading to group under, or `null`). Additive.
+- **1.16.0 (2026-12-12):** `GET /investors` (§6.6): investors as people (name, designation, firm, bio, photo, LinkedIn, `track`, `isPast`), this year's and past, each group switched on/off by the organisers. `GET /sponsors` (§6.2): new field `isPast` (past sponsors, shown under "Past partners"); this year's and past sponsors are also switched on/off by the organisers, so the list can be empty. No field removed.
+- **1.15.0 (2026-12-11):** Round dates only for the user's current round (organisers' decision): `participation.event.rounds[]` has dates for round 1 only; `track.rounds[]` in state `LOCKED` have `opensAt` / `closesAt` `null` again (reverses that part of 1.13.0). Rounds already passed (`SHORTLISTED`, followed by another round) shouldn't be shown. No field added or removed.
 - **1.14.0 (2026-12-11):** `GET /locations` (§6.5): campus places for the Map tab (name, category, coordinates, optional description and photo). App-only data (§7A, `app-data-guide.md`): `GET /app-admin/access`, `GET`/`POST /app-admin/locations`, `PATCH`/`DELETE /app-admin/locations/{id}` for the app team's panel, with the App data permission (given by global admins; needed even by full website admins). Additive.
 - **1.13.0 (2026-12-11):** `participation.event.rounds[]` adds `opensAt` and `closesAt` (the dates a new entry would get). `track.rounds[]` in state `LOCKED` now carry their `opensAt` / `closesAt`. Phases must no longer be shown to users: show only round dates and deadlines. The `PHASE_ASSIGNED` notification no longer names the phase. Additive.
 - **1.12.0 (2026-12-07):** Speakers (§6.1) have `isPast`; this year's and past speakers each appear only while switched on in the admin panel. `GET /contact` (§17.1) adds `people` (the contact-page team; empty details are `null`). Additive.

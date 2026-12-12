@@ -1,7 +1,7 @@
 /**
  * Events — /events (mobile-app-guide.md §5.1)
  *   Header (from TabScreen), "Events" title, search (name / venue)
- *   When: All · Day 1 · Day 2 · Day 3 · Other dates · Coming soon (date TBA)
+ *   When: All · Day 1 · Day 2 · Other dates · Coming soon (date TBA)
  *   Show: All · Registered · Open (registration open)
  *   2-column grid of square EventCards → /event/[slug]
  *   Events come from GET /events (all pages), in the server's date order.

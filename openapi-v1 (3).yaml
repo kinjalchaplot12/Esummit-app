@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: E-Summit '27 Mobile API
-  version: 1.14.0
+  version: 1.17.0
   description: >
     Mobile API (v1) for the E-Summit '27 React Native + Expo app. Companion to
     docs/mobile-api-v1.md, which has the full integration guide (token handling,
@@ -1032,7 +1032,7 @@ paths:
   /sponsors:
     get:
       tags: [Content]
-      summary: Sponsors, in display order (public)
+      summary: Sponsors, in display order (public; since 1.16.0 only the groups switched on — this year's and/or past)
       parameters:
         - { $ref: "#/components/parameters/Track" }
       responses:
@@ -1051,6 +1051,29 @@ paths:
                           sponsors:
                             type: array
                             items: { $ref: "#/components/schemas/Sponsor" }
+  /investors:
+    get:
+      tags: [Content]
+      summary: Investors (people), in display order (public; since 1.16.0; only the groups switched on — this year's and/or past)
+      parameters:
+        - { $ref: "#/components/parameters/Track" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          investors:
+                            type: array
+                            items: { $ref: "#/components/schemas/Investor" }
+        "400": { description: "VALIDATION_ERROR: bad track", $ref: "#/components/responses/Error" }
   /gallery:
     get:
       tags: [Content]
@@ -1351,6 +1374,7 @@ paths:
                                 email: { type: [string, "null"], format: email }
                                 phone: { type: [string, "null"], description: "As typed, e.g. +91 98765 43210" }
                                 linkedinUrl: { type: [string, "null"], format: uri }
+                                category: { type: [string, "null"], description: "Since 1.17.0. Heading to group the person under, e.g. Sponsorship; null = Our team", example: Sponsorship }
     post:
       tags: [Content]
       summary: "Send a message through the contact form (public; a Bearer token is optional and links the message to the account)"
@@ -2077,7 +2101,7 @@ components:
         asksStartupDetails: { type: boolean, description: "Since 1.6.0. Founders' 10: send startup when registering solo or creating the team" }
         rounds:
           type: array
-          description: Since 1.5.0. The event's rounds in order; empty for a simple event. Since 1.13.0 with the dates a new entry would get (the caller's own dates are in RoundsTrack).
+          description: Since 1.5.0. The event's rounds in order; empty for a simple event. Since 1.13.0 with the dates a new entry would get (the caller's own dates are in RoundsTrack); since 1.15.0 only round 1 carries dates.
           items:
             type: object
             properties:
@@ -2085,8 +2109,8 @@ components:
               name: { type: string }
               submissionKind: { $ref: "#/components/schemas/RoundSubmissionKind" }
               isOnCampus: { type: boolean }
-              opensAt: { type: [string, "null"], format: date-time, description: "Since 1.13.0. null = not announced" }
-              closesAt: { type: [string, "null"], format: date-time, description: "Since 1.13.0. The round's deadline; null = not announced" }
+              opensAt: { type: [string, "null"], format: date-time, description: "Since 1.13.0. Round 1 only (since 1.15.0); null = not announced, or a later round" }
+              closesAt: { type: [string, "null"], format: date-time, description: "Since 1.13.0. The round's deadline; round 1 only (since 1.15.0); null = not announced, or a later round" }
 
     RoundSubmissionKind:
       type: string
@@ -2118,8 +2142,8 @@ components:
                 enum: [LOCKED, UPCOMING, OPEN, SUBMITTED, AWAITING_RESULT, MISSED, SHORTLISTED, NOT_SHORTLISTED, QUALIFIED]
               canSubmit: { type: boolean, description: "True when something can be handed in for this round now" }
               instructions: { type: [string, "null"], description: "null for LOCKED rounds" }
-              opensAt: { type: [string, "null"], format: date-time, description: "Since 1.13.0 also set for LOCKED rounds" }
-              closesAt: { type: [string, "null"], format: date-time, description: "The round's deadline. Since 1.13.0 also set for LOCKED rounds" }
+              opensAt: { type: [string, "null"], format: date-time, description: "null for LOCKED rounds (since 1.15.0: dates arrive once the user qualifies)" }
+              closesAt: { type: [string, "null"], format: date-time, description: "The round's deadline; null for LOCKED rounds (since 1.15.0)" }
               submission:
                 type: [object, "null"]
                 properties:
@@ -2188,6 +2212,21 @@ components:
         logoUrl: { type: string, format: uri }
         websiteUrl: { type: [string, "null"], format: uri }
         track: { $ref: "#/components/schemas/ContentTrack" }
+        isPast: { type: boolean, description: "Since 1.16.0. true = a past sponsor (earlier E-Summit); show under \"Past partners\". Each group is returned only while switched on." }
+
+    Investor:
+      type: object
+      description: Since 1.16.0. An investor (a person), like a speaker.
+      properties:
+        id: { type: string }
+        name: { type: string }
+        designation: { type: [string, "null"] }
+        organization: { type: [string, "null"], description: The investor's firm or fund }
+        bio: { type: [string, "null"], description: Plain text; keep line breaks }
+        photoUrl: { type: [string, "null"], format: uri }
+        linkedinUrl: { type: [string, "null"], format: uri }
+        track: { $ref: "#/components/schemas/ContentTrack" }
+        isPast: { type: boolean, description: "true = a past investor (earlier E-Summit); show under \"Past investors\". Each group is returned only while switched on." }
 
     GalleryItem:
       type: object

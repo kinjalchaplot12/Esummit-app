@@ -12,7 +12,6 @@ export const DEFAULT_HOME_LAYOUT: HomeLayout = {
   sections: [
     { id: 'welcome', type: 'welcome' },
     { id: 'countdown', type: 'countdown' },
-    { id: 'quick-links', type: 'quickLinks' },
     { id: 'happening-now', type: 'happeningNow' },
   ],
 };

@@ -9,8 +9,6 @@
 import type {
   FaqItem,
   PassTier,
-  PastSpeaker,
-  Speaker,
   SummitEvent,
   SummitInfo,
 } from './types';
@@ -19,20 +17,19 @@ import type {
 
 /**
  * The summit itself. Not content from the API (there is no summit endpoint):
- * the name and dates are fixed in mobile-app-guide.md §1 — 15–17 January 2027,
- * MNIT Jaipur. Dates are India dates.
+ * E-Summit ’27 runs 16–17 January 2027 at MNIT Jaipur (two days, as on the
+ * official logo). Dates are India dates.
  */
 export const summit: SummitInfo = {
   name: 'E-Summit ’27',
   tagline: 'E-Cell MNIT Jaipur’s entrepreneurship summit.',
-  startDate: '2027-01-15',
+  startDate: '2027-01-16',
   endDate: '2027-01-17',
   days: [
-    { label: 'Day 1', date: '2027-01-15' },
-    { label: 'Day 2', date: '2027-01-16' },
-    { label: 'Day 3', date: '2027-01-17' },
+    { label: 'Day 1', date: '2027-01-16' },
+    { label: 'Day 2', date: '2027-01-17' },
   ],
-  logo: require('../../assets/images/logo.png'),
+  logo: require('../../assets/images/esummit-logo.png'),
 };
 
 // ─── Events ───────────────────────────────────────────────────────────────────
@@ -138,26 +135,6 @@ export const events: SummitEvent[] = [
     coordinator: { name: 'Coordinator Name 12', phone: '+91 00000 00012' },
     seatsTotal: null, seatsLeft: null, registrationStatus: 'NOT_STARTED',
   },
-];
-
-// ─── Speakers (this year) ─────────────────────────────────────────────────────
-
-export const speakers: Speaker[] = [
-  { id: 'speaker-1', name: 'Speaker Name 1', role: 'Founder & CEO, Company 1', category: 'Founders', photo: null, sessionEventId: 'event-2', sessionTime: '11:00', isKeynote: true },
-  { id: 'speaker-2', name: 'Speaker Name 2', role: 'Partner, Fund 1', category: 'Investors', photo: null, sessionEventId: 'event-2', sessionTime: '11:30', isKeynote: false },
-  { id: 'speaker-3', name: 'Speaker Name 3', role: 'Co-founder, Company 2', category: 'Founders', photo: null, sessionEventId: 'event-6', sessionTime: '11:00', isKeynote: true },
-  { id: 'speaker-4', name: 'Speaker Name 4', role: 'VP Product, Company 3', category: 'Industry', photo: null, sessionEventId: 'event-6', sessionTime: '11:30', isKeynote: false },
-  { id: 'speaker-5', name: 'Speaker Name 5', role: 'Angel Investor', category: 'Investors', photo: null, sessionEventId: 'event-8', sessionTime: '18:30', isKeynote: false },
-  { id: 'speaker-6', name: 'Speaker Name 6', role: 'Director, Company 4', category: 'Industry', photo: null, sessionEventId: 'event-11', sessionTime: '15:30', isKeynote: true },
-];
-
-// ─── Past speakers ────────────────────────────────────────────────────────────
-
-export const pastSpeakers: PastSpeaker[] = [
-  { id: 'past-1', name: 'Past Speaker Name 1', role: 'Founder, Company A', talkTitle: 'Talk Title 1', year: 2026, photo: null },
-  { id: 'past-2', name: 'Past Speaker Name 2', role: 'Partner, Fund A', talkTitle: 'Talk Title 2', year: 2026, photo: null },
-  { id: 'past-3', name: 'Past Speaker Name 3', role: 'CTO, Company B', talkTitle: 'Talk Title 3', year: 2025, photo: null },
-  { id: 'past-4', name: 'Past Speaker Name 4', role: 'Author', talkTitle: 'Talk Title 4', year: 2025, photo: null },
 ];
 
 // ─── Pass tiers ───────────────────────────────────────────────────────────────

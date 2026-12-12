@@ -7,6 +7,7 @@ import React from 'react';
 import { CountdownCard } from '../home/CountdownCard';
 import { HappeningNow } from '../home/HappeningNow';
 import { QuickLinks } from '../home/QuickLinks';
+import { InvestorsShowcase, SpeakersShowcase, SponsorsShowcase } from '../home/Showcase';
 import { Welcome } from '../home/Welcome';
 import { AnnouncementBanner } from './blocks/AnnouncementBanner';
 import { CtaCard } from './blocks/CtaCard';
@@ -17,7 +18,7 @@ interface Props {
   onDismiss: (id: string) => void;
 }
 
-function renderSection(section: HomeSection, onDismiss: (id: string) => void): React.JSX.Element {
+function renderSection(section: HomeSection, onDismiss: (id: string) => void): React.JSX.Element | null {
   switch (section.type) {
     case 'welcome':
       return <Welcome />;
@@ -27,6 +28,12 @@ function renderSection(section: HomeSection, onDismiss: (id: string) => void): R
       return <QuickLinks />;
     case 'happeningNow':
       return <HappeningNow />;
+    case 'investors':
+      return <InvestorsShowcase />;
+    case 'speakers':
+      return <SpeakersShowcase />;
+    case 'sponsors':
+      return <SponsorsShowcase />;
     case 'banner':
       return <AnnouncementBanner section={section} onDismiss={onDismiss} />;
     case 'cta':

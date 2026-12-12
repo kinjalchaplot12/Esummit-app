@@ -2,8 +2,8 @@
  * Server data through React Query: every screen gets loading, error, retry and
  * pull-to-refresh behaviour for free.
  *
- * Events, participation, passes and the vote overview come from Mobile API v1.
- * Speakers still use placeholder content (not wired yet).
+ * Everything here comes from Mobile API v1: events, participation, passes, the
+ * vote overview, speakers, investors, sponsors and campus locations.
  *
  * Query keys include the signed-in user's id, so signing in or out reloads the
  * personalised fields (isRegistered, team, eligible) instead of showing stale ones.
@@ -14,24 +14,17 @@ import { useCallback } from 'react';
 import { api, type EventTrack } from '../api/client';
 import { toAppEvent, type AppEvent } from '../features/events/model';
 import { selectUser, useAuthStore } from '../store/authStore';
-import { pastSpeakers, speakers } from './placeholder';
-import type { PastSpeaker, Speaker } from './types';
-
-/** Simulated network latency for placeholder data. */
-const PLACEHOLDER_LATENCY_MS = 450;
-
-function resolveLater<T>(value: T): Promise<T> {
-  return new Promise((resolve) => setTimeout(() => resolve(value), PLACEHOLDER_LATENCY_MS));
-}
 
 export const queryKeys = {
   events: (who: string, track: EventTrack) => ['events', who, track] as const,
   event: (who: string, slug: string) => ['event', who, slug] as const,
   participation: (who: string, slug: string) => ['participation', who, slug] as const,
   myPasses: (who: string) => ['myPasses', who] as const,
+  passCatalog: (who: string, track: EventTrack) => ['passCatalog', who, track] as const,
   influencerOverview: (who: string) => ['influencerOverview', who] as const,
-  speakers: ['speakers'] as const,
-  pastSpeakers: ['speakers', 'past'] as const,
+  speakers: (track: EventTrack) => ['speakers', track] as const,
+  investors: (track: EventTrack) => ['investors', track] as const,
+  sponsors: (track: EventTrack) => ['sponsors', track] as const,
   locations: ['locations'] as const,
 };
 
@@ -79,13 +72,23 @@ export function useParticipationQuery(slug: string) {
   });
 }
 
-/** Home: "Buy your pass" when the signed-in user has no active pass (§12.6). */
+/** Passes tab and Profile: the signed-in user's passes and QR codes (§12.6). */
 export function useMyPassesQuery() {
   const user = useAuthStore(selectUser);
   return useQuery({
     queryKey: queryKeys.myPasses(user?.id ?? 'guest'),
     queryFn: () => api.getMyPasses(),
     enabled: !!user,
+  });
+}
+
+/** Passes tab: the catalog from GET /passes (§12.5). Empty until organisers add passes. */
+export function usePassCatalogQuery() {
+  const who = useWho();
+  const track = useEventTrack();
+  return useQuery({
+    queryKey: queryKeys.passCatalog(who, track),
+    queryFn: () => api.getPassCatalog(track),
   });
 }
 
@@ -121,16 +124,29 @@ export function useInvalidateEvent() {
   );
 }
 
+/** Speakers (§6.1): this year's and past (`isPast`), in display order. */
 export function useSpeakersQuery() {
-  return useQuery<Speaker[]>({
-    queryKey: queryKeys.speakers,
-    queryFn: () => resolveLater(speakers),
+  const track = useEventTrack();
+  return useQuery({
+    queryKey: queryKeys.speakers(track),
+    queryFn: async () => (await api.listSpeakers(track)).speakers,
   });
 }
 
-export function usePastSpeakersQuery() {
-  return useQuery<PastSpeaker[]>({
-    queryKey: queryKeys.pastSpeakers,
-    queryFn: () => resolveLater(pastSpeakers),
+/** Investors (§6.6, since 1.16.0): this year's and past, in display order. */
+export function useInvestorsQuery() {
+  const track = useEventTrack();
+  return useQuery({
+    queryKey: queryKeys.investors(track),
+    queryFn: async () => (await api.listInvestors(track)).investors,
+  });
+}
+
+/** Sponsors (§6.2): this year's (grouped by tier) and past partners. */
+export function useSponsorsQuery() {
+  const track = useEventTrack();
+  return useQuery({
+    queryKey: queryKeys.sponsors(track),
+    queryFn: async () => (await api.listSponsors(track)).sponsors,
   });
 }

@@ -1,7 +1,7 @@
 /**
  * API client — the one module that talks to Mobile API v1.
  *
- * Contract: mobile-api-v1.md (1.11.0) and openapi-v1.yaml. Only documented
+ * Contract: mobile-api-v1.md (1.17.0) and openapi-v1.yaml. Only documented
  * endpoints are called; the backend is shared with the live websites and is
  * never changed from here.
  *
@@ -32,16 +32,20 @@ import {
   EventListResponseSchema,
   InfluencerOverviewSchema,
   JoinTeamResponseSchema,
+  InvestorListSchema,
   LocationListResponseSchema,
   LeaveTeamResponseSchema,
   MessageResponseSchema,
   MyPassesSchema,
+  PassCatalogSchema,
   OnboardingFormDataSchema,
   OnboardingSaveResponseSchema,
   ParticipationSchema,
   RegisterEventResponseSchema,
   RegisterResponseSchema,
   RemoveMemberResponseSchema,
+  SpeakerListSchema,
+  SponsorListSchema,
   UserSchema,
   type ApiEvent,
   type OnboardingInput,
@@ -314,11 +318,23 @@ export const api = {
       body: { userId },
     }),
 
-  // §12.6 — Home's "Buy your pass" card only needs hasActivePass + buyUrl.
+  // §12.5 — pass catalog (public; the token fills `owned` and the right buyUrl).
+  getPassCatalog: (track?: EventTrack) =>
+    request(`/passes${track ? `?track=${track}` : ''}`, PassCatalogSchema),
+
+  // §12.6 — the signed-in user's passes (QR data, status) + hasActivePass / buyUrl.
   getMyPasses: () => request('/users/me/passes', MyPassesSchema),
 
   // §16.2 — Home's "Vote for creators" card.
   getInfluencerOverview: () => request('/influencers/categories', InfluencerOverviewSchema),
+
+  // §6.1 / §6.6 / §6.2 — public content lists, in the organisers' display order.
+  listSpeakers: (track?: EventTrack) =>
+    request(`/speakers${track ? `?track=${track}` : ''}`, SpeakerListSchema, { auth: false }),
+  listInvestors: (track?: EventTrack) =>
+    request(`/investors${track ? `?track=${track}` : ''}`, InvestorListSchema, { auth: false }),
+  listSponsors: (track?: EventTrack) =>
+    request(`/sponsors${track ? `?track=${track}` : ''}`, SponsorListSchema, { auth: false }),
 
   // §6.5 — Map tab: active campus places, in display order (public).
   listLocations: () => request('/locations', LocationListResponseSchema, { auth: false }),

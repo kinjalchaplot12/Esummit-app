@@ -17,3 +17,4 @@ export { EmptyState, ErrorState } from './StateView';
 export { TabBar } from './TabBar';
 export { TabScreen } from './TabScreen';
 export { Checkbox } from './Checkbox';
+export { Marquee } from './Marquee';

@@ -5,7 +5,7 @@
  */
 
 import { useCallback, useMemo, useState } from 'react';
-import { useEventsQuery, useInfluencerOverviewQuery, useMyPassesQuery } from '../../data/queries';
+import { useEventsQuery, useInfluencerOverviewQuery } from '../../data/queries';
 import { useNow } from '../../lib/useNow';
 import { useAuthStore } from '../../store/authStore';
 import { buildHomeLayout } from './derive';
@@ -22,7 +22,6 @@ export function useHomeLayout(): {
 } {
   const user = useAuthStore((s) => s.user);
   const events = useEventsQuery();
-  const passes = useMyPassesQuery();
   const influencer = useInfluencerOverviewQuery();
 
   const layout = useMemo(
@@ -31,10 +30,9 @@ export function useHomeLayout(): {
         signedIn: !!user,
         onboardingCompleted: user ? user.onboardingCompleted : null,
         events: events.data,
-        passes: passes.data,
         influencer: influencer.data,
       }),
-    [user, events.data, passes.data, influencer.data],
+    [user, events.data, influencer.data],
   );
 
   // Dismissed banners stay hidden for this app session.
@@ -42,11 +40,10 @@ export function useHomeLayout(): {
   const dismiss = useCallback((id: string) => setDismissed((prev) => new Set(prev).add(id)), []);
 
   const { refetch: refetchEvents } = events;
-  const { refetch: refetchPasses } = passes;
   const { refetch: refetchInfluencer } = influencer;
   const refetch = useCallback(
-    () => Promise.all([refetchEvents(), user ? refetchPasses() : null, refetchInfluencer()]),
-    [refetchEvents, refetchPasses, refetchInfluencer, user],
+    () => Promise.all([refetchEvents(), refetchInfluencer()]),
+    [refetchEvents, refetchInfluencer],
   );
 
   const now = useNow(VISIBILITY_TICK_MS);

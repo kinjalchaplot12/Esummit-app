@@ -33,7 +33,9 @@ const base = {
 };
 
 /** Built-in sections: the server only chooses whether and where they appear. */
-const builtIn = (type: 'welcome' | 'countdown' | 'quickLinks' | 'happeningNow') =>
+const builtIn = (
+  type: 'welcome' | 'countdown' | 'quickLinks' | 'happeningNow' | 'investors' | 'speakers' | 'sponsors',
+) =>
   z.object({ ...base, type: z.literal(type) });
 
 const BannerSchema = z.object({
@@ -59,6 +61,9 @@ export const HomeSectionSchema = z.discriminatedUnion('type', [
   builtIn('countdown'),
   builtIn('quickLinks'),
   builtIn('happeningNow'),
+  builtIn('investors'),
+  builtIn('speakers'),
+  builtIn('sponsors'),
   BannerSchema,
   CtaSchema,
 ]);

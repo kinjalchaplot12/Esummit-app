@@ -69,13 +69,13 @@ const EVENTS: ApiEvent[] = [
   {
     ...base,
     id: 'mock-evt-1', slug: 'opening-ceremony', title: 'Opening Ceremony (sample)',
-    date: ist('2027-01-15', '09:30'), endsAt: ist('2027-01-15', '10:30'),
+    date: ist('2027-01-16', '09:30'), endsAt: ist('2027-01-16', '10:30'),
     description: DESC, location: 'Main Auditorium', registrationOpen: false, registrationStatus: 'CLOSED',
   },
   {
     ...base,
     id: 'mock-evt-2', slug: 'genisys', title: 'Genisys (sample)',
-    date: ist('2027-01-15', '11:00'), endsAt: ist('2027-01-15', '17:00'),
+    date: ist('2027-01-16', '11:00'), endsAt: ist('2027-01-16', '17:00'),
     description: DESC, location: 'Lecture Theatre', registrationMode: 'TEAM_ONLY',
     minTeamSize: 2, maxTeamSize: 4, feature: 'GENISYS_TEAM_PASS', registeredCount: 42,
   },
@@ -490,6 +490,11 @@ function route(method: string, path: string, body: Record<string, unknown> | und
   }
 
   // §12.6 / §16.2 — what Home reads
+  // §12.5 Pass catalog: empty, like the website before passes are added.
+  if (key === 'GET /passes') {
+    return ok({ passes: [], checkoutEnabled: false, buyUrl: 'https://esummit.ecellmnit.org.in/passes' });
+  }
+
   if (key === 'GET /users/me/passes')
     return needMe() ?? ok({ passes: [], hasActivePass: false, buyUrl: 'https://esummit.ecellmnit.org.in/passes' });
   if (key === 'GET /influencers/categories') {
@@ -502,6 +507,25 @@ function route(method: string, path: string, body: Record<string, unknown> | und
       me: { signedIn: !!me, canVote: !!me, block: me ? null : 'SIGN_IN', blockMessage: null, votedCount: 0, categoryCount: 1 },
       categories: [{ id: 'cat-1', slug: 'tech', name: 'Tech (sample)', description: null, url: '', influencerCount: 2, preview: [], myVote: null, results: null }],
     });
+  }
+
+  // §6.1 / §6.6 / §6.2 content lists (samples)
+  if (key === 'GET /speakers') {
+    return ok({ speakers: [
+      { id: 'sp-1', name: 'Sample Speaker', designation: 'Founder & CEO', organization: 'Sample Labs', talkTitle: null, bio: null, photoUrl: null, linkedinUrl: null, track: 'MAIN', isPast: false },
+      { id: 'sp-2', name: 'Past Speaker', designation: 'Director', organization: 'Sample Co', talkTitle: null, bio: null, photoUrl: null, linkedinUrl: null, track: 'MAIN', isPast: true },
+    ] });
+  }
+  if (key === 'GET /investors') {
+    return ok({ investors: [
+      { id: 'inv-1', name: 'Sample Investor', designation: 'Partner', organization: 'Seed Fund', bio: null, photoUrl: null, linkedinUrl: null, track: 'MAIN', isPast: true },
+    ] });
+  }
+  if (key === 'GET /sponsors') {
+    return ok({ sponsors: [
+      { id: 'spn-1', name: 'Sample Sponsor', tier: 'Gold', logoUrl: null, websiteUrl: null, track: 'MAIN', isPast: false },
+      { id: 'spn-2', name: 'Past Partner', tier: null, logoUrl: null, websiteUrl: null, track: 'MAIN', isPast: true },
+    ] });
   }
 
   // §6.5 Campus locations

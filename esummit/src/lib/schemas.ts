@@ -342,9 +342,49 @@ export const JoinTeamResponseSchema = z.object({ team: z.object({ name: z.string
 export const LeaveTeamResponseSchema = z.object({ disbanded: z.boolean().default(false) });
 export const RemoveMemberResponseSchema = z.object({ removed: z.boolean() });
 
-// ─── Passes (§12.6) — only what Home needs ────────────────────────────────────
+// ─── Passes (§12.5 catalog, §12.6 my passes) ──────────────────────────────────
+
+export const PassCatalogItemSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().nullish(),
+  kind: z.enum(['MAIN', 'ADDON']).catch('MAIN'),
+  pricing: z.enum(['PER_PERSON', 'PER_TEAM']).catch('PER_PERSON'),
+  priceInPaise: z.number(),
+  validDays: z.array(z.string()).default([]),
+  eligibleProfessions: z.array(z.string()).default([]),
+  features: z.array(z.string()).default([]),
+  status: z.enum(['ON_SALE', 'SOLD_OUT', 'TEMPORARILY_UNAVAILABLE']).catch('TEMPORARILY_UNAVAILABLE'),
+  event: z.object({ slug: z.string(), title: z.string() }).nullish(),
+  available: z.boolean(),
+  owned: z.boolean().default(false),
+});
+export type PassCatalogItem = z.infer<typeof PassCatalogItemSchema>;
+
+export const PassCatalogSchema = z.object({
+  passes: z.array(PassCatalogItemSchema).default([]),
+  checkoutEnabled: z.boolean(),
+  buyUrl: z.string(),
+});
+export type PassCatalog = z.infer<typeof PassCatalogSchema>;
+
+export const MyPassSchema = z.object({
+  id: z.string(),
+  passCode: z.string(),
+  status: z.enum(['ACTIVE', 'UPGRADED', 'CANCELLED', 'REVOKED']).catch('CANCELLED'),
+  /** null unless status is ACTIVE. */
+  qrCodeData: z.string().nullable(),
+  type: z.object({
+    name: z.string(),
+    kind: z.enum(['MAIN', 'ADDON']).catch('MAIN'),
+    features: z.array(z.string()).default([]),
+  }),
+  validDays: z.array(z.string()).default([]),
+});
+export type MyPass = z.infer<typeof MyPassSchema>;
 
 export const MyPassesSchema = z.object({
+  passes: z.array(MyPassSchema).default([]),
   hasActivePass: z.boolean(),
   buyUrl: z.string(),
 });
@@ -423,3 +463,35 @@ export const CampusLocationSchema = z.object({
 export type CampusLocation = z.infer<typeof CampusLocationSchema>;
 
 export const LocationListResponseSchema = z.object({ locations: z.array(CampusLocationSchema) });
+
+// ─── §6.1 Speakers, §6.6 Investors, §6.2 Sponsors (1.17.0) ────────────────────
+// Public, organiser-managed, in display order. `isPast: true` = an earlier E-Summit.
+
+export const PersonSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  designation: z.string().nullish().transform((v) => v ?? null),
+  organization: z.string().nullish().transform((v) => v ?? null),
+  /** Speakers only. */
+  talkTitle: z.string().nullish().transform((v) => v ?? null),
+  bio: z.string().nullish().transform((v) => v ?? null),
+  photoUrl: z.string().nullish().transform((v) => v ?? null),
+  linkedinUrl: z.string().nullish().transform((v) => v ?? null),
+  isPast: z.boolean().default(false),
+});
+export type Person = z.infer<typeof PersonSchema>;
+
+export const SpeakerListSchema = z.object({ speakers: z.array(PersonSchema).default([]) });
+export const InvestorListSchema = z.object({ investors: z.array(PersonSchema).default([]) });
+
+export const SponsorSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  tier: z.string().nullish().transform((v) => v ?? null),
+  logoUrl: z.string().nullish().transform((v) => v ?? null),
+  websiteUrl: z.string().nullish().transform((v) => v ?? null),
+  isPast: z.boolean().default(false),
+});
+export type Sponsor = z.infer<typeof SponsorSchema>;
+
+export const SponsorListSchema = z.object({ sponsors: z.array(SponsorSchema).default([]) });

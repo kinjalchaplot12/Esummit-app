@@ -3,9 +3,9 @@
  *   Header (Login / avatar left, logo right — from TabScreen)
  *   Sections are driven by server data (src/features/sdui/derive.ts):
  *     Welcome → [Complete profile banner] → Countdown (until the summit starts) →
- *     [Registrations open] → [Buy your pass] → [Vote for creators] → Quick links → Happening now
+ *     [Investors] → [Speakers] → [Sponsors] (sliding rows) → [Vote for creators] → Happening now
  *   Bracketed sections appear only when the API data calls for them.
- *   Pull-to-refresh reloads events, passes and the vote status.
+ *   Pull-to-refresh reloads events and the vote status.
  */
 
 import React from 'react';

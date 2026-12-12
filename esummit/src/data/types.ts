@@ -95,39 +95,6 @@ export interface Venue {
   lng: number;
 }
 
-export type SpeakerCategory = 'Founders' | 'Investors' | 'Industry';
-
-/**
- * Backend `Speaker` + `EventSpeaker`:
- *   role           ← `${designation}, ${organization}`
- *   photo          ← photoUrl
- *   isKeynote      ← isFeatured
- *   sessionEventId ← EventSpeaker.eventId
- *   category, sessionTime → UI-ONLY
- */
-export interface Speaker {
-  id: string;
-  name: string;
-  role: string;
-  category: SpeakerCategory;
-  /** Remote URL. `null` → initials avatar. */
-  photo: string | null;
-  sessionEventId: string;
-  /** 24h "HH:mm". */
-  sessionTime: string;
-  isKeynote: boolean;
-}
-
-/** UI-ONLY (no backend model yet): speakers from earlier editions. */
-export interface PastSpeaker {
-  id: string;
-  name: string;
-  role: string;
-  talkTitle: string;
-  year: number;
-  photo: string | null;
-}
-
 /** Backend `TicketType`: name, price. `includes` ← description split into lines (UI-ONLY). */
 export interface PassTier {
   id: string;

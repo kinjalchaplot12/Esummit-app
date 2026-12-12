@@ -1,4 +1,4 @@
-/** Welcome — "WELCOME TO", summit name + year (Lavender), "3 days · 12 events". */
+/** Welcome — "WELCOME TO", summit name + year (Lavender), "2 days · 12 events". */
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';

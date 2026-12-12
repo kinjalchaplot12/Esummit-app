@@ -119,6 +119,7 @@ function RootLayoutInner(): React.JSX.Element | null {
         <Stack.Screen name="(auth)"         options={{ animation: 'fade_from_bottom' }} />
         <Stack.Screen name="event/[id]" />
         <Stack.Screen name="speakers" />
+        <Stack.Screen name="investors" />
         <Stack.Screen name="sponsors" />
         <Stack.Screen name="help" />
         <Stack.Screen name="my-events" />

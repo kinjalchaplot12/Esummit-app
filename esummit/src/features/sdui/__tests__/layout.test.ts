@@ -110,7 +110,9 @@ describe('buildHomeLayout (from API data)', () => {
     expect(ids({ signedIn: false, onboardingCompleted: null })).toEqual([
       'welcome',
       'countdown',
-      'quick-links',
+      'investors',
+      'speakers',
+      'sponsors',
       'happening-now',
     ]);
   });
@@ -120,28 +122,10 @@ describe('buildHomeLayout (from API data)', () => {
     expect(ids({ signedIn: true, onboardingCompleted: true })).not.toContain('complete-profile');
   });
 
-  it('points at the one open event, or at the list when there are several', () => {
-    const one = buildHomeLayout({ signedIn: false, onboardingCompleted: null, events: [event({})] });
-    expect(one.sections.find((s) => s.id === 'registrations-open')).toMatchObject({
-      action: { url: '/event/genisys' },
-    });
-    const two = buildHomeLayout({
-      signedIn: false,
-      onboardingCompleted: null,
-      events: [event({}), event({ id: 'f', slug: 'f10' }), event({ id: 'g', slug: 'x', isRegistered: true })],
-    });
-    expect(two.sections.find((s) => s.id === 'registrations-open')).toMatchObject({
-      title: '2 events are open for registration',
-      action: { url: '/events' },
-    });
-  });
-
-  it('offers a pass only to signed-in users without one', () => {
-    const passes = { hasActivePass: false, buyUrl: 'https://esummit.ecellmnit.org.in/passes' };
-    expect(ids({ signedIn: true, onboardingCompleted: true, passes })).toContain('buy-pass');
-    expect(ids({ signedIn: true, onboardingCompleted: true, passes: { ...passes, hasActivePass: true } })).not.toContain(
-      'buy-pass',
-    );
+  it('no longer shows the registrations-open or buy-pass cards', () => {
+    const open = buildHomeLayout({ signedIn: true, onboardingCompleted: true, events: [event({})] });
+    expect(open.sections.map((s) => s.id)).not.toContain('registrations-open');
+    expect(open.sections.map((s) => s.id)).not.toContain('buy-pass');
   });
 
   it('shows the vote card only while voting is open, and drops unsafe links', () => {
@@ -158,10 +142,10 @@ describe('buildHomeLayout (from API data)', () => {
     ).not.toContain('vote-creators');
   });
 
-  it('hides the countdown once the summit starts (15 Jan 2027, India time)', () => {
+  it('hides the countdown once the summit starts (16 Jan 2027, India time)', () => {
     const layout = buildHomeLayout({ signedIn: false, onboardingCompleted: null });
-    const before = visibleSections(layout.sections, new Date('2027-01-14T18:29:00Z')).map((s) => s.id);
-    const after = visibleSections(layout.sections, new Date('2027-01-14T18:30:00Z')).map((s) => s.id);
+    const before = visibleSections(layout.sections, new Date('2027-01-15T18:29:00Z')).map((s) => s.id);
+    const after = visibleSections(layout.sections, new Date('2027-01-15T18:30:00Z')).map((s) => s.id);
     expect(before).toContain('countdown');
     expect(after).not.toContain('countdown');
   });

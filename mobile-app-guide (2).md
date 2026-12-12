@@ -1,7 +1,7 @@
 # E-Summit ’27 app: what to build (screens, flows and rules)
 
 **For:** the app developer, and any AI coding assistant helping her.
-**Version:** 1.14.0 (December 11, 2026), matching [`mobile-api-v1.md`](./mobile-api-v1.md) 1.14.0 and [`openapi-v1.yaml`](./openapi-v1.yaml).
+**Version:** 1.17.0 (December 12, 2026), matching [`mobile-api-v1.md`](./mobile-api-v1.md) 1.17.0 and [`openapi-v1.yaml`](./openapi-v1.yaml).
 **How to use the three files:** this guide says **what** each screen shows and does, and why. `mobile-api-v1.md` says **how** to call each endpoint (fields, errors, limits). `openapi-v1.yaml` is the same contract in machine-readable form, for generating types. When this guide names an endpoint, look it up there for the exact shapes (§ numbers refer to `mobile-api-v1.md`).
 
 The app is a **second front door to the same E-Summit**, not a separate product. It talks to the same server and database as the website (https://esummit.ecellmnit.org.in). Everything a participant can do on the website, they can do in the app, except buying passes and admin work.
@@ -60,16 +60,16 @@ Recommended bottom tabs (names are suggestions; the content is required):
 
 | Tab | Contents | Main endpoints |
 | :--- | :--- | :--- |
-| **Home** | Summit dates, highlights, upcoming events, speakers (and a sliding "Past speakers" row), sponsors (leave the block out while there are none), "Buy your pass" when the user has no pass | `GET /events`, `/speakers`, `/sponsors`, `/testimonials`, `/users/me/passes` |
+| **Home** | Summit dates, highlights, upcoming events, speakers (and a sliding "Past speakers" row), investors (and a sliding "Past investors" row; since 1.16.0), sponsors (with a "Past partners" row; leave each block out while it has nothing), "Buy your pass" when the user has no pass | `GET /events`, `/speakers`, `/investors`, `/sponsors`, `/testimonials`, `/users/me/passes` |
 | **Events** | All events (filter: All / Registered), each event's page with register, team, submissions, rounds and results | `GET /events`, `GET /events/{slug}`, `GET /events/{slug}/participation`, `GET /schools` |
 | **My summit** | My events, my teams, my pass (QR), hostel bed, notifications | `GET /events` (with token), `/users/me/passes`, `/users/me/accommodation`, `/users/me/notifications` |
 | **Profile** | Profile details, Edit profile, password, Campus Ambassador section, legal links, sign out | `GET /users/me`, `/users/me/onboarding`, `/users/me/password`, `/users/me/ambassador` |
 
-Other screens: sign-in screens (§3), onboarding (§4), passes catalog (§7), speakers, sponsors, gallery, startups, organising team, notifications list, CA leaderboard, Influencer Summit vote and creator screens (§9A).
+Other screens: sign-in screens (§3), onboarding (§4), passes catalog (§7), speakers, investors, sponsors, gallery, startups, organising team, notifications list, CA leaderboard, Influencer Summit vote and creator screens (§9A).
 
 **Main site or School Track:** school students (`profession: SCHOOL_STUDENT`) see School Track content first (`track=schools`, and `GET /schools` for School Track events); everyone else sees the main site (`track=main`). Offer a switch ("School Track" / "Main summit") so anyone can look at the other part. Signed-out visitors see the main site.
 
-**Signed out:** Home, Events (read-only), speakers, sponsors, gallery, startups, team and passes catalog work without an account. Any action (register, team, submit, my summit, profile) asks the user to sign in first, then returns them to where they were.
+**Signed out:** Home, Events (read-only), speakers, investors, sponsors, gallery, startups, team and passes catalog work without an account. Any action (register, team, submit, my summit, profile) asks the user to sign in first, then returns them to where they were.
 
 ---
 
@@ -217,11 +217,11 @@ After every action, reload `participation` (and the event list's `isRegistered`)
 
 **Events without rounds** (`participation.event.rounds` is empty, `requiresSubmission: true`): one upload section with the deadline (`submissionDeadline`), the latest file (`submission` / `team.latestSubmission`: name, size, version, time) and **Upload** (leader or solo entrant, while `submissionOpen`). Uploading again replaces it (new version).
 
-**Events with rounds** use `participation.track` (§5.1 of the API guide). Show one row per round, in order:
+**Events with rounds** use `participation.track` (§5.1 of the API guide). Show one row per round, in order, **leaving out rounds already passed** (since 1.15.0: a `SHORTLISTED` round followed by another round; once in round 2, round 1 disappears):
 
 | `state` | Show |
 | :--- | :--- |
-| `LOCKED` | Round name only, greyed: "Unlocks if you're shortlisted" |
+| `LOCKED` | Round name only, greyed, **no dates** (they arrive once the user qualifies) |
 | `UPCOMING` | "Opens {opensAt}" (or "Dates to be announced") |
 | `OPEN` | Instructions, deadline `closesAt`, and the submit button (file or link, from `submissionKind`) when `canSubmit` |
 | `SUBMITTED` | "Submitted {time}" with the file name / link, **Replace** while `canSubmit` |
@@ -231,7 +231,7 @@ After every action, reload `participation` (and the event list's `isRegistered`)
 | `NOT_SHORTLISTED` | "Not shortlisted this time. Thank you for taking part." |
 | `QUALIFIED` | "You've reached the on-campus round" (+ for Genisys, the team pass in §7) |
 
-- **Don't show the phase** ("Phase 1") anywhere (since 1.13.0, organisers' decision). Show each round's dates instead: "Opens …" while it hasn't opened, and "Deadline …" from `closesAt` ("Ends …" for rounds without a submission; the day from `opensAt` for the on-campus round). Locked rounds show their dates too. Before registering, show the same per round from `event.rounds[].opensAt` / `closesAt` ("Dates to be announced" when `null`).
+- **Don't show the phase** ("Phase 1") anywhere (since 1.13.0, organisers' decision). Show each round's dates instead: "Opens …" while it hasn't opened, and "Deadline …" from `closesAt` ("Ends …" for rounds without a submission; the day from `opensAt` for the on-campus round). **Only the current round has dates** (since 1.15.0): locked rounds show their name only. Before registering, list every round's name from `event.rounds[]` with dates for **round 1 only** ("Dates to be announced" when round 1's are `null`), and a line such as "The next round's dates are shown to those who qualify."
 - `instructions` are the organisers' text for the round (plain text with line breaks).
 - **Results appear by themselves** once organisers publish them; there is no separate results endpoint. A notification (`RESULTS_UPDATED`) tells the user to look.
 - Submit only when `canSubmit` is `true`. In a team, only the leader sees the button; members see "Your team leader submits".
@@ -251,7 +251,8 @@ After every action, reload `participation` (and the event list's `isRegistered`)
 | Screen | Endpoint | Notes |
 | :--- | :--- | :--- |
 | Speakers | `GET /speakers?track=` | Photo, name, designation, organisation, talk title, bio, LinkedIn. Speakers with `isPast: true` go under a **"Past speakers"** heading after this year's; on Home they are their own sliding row. Either group may be switched off by the organisers (then it isn't returned): with no speakers at all, hide the speakers block. |
-| Sponsors | `GET /sponsors?track=` | Group by `tier`; logo opens `websiteUrl` |
+| Investors | `GET /investors?track=` | Since 1.16.0. Like speakers: photo, name, designation, firm (`organization`), bio, LinkedIn. `isPast: true` goes under a **"Past investors"** heading after this year's; on Home its own sliding row. Either group may be switched off (then it isn't returned): with none at all, hide the block. |
+| Sponsors | `GET /sponsors?track=` | Group by `tier`; logo opens `websiteUrl`. Since 1.16.0 sponsors with `isPast: true` go under a **"Past partners"** heading (no tiers) after this year's; either group may be switched off. |
 | Gallery | `GET /gallery?track=&event=` | Paged photos and videos |
 | Testimonials | `GET /testimonials?track=` | Quote, name, role |
 | Startups | `GET /startups` | Hide the section when empty |
@@ -353,7 +354,7 @@ There is **no separate apply screen**. The Influencer Summit is listed with the 
 - Signed in: pre-fill name and phone from `GET /users/me`, send the Bearer token. Signed out: no token.
 - On `201`: replace the form with "Message sent. We've emailed a confirmation to {replyTo}, and the E-Summit ’27 team will reply to that address." and a **Send another message** button.
 - Show errors above the form. Below it: "We use these details only to reply to you." with a link to the Privacy notice.
-- **Our team** (since 1.12.0): `GET /contact` also gives `people`. Show a card per person: photo (or the first letter of the name), name, role, and **only the details that aren't null**: email (opens the mail app), phone (**Call** and **WhatsApp**, `https://wa.me/<digits>`, add 91 to a 10-digit number), LinkedIn. With no people, leave this part out.
+- **Our team** (since 1.12.0): `GET /contact` also gives `people`. Show a card per person: photo (or the first letter of the name), name, role, and **only the details that aren't null**: email (opens the mail app), phone (**Call** and **WhatsApp**, `https://wa.me/<digits>`, add 91 to a 10-digit number), LinkedIn. With no people, leave this part out. Since 1.17.0 each person may have a `category` (e.g. Sponsorship, Technical): show the people grouped under category headings, in the order each category first appears; people without one go under "Our team".
 
 ---
 
@@ -393,7 +394,7 @@ There is no refund policy page at the moment; don't link one.
 | `/onboarding` | Onboarding / Edit profile (§4) |
 | `/events`, `/events/{slug}` | Events tab, event page (§5) |
 | `/schools`, `/schools/events/{slug}` | School Track screens (§5.6, `GET /schools`) |
-| `/speakers`, `/sponsors` | Content screens (§6) |
+| `/speakers`, `/investors`, `/sponsors` | Content screens (§6) |
 | `/passes`, `/schools/passes` | Passes catalog (§7; buying opens these pages) |
 | `/dashboard` (My summit) | My summit tab: my events, teams, pass, bed, notifications |
 | `/ca`, `/ca/apply`, `/ca/dashboard`, `/ca/leaderboard` | Campus Ambassador section (§9) |

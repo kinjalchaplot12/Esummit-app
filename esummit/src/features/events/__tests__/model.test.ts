@@ -7,13 +7,13 @@ describe('toAppEvent (India time)', () => {
     const e = toAppEvent(apiEvent({ slug: 'x', date: '2027-01-16T04:00:00.000Z', endsAt: ist('2027-01-16', '11:00') }));
     expect(e.istDate).toBe('2027-01-16');
     expect(timeLabel(e)).toBe('09:30 – 11:00');
-    expect(e.day).toBe(2);
+    expect(e.day).toBe(1); // 16 Jan is Day 1
   });
 
   it('uses the India date, not the UTC date, near midnight', () => {
     const e = toAppEvent(apiEvent({ slug: 'x', date: '2027-01-16T19:00:00.000Z' })); // 00:30 on the 17th in India
     expect(e.istDate).toBe('2027-01-17');
-    expect(e.day).toBe(3);
+    expect(e.day).toBe(2); // 17 Jan is Day 2
   });
 
   it('ignores the placeholder date when the date is to be announced', () => {

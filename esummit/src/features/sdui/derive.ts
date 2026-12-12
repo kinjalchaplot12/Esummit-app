@@ -6,15 +6,14 @@
  * (mobile-app-guide.md §2):
  *   - Complete-profile banner  → GET /users/me  onboardingCompleted: false
  *   - Countdown                → hidden once the summit starts
- *   - Registrations open card  → GET /events    registrationOpen on events
- *   - Buy your pass card       → GET /users/me/passes  hasActivePass: false (buyUrl)
+ *   - Investors, Speakers, Sponsors → GET /investors, /speakers, /sponsors (hidden when empty)
  *   - Vote for creators card   → GET /influencers/categories  voting: OPEN (voteUrl)
  * Everything goes through HomeLayoutSchema, so link safety and length rules
  * still apply to server-provided values. Pure: unit-tested with fixed inputs.
  */
 
 import { summit } from '../../data/placeholder';
-import type { InfluencerOverview, MyPassesSummary } from '../../lib/schemas';
+import type { InfluencerOverview } from '../../lib/schemas';
 import { istInstant, type AppEvent } from '../events/model';
 import { HomeLayoutSchema, type HomeLayout } from './schema';
 
@@ -23,7 +22,6 @@ export interface HomeInputs {
   /** null while unknown (signed out or not loaded). */
   onboardingCompleted: boolean | null;
   events?: AppEvent[];
-  passes?: MyPassesSummary;
   influencer?: InfluencerOverview;
 }
 
@@ -49,32 +47,12 @@ export function buildHomeLayout(input: HomeInputs): HomeLayout {
     visibleUntil: istInstant(summit.startDate).toISOString(),
   });
 
-  const open = (input.events ?? []).filter((e) => e.registrationOpen && !e.isRegistered);
-  if (open.length > 0) {
-    sections.push({
-      id: 'registrations-open',
-      type: 'cta',
-      title:
-        open.length === 1
-          ? clip(`Registration is open: ${open[0].name}`, 80)
-          : `${open.length} events are open for registration`,
-      subtitle: 'Register in the app with your E-Summit account.',
-      action:
-        open.length === 1
-          ? { label: 'View event', url: `/event/${encodeURIComponent(open[0].slug)}` }
-          : { label: 'Browse events', url: '/events' },
-    });
-  }
-
-  if (input.signedIn && input.passes && !input.passes.hasActivePass) {
-    sections.push({
-      id: 'buy-pass',
-      type: 'cta',
-      title: 'Get your E-Summit ’27 pass',
-      subtitle: 'Passes are bought on the website. They appear here right after.',
-      action: { label: 'Buy a pass', url: input.passes.buyUrl },
-    });
-  }
+  // After "Summit starts in": investors, speakers, sponsors (each hides itself when empty).
+  sections.push(
+    { id: 'investors', type: 'investors' },
+    { id: 'speakers', type: 'speakers' },
+    { id: 'sponsors', type: 'sponsors' },
+  );
 
   const program = input.influencer?.program;
   if (program?.voting === 'OPEN' && (input.influencer?.categories.length ?? 0) > 0) {
@@ -87,7 +65,7 @@ export function buildHomeLayout(input: HomeInputs): HomeLayout {
     });
   }
 
-  sections.push({ id: 'quick-links', type: 'quickLinks' }, { id: 'happening-now', type: 'happeningNow' });
+  sections.push({ id: 'happening-now', type: 'happeningNow' });
 
   // Same parser a server layout would go through: unsafe links etc. are dropped.
   return HomeLayoutSchema.parse({ version: 1, sections });
