@@ -1,24 +1,19 @@
-import { events } from '../../data/placeholder';
-import { countdownTo, happeningNow, toLocalDate } from '../schedule';
+import { scheduleEvents as events, ist } from '../../test/events';
+import { countdownTo, happeningNow } from '../schedule';
 
-const at = (date: string, time: string) => toLocalDate(date, time);
-const ids = (now: Date) => happeningNow(events, now).map((s) => `${s.event.id}:${s.status}`);
+const at = (date: string, time: string) => new Date(ist(date, time));
+const ids = (now: Date) => happeningNow(events, now).map((s) => `${s.event.slug}:${s.status}`);
 
 describe('countdownTo', () => {
   it('splits the remaining time into parts', () => {
-    const now = new Date(2027, 1, 10, 22, 58, 50);
-    expect(countdownTo(toLocalDate('2027-02-12'), now)).toEqual({
-      days: 1,
-      hours: 1,
-      mins: 1,
-      secs: 10,
-      done: false,
-    });
+    const target = new Date('2027-01-15T00:00:00Z');
+    const now = new Date('2027-01-13T22:58:50Z');
+    expect(countdownTo(target, now)).toEqual({ days: 1, hours: 1, mins: 1, secs: 10, done: false });
   });
 
   it('clamps to zero once the target has passed', () => {
-    const now = new Date(2027, 1, 13);
-    expect(countdownTo(toLocalDate('2027-02-12'), now)).toEqual({
+    const target = new Date('2027-01-15T00:00:00Z');
+    expect(countdownTo(target, new Date('2027-01-16T00:00:00Z'))).toEqual({
       days: 0,
       hours: 0,
       mins: 0,
@@ -28,25 +23,29 @@ describe('countdownTo', () => {
   });
 });
 
-describe('happeningNow', () => {
+describe('happeningNow (India time)', () => {
   it('shows the next two events before the summit', () => {
     expect(ids(at('2026-12-04', '12:00'))).toEqual(['event-1:next', 'event-2:next']);
   });
 
   it('shows the live event, then the next one', () => {
-    expect(ids(at('2027-02-12', '10:00'))).toEqual(['event-1:live', 'event-2:next']);
+    expect(ids(at('2027-01-15', '10:00'))).toEqual(['event-1:live', 'event-2:next']);
   });
 
   it('picks the most recently started event when several overlap', () => {
-    // event-3 (12:30–17:00) and event-4 (14:00–16:00) overlap
-    expect(ids(at('2027-02-12', '15:00'))).toEqual(['event-4:live', 'event-5:next']);
+    expect(ids(at('2027-01-15', '15:00'))).toEqual(['event-4:live', 'event-5:next']);
   });
 
   it('treats the end time as exclusive', () => {
-    expect(ids(at('2027-02-12', '10:30'))).toEqual(['event-2:next', 'event-3:next']);
+    expect(ids(at('2027-01-15', '10:30'))).toEqual(['event-2:next', 'event-3:next']);
   });
 
-  it('is empty after the last event', () => {
-    expect(ids(at('2027-02-14', '19:00'))).toEqual([]);
+  it('counts an event with no end time as one hour long', () => {
+    expect(ids(at('2027-01-16', '10:59'))).toEqual(['event-5:live']);
+    expect(ids(at('2027-01-16', '11:00'))).toEqual([]);
+  });
+
+  it('never lists events whose date is to be announced', () => {
+    expect(ids(at('2098-12-31', '00:00'))).toEqual([]);
   });
 });

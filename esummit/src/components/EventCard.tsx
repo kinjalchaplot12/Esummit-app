@@ -1,108 +1,86 @@
 /**
- * EventCard — square (1:1, radius 22) image card.
- *   background   event image, or ImagePlaceholder (Indigo Ink + faint circles + image icon)
- *   top-left     category pill (dark translucent, uppercase) — or a status badge when `status` is set
- *   top-right    white prize-pool pill with trophy (only when the event has a prize)
- *   bottom       name, clock + time, pin + venue over a dark gradient
- * Pass `size` for a fixed square (horizontal rails), or omit it to fill the parent's width (grids).
+ * EventCard — event poster card for an API event.
+ *   poster       the card image at 4:5 (the website's 1080 × 1350 posters), shown whole,
+ *                or ImagePlaceholder (Indigo Ink + faint circles + image icon)
+ *   below        name; status tag (● LIVE while live, else Registered / Registration open /
+ *                Coming soon / Registration closed, from server flags); clock + India time
+ *                (or "Date to be announced"); pin + venue
+ * Pass `size` for a fixed width (horizontal rails), or omit it to fill the parent's width (grids).
  */
 
 import React from 'react';
 import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
-import {
-  Award,
-  Clock,
-  Lightbulb,
-  MapPin,
-  Mic,
-  Store,
-  Trophy,
-  Users,
-  type LucideIcon,
-} from 'lucide-react-native';
-import type { EventCategory, SummitEvent } from '../data/types';
-import { cardScrim, colors, fontFamily, fontSize, radius, spacing } from '../theme';
-import { Badge } from './Badge';
+import { Clock, MapPin } from 'lucide-react-native';
+import type { AppEvent } from '../features/events/model';
+import { formatShortDate } from '../lib/format';
+import { colors, fontFamily, fontSize, spacing } from '../theme';
+import { Badge, type BadgeTone } from './Badge';
 import { ImagePlaceholder } from './ImagePlaceholder';
 import { PressableScale } from './PressableScale';
 
-export const categoryIcons: Record<EventCategory, LucideIcon> = {
-  Competition: Trophy,
-  Talk: Mic,
-  Workshop: Lightbulb,
-  Expo: Store,
-  Networking: Users,
-  Ceremony: Award,
-};
-
 const CARD_RADIUS = 22;
+/** Width ÷ height of event posters (1080 × 1350). */
+export const POSTER_ASPECT = 4 / 5;
 
 interface EventCardProps {
-  event: SummitEvent;
-  /** Fixed width = height. Omit to fill the parent's width. */
+  event: AppEvent;
+  /** Fixed card width. Omit to fill the parent's width. */
   size?: number;
   status?: 'live' | 'next';
+  /** Show the date before the time (lists that mix days). */
+  showDate?: boolean;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
 }
 
-const statusLabel = { live: '● LIVE', next: 'Up next' } as const;
+const LIVE_TAG = { label: '● LIVE', tone: 'success' } as const;
 
-export function EventCard({ event, size, status, onPress, style }: EventCardProps) {
-  const handlePress = onPress ?? (() => router.push(`/event/${event.id}`));
+/** The status tag under the event name (registration state, from server flags). */
+export function registrationTag(e: AppEvent): { label: string; tone: BadgeTone } {
+  if (e.isRegistered) return { label: 'Registered ✓', tone: 'success' };
+  if (e.dateTba) return { label: 'Coming soon', tone: 'neutral' };
+  if (e.registrationOpen) return { label: 'Registration open', tone: 'accent' };
+  return { label: 'Registration closed', tone: 'neutral' };
+}
+
+export function EventCard({ event, size, status, showDate = false, onPress, style }: EventCardProps) {
+  const handlePress = onPress ?? (() => router.push(`/event/${encodeURIComponent(event.slug)}`));
   const statusPrefix = status === 'live' ? 'Live now: ' : status === 'next' ? 'Up next: ' : '';
-  const prize = event.prizePool ? ` Prize pool ${event.prizePool}.` : '';
+  // "Up next" isn't shown on the card; live events say LIVE, the rest their registration state.
+  const tag = status === 'live' ? LIVE_TAG : registrationTag(event);
+  const when = event.dateTba || !event.startTime
+    ? 'Date to be announced'
+    : showDate && event.istDate
+      ? `${formatShortDate(event.istDate)} · ${event.startTime}`
+      : event.startTime;
 
   return (
     <PressableScale
       onPress={handlePress}
       accessibilityRole="button"
-      accessibilityLabel={`${statusPrefix}${event.name}. ${event.category}. ${event.startTime} at ${event.venue}.${prize}`}
-      style={[styles.card, size ? { width: size, height: size } : styles.fill, style]}
+      accessibilityLabel={`${statusPrefix}${event.name}. ${tag.label}. ${when} at ${event.venue}.`}
+      style={[styles.card, size ? { width: size } : styles.fill, style]}
     >
-      {event.image ? (
-        <Image source={{ uri: event.image }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-      ) : (
-        <ImagePlaceholder />
-      )}
-
-      <LinearGradient
-        colors={cardScrim.colors}
-        locations={cardScrim.locations}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
-
-      <View style={styles.topRow}>
-        {status ? (
-          <Badge label={statusLabel[status]} tone={status === 'live' ? 'success' : 'accent'} />
+      <View style={styles.poster}>
+        {event.image ? (
+          <Image source={{ uri: event.image }} style={StyleSheet.absoluteFill} resizeMode="contain" />
         ) : (
-          <View style={styles.category}>
-            <Text style={styles.categoryText} numberOfLines={1}>
-              {event.category.toUpperCase()}
-            </Text>
-          </View>
+          <ImagePlaceholder />
         )}
-        {event.prizePool ? (
-          <View style={styles.prize}>
-            <Trophy size={11} color={colors.onWhite} strokeWidth={2.25} />
-            <Text style={styles.prizeText} numberOfLines={1}>
-              {event.prizePool}
-            </Text>
-          </View>
-        ) : null}
       </View>
 
       <View style={styles.body}>
-        <Text style={styles.name} numberOfLines={2}>
+        <Text style={styles.name} numberOfLines={2} ellipsizeMode="tail">
           {event.name}
         </Text>
+        <View style={styles.tagRow}>
+          <Badge label={tag.label} tone={tag.tone} />
+        </View>
         <View style={styles.meta}>
           <Clock size={12} color={colors.accent} strokeWidth={2} />
           <Text style={styles.metaText} numberOfLines={1}>
-            {event.startTime}
+            {when}
           </Text>
         </View>
         <View style={styles.meta}>
@@ -116,56 +94,27 @@ export function EventCard({ event, size, status, onPress, style }: EventCardProp
   );
 }
 
+const NAME_LINE = fontSize.base * 1.2;
+
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.secondary,
+    backgroundColor: colors.card,
+    borderColor: colors.cardBorder,
+    borderWidth: 1,
     borderRadius: CARD_RADIUS,
     overflow: 'hidden',
-    justifyContent: 'space-between',
   },
-  fill: { width: '100%', aspectRatio: 1 },
-  // Wraps on narrow cards (small phones): the prize pill drops to its own line,
-  // still right-aligned, instead of truncating the category.
-  topRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'flex-start',
-    gap: spacing['1'],
-    padding: 10,
-  },
-  category: {
-    flexShrink: 1,
-    backgroundColor: colors.glassDark,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing['2'],
-    paddingVertical: 3,
-  },
-  categoryText: {
-    fontFamily: fontFamily.bodySemiBold,
-    fontSize: 10,
-    letterSpacing: 0.6,
-    color: colors.text,
-  },
-  prize: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    flexShrink: 0,
-    marginLeft: 'auto',
-    backgroundColor: colors.white,
-    borderRadius: radius.pill,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-  },
-  prizeText: { fontFamily: fontFamily.bodyBold, fontSize: 10, color: colors.onWhite },
-  body: { paddingHorizontal: spacing['3'], paddingBottom: spacing['3'], gap: 3 },
+  fill: { width: '100%' },
+  /** The whole poster: same shape as the image, so nothing is cropped. */
+  poster: { width: '100%', aspectRatio: POSTER_ASPECT, backgroundColor: colors.secondary },
+  body: { paddingHorizontal: spacing['3'], paddingTop: spacing['2'], paddingBottom: spacing['3'], gap: 3 },
   name: {
     fontFamily: fontFamily.headingSemiBold,
     fontSize: fontSize.base,
-    lineHeight: fontSize.base * 1.2,
+    lineHeight: NAME_LINE,
     color: colors.text,
-    marginBottom: 2,
   },
+  tagRow: { flexDirection: 'row', marginTop: 2, marginBottom: spacing['1'] },
   meta: { flexDirection: 'row', alignItems: 'center', gap: spacing['1'] },
-  metaText: { flex: 1, fontFamily: fontFamily.body, fontSize: fontSize.xxs, color: colors.text, opacity: 0.85 },
+  metaText: { flex: 1, fontFamily: fontFamily.body, fontSize: fontSize.xxs, color: colors.textMuted },
 });

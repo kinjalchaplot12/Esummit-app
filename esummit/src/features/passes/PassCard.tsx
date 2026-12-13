@@ -1,8 +1,8 @@
 /**
  * PassCard — the user's active pass, shown at the gate.
  *   Gradient (Rebecca Purple → Indigo Ink): summit name, tier name, "Active" badge
- *   White box with the QR (rendered on-device from the cached pass ID, so it works offline)
- *   Holder name + pass ID, dashed divider, "Show at the gate · works offline"
+ *   White box with the QR (drawn on-device from the server's qrCodeData, §12.6)
+ *   Holder name + pass code, dashed divider, "Show at the gate"
  */
 
 import React, { useState } from 'react';
@@ -10,19 +10,24 @@ import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import QRCode from 'react-native-qrcode-svg';
 import Svg, { Line } from 'react-native-svg';
-import { Wifi } from 'lucide-react-native';
+import { ScanLine } from 'lucide-react-native';
 import { Badge } from '../../components';
-import { QR_PREFIX, type UserPass } from '../../store/passStore';
 import { colors, fontFamily, fontSize, passGradient, radius, spacing } from '../../theme';
 
 const QR_SIZE = 200;
 
 interface PassCardProps {
-  pass: UserPass;
   summitName: string;
+  /** Pass type name, e.g. "E-Summit pass + accommodation". */
+  tierName: string;
+  holderName: string;
+  /** Human-readable code under the QR, e.g. "P27-7KQM-X2RD". */
+  passCode: string;
+  /** Exactly what the QR encodes: the server's `qrCodeData`. */
+  qrValue: string;
 }
 
-export function PassCard({ pass, summitName }: PassCardProps): React.JSX.Element {
+export function PassCard({ summitName, tierName, holderName, passCode, qrValue }: PassCardProps): React.JSX.Element {
   return (
     <LinearGradient {...passGradient} style={styles.card}>
       <View style={styles.top}>
@@ -31,7 +36,7 @@ export function PassCard({ pass, summitName }: PassCardProps): React.JSX.Element
             {summitName}
           </Text>
           <Text style={styles.tier} numberOfLines={2} accessibilityRole="header">
-            {pass.tierName}
+            {tierName}
           </Text>
         </View>
         <Badge label="Active" tone="success" />
@@ -41,10 +46,10 @@ export function PassCard({ pass, summitName }: PassCardProps): React.JSX.Element
         style={styles.qrBox}
         accessible
         accessibilityRole="image"
-        accessibilityLabel={`Entry QR code for pass ${pass.id}`}
+        accessibilityLabel={`Entry QR code for pass ${passCode}`}
       >
         <QRCode
-          value={`${QR_PREFIX}${pass.id}`}
+          value={qrValue}
           size={QR_SIZE}
           color={colors.onWhite}
           backgroundColor={colors.white}
@@ -54,18 +59,18 @@ export function PassCard({ pass, summitName }: PassCardProps): React.JSX.Element
 
       <View style={styles.holder}>
         <Text style={styles.name} numberOfLines={1}>
-          {pass.holderName}
+          {holderName}
         </Text>
         <Text style={styles.passId} selectable>
-          {pass.id}
+          {passCode}
         </Text>
       </View>
 
       <DashedLine />
 
       <View style={styles.footer}>
-        <Wifi size={16} color={colors.passMuted} strokeWidth={2} />
-        <Text style={styles.footerText}>Show at the gate · works offline</Text>
+        <ScanLine size={16} color={colors.passMuted} strokeWidth={2} />
+        <Text style={styles.footerText}>Show this at the gate</Text>
       </View>
     </LinearGradient>
   );

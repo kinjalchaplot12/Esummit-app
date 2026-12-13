@@ -1,120 +1,172 @@
 /**
- * Unit tests for API client:
- * - Mock API invocation and Zod schema validation
- * - v1 Auth: Google, OTP Send/Verify, Token Refresh, Logout
- * - v1 Events: List, Get by Slug, Register, Registration Status
- * - Error parsing into AppApiError
- * - 401 unauthorized event bus triggering
+ * API client against the mock server (src/mocks/handlers.ts) — never the real one.
+ * Covers sign-in, profile completion, and the whole event-registration journey:
+ * register / cancel, eligibility, Founders' 10 startup details, and teams.
  */
 
 import { api, onUnauthorized } from '../client';
-import { AppApiError } from '../../lib/errors';
+import { AppApiError, fieldErrors } from '../../lib/errors';
+import { clearTokens, getAccessToken, saveTokens } from '../../lib/secureStorage';
+import { resetMockState } from '../../mocks/handlers';
 
-describe('API Client (Mobile API v1)', () => {
-  describe('Config & Startup', () => {
-    it('successfully fetches AppConfig matching schema', async () => {
-      const config = await api.getConfig();
-      expect(config).toBeDefined();
-      expect(typeof config.minSupportedVersionAndroid).toBe('string');
-      expect(typeof config.maintenanceMode).toBe('boolean');
-      expect(typeof config.features.kitSystemEnabled).toBe('boolean');
-    });
+const PASSWORD = 'Secret123';
+
+async function signIn(email: string) {
+  const { tokens, user } = await api.login({ email, password: PASSWORD });
+  await saveTokens({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken });
+  return user;
+}
+
+async function codeOf(promise: Promise<unknown>): Promise<string> {
+  try {
+    await promise;
+  } catch (err) {
+    if (err instanceof AppApiError) return err.code;
+    throw err;
+  }
+  throw new Error('Expected the call to fail');
+}
+
+beforeEach(async () => {
+  resetMockState();
+  await clearTokens();
+});
+
+describe('sign-in (§2)', () => {
+  it('logs in and loads the full profile', async () => {
+    const user = await signIn('aarav@test.dev');
+    expect(user.onboardingCompleted).toBe(true);
+    const me = await api.getMe();
+    expect(me.email).toBe('aarav@test.dev');
+    expect(me.profession).toBe('COLLEGE_STUDENT');
   });
 
-  describe('v1 Authentication Endpoints', () => {
-    it('authenticates with Google ID token', async () => {
-      const res = await api.loginWithGoogle({ idToken: 'test_token' });
-      expect(res.tokens.accessToken).toBeDefined();
-      expect(res.tokens.refreshToken).toBeDefined();
-      expect(res.user.role).toBe('STUDENT');
-    });
-
-    it('sends email OTP successfully', async () => {
-      const res = await api.sendOtp({ email: 'student@mnit.ac.in' });
-      expect(res.message).toBeDefined();
-      expect(res.expiresInSeconds).toBe(300);
-      expect(res.resendAfterSeconds).toBe(60);
-    });
-
-    it('verifies valid 6-digit OTP', async () => {
-      const res = await api.verifyOtp({ email: 'student@mnit.ac.in', otp: '123456' });
-      expect(res.tokens.accessToken).toBeDefined();
-      expect(res.tokens.refreshToken).toBeDefined();
-      expect(res.user.email).toBe('student@mnit.ac.in');
-    });
-
-    it('rejects invalid OTP with AppApiError (OTP_INVALID)', async () => {
-      await expect(
-        api.verifyOtp({ email: 'student@mnit.ac.in', otp: '000000' })
-      ).rejects.toThrow(AppApiError);
-
-      try {
-        await api.verifyOtp({ email: 'student@mnit.ac.in', otp: '000000' });
-      } catch (err) {
-        expect(err).toBeInstanceOf(AppApiError);
-        const e = err as AppApiError;
-        expect(e.isOtpInvalid).toBe(true);
-        expect(e.statusCode).toBe(401);
-      }
-    });
-
-    it('refreshes token pair using active refresh token', async () => {
-      const tokens = await api.refreshToken({ refreshToken: 'rf_active_test' });
-      expect(tokens.accessToken).toBeDefined();
-      expect(tokens.refreshToken).toBeDefined();
-      expect(tokens.tokenType).toBe('Bearer');
-    });
-
-    it('logs out and revokes active session', async () => {
-      const res = await api.logout({ refreshToken: 'rf_active_test' });
-      expect(res.message).toContain('logged out');
-    });
+  it('reports an unverified email with its own code', async () => {
+    expect(await codeOf(api.login({ email: 'unverified@test.dev', password: PASSWORD }))).toBe('EMAIL_NOT_VERIFIED');
   });
 
-  describe('v1 Events Endpoints', () => {
-    it('retrieves paginated event list', async () => {
-      const res = await api.listEvents();
-      expect(res.events.length).toBeGreaterThan(0);
-      expect(res.pagination.page).toBe(1);
-      expect(res.events[0]?.title).toBe('Hackathon 2027');
-    });
-
-    it('retrieves a single event by slug', async () => {
-      const event = await api.getEventBySlug('hackathon-2027');
-      expect(event.slug).toBe('hackathon-2027');
-      expect(event.registrationStatus).toBe('OPEN');
-    });
-
-    it('checks event registration status', async () => {
-      const res = await api.getEventRegistration('founders-panel-2027');
-      expect(typeof res.isRegistered).toBe('boolean');
-    });
+  it('creates an account without signing in, and rejects a duplicate', async () => {
+    const body = { name: 'New Person', email: 'new@test.dev', password: PASSWORD, confirmPassword: PASSWORD };
+    const res = await api.register(body);
+    expect(res.email).toBe('new@test.dev');
+    expect(await getAccessToken()).toBeNull();
+    expect(await codeOf(api.register(body))).toBe('EMAIL_IN_USE');
   });
 
-  describe('401 Unauthorized handling', () => {
-    it('notifies registered listeners on terminal 401', async () => {
-      const listener = jest.fn();
-      const unsubscribe = onUnauthorized(listener);
+  it('maps validation issues to fields', async () => {
+    try {
+      await api.register({ name: 'A Person', email: 'x@test.dev', password: 'weak', confirmPassword: 'weak' });
+      throw new Error('should fail');
+    } catch (err) {
+      expect(fieldErrors(err)).toHaveProperty('password');
+    }
+  });
 
-      try {
-        await api.refreshToken({ refreshToken: 'invalid_token' });
-      } catch {
-        // Expected error
-      }
+  it('signs the user out when the server rejects the token', async () => {
+    await saveTokens({ accessToken: 'revoked', refreshToken: 'rf_revoked' });
+    const handler = jest.fn();
+    const off = onUnauthorized(handler);
+    expect(await codeOf(api.getMe())).toBe('INVALID_TOKEN');
+    expect(handler).toHaveBeenCalled();
+    expect(await getAccessToken()).toBeNull();
+    off?.();
+  });
+});
 
-      expect(listener).toHaveBeenCalled();
+describe('profile completion (§4)', () => {
+  it('blocks registration until the profile is complete', async () => {
+    const user = await signIn('fresh@test.dev');
+    expect(user.onboardingCompleted).toBe(false);
+    expect(await codeOf(api.registerForEvent('bplan-workshop'))).toBe('ONBOARDING_REQUIRED');
 
-      // Test unsubscribe
-      unsubscribe();
-      listener.mockClear();
+    const form = await api.getOnboarding();
+    expect(form.form.professions.length).toBeGreaterThan(0);
 
-      try {
-        await api.refreshToken({ refreshToken: 'invalid_token' });
-      } catch {
-        // Expected error
-      }
-
-      expect(listener).not.toHaveBeenCalled();
+    await api.saveOnboarding({
+      firstName: 'Fresh',
+      lastName: 'User',
+      phoneNumber: '+91 90000 00000',
+      country: 'India',
+      pincode: '302017',
+      profession: 'COLLEGE_STUDENT',
+      instituteName: 'MNIT Jaipur',
     });
+    expect((await api.getMe()).onboardingCompleted).toBe(true);
+    await expect(api.registerForEvent('bplan-workshop')).resolves.toBeDefined();
+  });
+});
+
+describe('event registration (§3.4, §12.2)', () => {
+  it('shows a signed-out visitor the sign-in state', async () => {
+    const p = await api.getParticipation('bplan-workshop');
+    expect(p.signedIn).toBe(false);
+    expect(p.registered).toBe(false);
+  });
+
+  it('registers, refuses a second time, and cancels', async () => {
+    await signIn('aarav@test.dev');
+    expect((await api.getParticipation('bplan-workshop')).eligible).toBe(true);
+
+    await api.registerForEvent('bplan-workshop');
+    expect((await api.getParticipation('bplan-workshop')).registered).toBe(true);
+    const listed = (await api.listAllEvents('main')).find((e) => e.slug === 'bplan-workshop');
+    expect(listed?.isRegistered).toBe(true);
+
+    expect(await codeOf(api.registerForEvent('bplan-workshop'))).toBe('ALREADY_REGISTERED');
+
+    await api.cancelRegistration('bplan-workshop');
+    expect((await api.getParticipation('bplan-workshop')).registered).toBe(false);
+  });
+
+  it('respects closed registration and eligibility', async () => {
+    await signIn('aarav@test.dev');
+    expect(await codeOf(api.registerForEvent('opening-ceremony'))).toBe('REGISTRATION_CLOSED');
+    expect((await api.getParticipation('school-pitch')).eligible).toBe(false);
+  });
+
+  it("asks for valid startup details for Founders' 10", async () => {
+    await signIn('aarav@test.dev');
+    expect((await api.getParticipation('founders-10')).event.asksStartupDetails).toBe(true);
+    expect(await codeOf(api.registerForEvent('founders-10'))).toBe('STARTUP_DETAILS_REQUIRED');
+
+    const startup = { companyName: 'Acme Labs Pvt Ltd', startupName: 'Acme', privateLimited: true as const };
+    try {
+      await api.registerForEvent('founders-10', { ...startup, cin: 'BAD' });
+      throw new Error('should fail');
+    } catch (err) {
+      expect(fieldErrors(err)).toHaveProperty(['startup.cin']);
+    }
+    await api.registerForEvent('founders-10', { ...startup, cin: 'U72900RJ2024PTC012345' });
+    expect((await api.getParticipation('founders-10')).registered).toBe(true);
+  });
+});
+
+describe('teams (§5.2)', () => {
+  it('creates, joins, guards the leader, removes and disbands', async () => {
+    const leader = await signIn('leader@test.dev');
+    expect(await codeOf(api.registerForEvent('genisys'))).toBe('TEAM_REGISTRATION_REQUIRED');
+
+    const { team } = await api.createTeam('genisys', 'Rocket');
+    expect(team.joinCode).toHaveLength(6); // joined below in lower case: codes are case-insensitive
+
+    await signIn('member@test.dev');
+    expect(await codeOf(api.joinTeam('genisys', 'ZZZZZZ'))).toBe('TEAM_NOT_FOUND');
+    await api.joinTeam('genisys', team.joinCode.toLowerCase());
+    const asMember = await api.getParticipation('genisys');
+    expect(asMember.team?.members).toHaveLength(2);
+    expect(asMember.team?.isLeader).toBe(false);
+    const memberId = asMember.team!.members.find((m) => m.role === 'MEMBER')!.userId;
+
+    await signIn('leader@test.dev');
+    const asLeader = await api.getParticipation('genisys');
+    expect(asLeader.team?.isLeader).toBe(true);
+    expect(asLeader.team?.status).toBe('READY');
+    expect(asLeader.team?.members.find((m) => m.role === 'LEADER')?.userId).toBe(leader.id);
+    expect(await codeOf(api.leaveTeam('genisys'))).toBe('LEADER_HAS_MEMBERS');
+
+    await api.removeTeamMember('genisys', memberId);
+    const left = await api.leaveTeam('genisys');
+    expect(left.disbanded).toBe(true);
+    expect((await api.getParticipation('genisys')).team).toBeNull();
   });
 });

@@ -1,64 +1,62 @@
 /**
- * Auth store (Zustand) — single source of truth for auth state.
+ * Auth store (Zustand) — single source of truth for who is signed in.
  *
- * Responsibilities:
- * - Hold current User object in memory.
- * - Listen for 401 events from the API client and auto-clear state.
- * - Persist nothing sensitive to dev tools; tokens live only in SecureStore.
+ * - Holds the current profile (GET /users/me) in memory.
+ * - Tokens live only in SecureStore; this store never exposes them.
+ * - Listens for a revoked session from the API client and signs out locally.
  */
 
 import { create } from 'zustand';
-import type { User, UserSummary } from '../lib/schemas';
-import { saveToken, saveTokens, clearTokens } from '../lib/secureStorage';
-import { onUnauthorized } from '../api/client';
-import { authService } from '../features/auth/authService';
+import { api, onUnauthorized } from '../api/client';
+import { authService, cacheUserSummary } from '../features/auth/authService';
+import type { User } from '../lib/schemas';
+import { clearTokens, saveTokens, type TokenPair } from '../lib/secureStorage';
 
 interface AuthState {
   user: User | null;
-  isLoading: boolean; // true while restoring session on boot
+  /** True while restoring the session on boot. */
+  isLoading: boolean;
 
-  // Actions
-  setUser: (user: User) => void;
-  login: (
-    tokenOrTokens: string | { accessToken: string; refreshToken: string },
-    user: User | UserSummary,
-  ) => Promise<void>;
+  setUser: (user: User | null) => void;
+  /** Save the tokens, then mark the user signed in. */
+  login: (tokens: TokenPair, user: User) => Promise<void>;
+  /** Reload GET /users/me (after onboarding or a profile edit). */
+  refreshUser: () => Promise<User | null>;
   logout: () => Promise<void>;
   setLoading: (v: boolean) => void;
 }
 
-export const useAuthStore = create<AuthState>((set) => {
-  // Register for 401 events from the API client
+export const useAuthStore = create<AuthState>((set, get) => {
   onUnauthorized(() => {
-    clearTokens().catch(() => undefined);
+    void cacheUserSummary(null);
     set({ user: null, isLoading: false });
   });
 
   return {
-    user:      null,
-    isLoading: true, // starts true; cleared after session restore attempt
+    user: null,
+    isLoading: true,
 
-    setUser: (user) => set({ user }),
+    setUser: (user) => {
+      void cacheUserSummary(user);
+      set({ user });
+    },
 
-    login: async (tokenOrTokens, userSummaryOrFull) => {
-      if (typeof tokenOrTokens === 'string') {
-        await saveToken(tokenOrTokens);
-      } else {
-        await saveTokens(tokenOrTokens);
-      }
+    login: async (tokens, user) => {
+      await saveTokens(tokens); // §2.1 rule 1: secure storage, before anything else
+      void cacheUserSummary(user);
+      set({ user, isLoading: false });
+    },
 
-      // Ensure minimal User shape is satisfied even if UserSummary is passed
-      const fullUser: User = {
-        ...userSummaryOrFull,
-        emailVerified: (userSummaryOrFull as User).emailVerified ?? null,
-        promotionalEmailsOptIn: (userSummaryOrFull as User).promotionalEmailsOptIn ?? false,
-      };
-
-      set({ user: fullUser, isLoading: false });
+    refreshUser: async () => {
+      if (!get().user) return null;
+      const user = await api.getMe();
+      get().setUser(user);
+      return user;
     },
 
     logout: async () => {
-      await Promise.all([clearTokens(), authService.logout().catch(() => undefined)]);
+      await authService.logout(); // needs the tokens, so it runs before clearing them
+      await clearTokens();
       set({ user: null });
     },
 
@@ -66,17 +64,14 @@ export const useAuthStore = create<AuthState>((set) => {
   };
 });
 
-// ─── Selectors (avoid re-renders on unrelated changes) ───────────────────────
-export const selectUser           = (s: AuthState) => s.user;
-export const selectIsLoading      = (s: AuthState) => s.isLoading;
-export const selectIsLoggedIn     = (s: AuthState) => s.user !== null;
+// ─── Selectors ────────────────────────────────────────────────────────────────
+export const selectUser = (s: AuthState) => s.user;
+export const selectIsLoading = (s: AuthState) => s.isLoading;
+export const selectIsLoggedIn = (s: AuthState) => s.user !== null;
 /**
- * Volunteers and admins can scan passes. There is no VOLUNTEER role in the backend
- * enum yet (app spec §6), so the volunteer tag arrives as `features.scanner`.
+ * The volunteer scanner (paused until its check-in API is ready) stays limited
+ * to admins. The v1 profile has no volunteer flag yet.
  */
-export const selectHasScanner     = (s: AuthState) =>
-  s.user?.role === 'ADMIN' ||
-  s.user?.roles?.includes('ADMIN') === true ||
-  s.user?.features?.scanner === true;
+export const selectHasScanner = (s: AuthState) => s.user?.role === 'ADMIN';
 export const selectOnboardingDone = (s: AuthState) => s.user?.onboardingCompleted === true;
-export const selectEmailVerified  = (s: AuthState) => !!s.user?.emailVerified;
+export const selectEmailVerified = (s: AuthState) => !!s.user?.emailVerified;

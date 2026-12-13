@@ -1,7 +1,7 @@
 /**
  * My events — /my-events?list=registered|saved
- *   Opened from Profile. 2-column EventCard grid of the user's registered or
- *   bookmarked events, by day then start time.
+ *   Opened from Profile. 2-column EventCard grid of the user's registered events
+ *   (isRegistered from GET /events) or bookmarked events, in date order.
  *   Skeleton while the list loads, empty / error states.
  */
 
@@ -19,7 +19,6 @@ import {
 } from '../src/components';
 import { useEventsQuery } from '../src/data/queries';
 import { useBookmarkStore } from '../src/store/bookmarkStore';
-import { useRegistrationStore } from '../src/store/registrationStore';
 import { colors, fontFamily, fontSize, screenPadding, spacing } from '../src/theme';
 
 const GUTTER = spacing['3'];
@@ -31,24 +30,17 @@ export default function MyEventsScreen(): React.JSX.Element {
   const savedIds = useBookmarkStore((s) => s.ids);
   const bookmarksHydrated = useBookmarkStore((s) => s.hydrated);
   const hydrateBookmarks = useBookmarkStore((s) => s.hydrate);
-  const registeredIds = useRegistrationStore((s) => s.ids);
-  const registrationsHydrated = useRegistrationStore((s) => s.hydrated);
-  const hydrateRegistrations = useRegistrationStore((s) => s.hydrate);
   const { data: events, isPending, isError, refetch } = useEventsQuery();
 
   useEffect(() => {
     void hydrateBookmarks();
-    void hydrateRegistrations();
-  }, [hydrateBookmarks, hydrateRegistrations]);
+  }, [hydrateBookmarks]);
 
-  const ids = saved ? savedIds : registeredIds;
-  const hydrated = saved ? bookmarksHydrated : registrationsHydrated;
+  const hydrated = saved ? bookmarksHydrated : true;
+  // The server already sends events in date order.
   const items = useMemo(
-    () =>
-      (events ?? [])
-        .filter((e) => ids.includes(e.id))
-        .sort((a, b) => a.day - b.day || a.startTime.localeCompare(b.startTime)),
-    [events, ids],
+    () => (events ?? []).filter((e) => (saved ? savedIds.includes(e.slug) : e.isRegistered)),
+    [events, saved, savedIds],
   );
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/profile'));
@@ -83,7 +75,7 @@ export default function MyEventsScreen(): React.JSX.Element {
       <View style={styles.grid}>
         {items.map((e) => (
           <View key={e.id} style={styles.cell}>
-            <EventCard event={e} />
+            <EventCard event={e} showDate />
           </View>
         ))}
       </View>

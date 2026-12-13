@@ -9,39 +9,28 @@
 import type {
   FaqItem,
   PassTier,
-  PastSpeaker,
-  Speaker,
   SummitEvent,
   SummitInfo,
-  Venue,
 } from './types';
 
 // ─── Summit ───────────────────────────────────────────────────────────────────
 
+/**
+ * The summit itself. Not content from the API (there is no summit endpoint):
+ * E-Summit ’27 runs 16–17 January 2027 at MNIT Jaipur (two days, as on the
+ * official logo). Dates are India dates.
+ */
 export const summit: SummitInfo = {
-  name: 'E-Summit Name',
-  tagline: 'Placeholder tagline for the summit goes here.',
-  startDate: '2027-02-12',
-  endDate: '2027-02-14',
+  name: 'E-Summit ’27',
+  tagline: 'E-Cell MNIT Jaipur’s entrepreneurship summit.',
+  startDate: '2027-01-16',
+  endDate: '2027-01-17',
   days: [
-    { label: 'Day 1', date: '2027-02-12' },
-    { label: 'Day 2', date: '2027-02-13' },
-    { label: 'Day 3', date: '2027-02-14' },
+    { label: 'Day 1', date: '2027-01-16' },
+    { label: 'Day 2', date: '2027-01-17' },
   ],
-  logo: require('../../assets/images/logo.png'),
+  logo: require('../../assets/images/esummit-logo.png'),
 };
-
-// ─── Venues ───────────────────────────────────────────────────────────────────
-// mapX / mapY: position on the campus map image as a fraction (0–1) of its size.
-
-export const venues: Venue[] = [
-  { id: 'venue-1', name: 'Venue Name 1', category: 'VENUE', mapX: 0.22, mapY: 0.3, lat: 26.8640, lng: 75.8100 },
-  { id: 'venue-2', name: 'Venue Name 2', category: 'VENUE', mapX: 0.55, mapY: 0.24, lat: 26.8645, lng: 75.8112 },
-  { id: 'venue-3', name: 'Venue Name 3', category: 'VENUE', mapX: 0.74, mapY: 0.48, lat: 26.8630, lng: 75.8125 },
-  { id: 'venue-4', name: 'Venue Name 4', category: 'VENUE', mapX: 0.4, mapY: 0.62, lat: 26.8622, lng: 75.8106 },
-  { id: 'venue-5', name: 'Venue Name 5', category: 'VENUE', mapX: 0.16, mapY: 0.78, lat: 26.8612, lng: 75.8095 },
-  { id: 'venue-6', name: 'Help Desk Name', category: 'HELP_DESK', mapX: 0.62, mapY: 0.82, lat: 26.8608, lng: 75.8118 },
-];
 
 // ─── Events ───────────────────────────────────────────────────────────────────
 
@@ -148,26 +137,6 @@ export const events: SummitEvent[] = [
   },
 ];
 
-// ─── Speakers (this year) ─────────────────────────────────────────────────────
-
-export const speakers: Speaker[] = [
-  { id: 'speaker-1', name: 'Speaker Name 1', role: 'Founder & CEO, Company 1', category: 'Founders', photo: null, sessionEventId: 'event-2', sessionTime: '11:00', isKeynote: true },
-  { id: 'speaker-2', name: 'Speaker Name 2', role: 'Partner, Fund 1', category: 'Investors', photo: null, sessionEventId: 'event-2', sessionTime: '11:30', isKeynote: false },
-  { id: 'speaker-3', name: 'Speaker Name 3', role: 'Co-founder, Company 2', category: 'Founders', photo: null, sessionEventId: 'event-6', sessionTime: '11:00', isKeynote: true },
-  { id: 'speaker-4', name: 'Speaker Name 4', role: 'VP Product, Company 3', category: 'Industry', photo: null, sessionEventId: 'event-6', sessionTime: '11:30', isKeynote: false },
-  { id: 'speaker-5', name: 'Speaker Name 5', role: 'Angel Investor', category: 'Investors', photo: null, sessionEventId: 'event-8', sessionTime: '18:30', isKeynote: false },
-  { id: 'speaker-6', name: 'Speaker Name 6', role: 'Director, Company 4', category: 'Industry', photo: null, sessionEventId: 'event-11', sessionTime: '15:30', isKeynote: true },
-];
-
-// ─── Past speakers ────────────────────────────────────────────────────────────
-
-export const pastSpeakers: PastSpeaker[] = [
-  { id: 'past-1', name: 'Past Speaker Name 1', role: 'Founder, Company A', talkTitle: 'Talk Title 1', year: 2026, photo: null },
-  { id: 'past-2', name: 'Past Speaker Name 2', role: 'Partner, Fund A', talkTitle: 'Talk Title 2', year: 2026, photo: null },
-  { id: 'past-3', name: 'Past Speaker Name 3', role: 'CTO, Company B', talkTitle: 'Talk Title 3', year: 2025, photo: null },
-  { id: 'past-4', name: 'Past Speaker Name 4', role: 'Author', talkTitle: 'Talk Title 4', year: 2025, photo: null },
-];
-
 // ─── Pass tiers ───────────────────────────────────────────────────────────────
 
 export const passTiers: PassTier[] = [
@@ -188,4 +157,3 @@ export const faq: FaqItem[] = [
 // ─── Lookups ──────────────────────────────────────────────────────────────────
 
 export const getEvent = (id: string) => events.find((e) => e.id === id);
-export const getVenue = (id: string) => venues.find((v) => v.id === id);

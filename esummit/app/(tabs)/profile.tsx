@@ -1,9 +1,9 @@
 /**
  * Profile — /profile
  *   Title bar: "Profile" left, logo right (replaces the usual Header)
- *   User card: Lavender initials avatar, name, college, primary pass badge, white QR button → Passes
- *   Stats: Registered · Saved · Certificates
- *   Menu: My registered events, Saved events, Certificates, Notifications, Help & FAQ
+ *   User card: Lavender initials avatar, name, institute, primary pass badge, white QR button → Passes
+ *   Stats: Registered · Saved
+ *   Menu: My registered events, Saved events, Notifications, Help & FAQ
  *         + "Scan passes" → /scanner for volunteers / admins
  *   Outlined danger "Log out" → clears the auth store → Login
  *
@@ -14,7 +14,6 @@ import React, { useEffect } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import {
-  Award,
   Bell,
   Bookmark,
   CalendarCheck,
@@ -23,14 +22,14 @@ import {
   LogOut,
   QrCode,
   ScanLine,
+  UserPen,
   type LucideIcon,
 } from 'lucide-react-native';
 import { Badge, Button, LogoBox, PressableScale, TabScreen } from '../../src/components';
+import { useEventsQuery, useMyPassesQuery } from '../../src/data/queries';
 import { initials } from '../../src/lib/format';
 import { selectHasScanner, selectUser, useAuthStore } from '../../src/store/authStore';
 import { useBookmarkStore } from '../../src/store/bookmarkStore';
-import { selectPass, usePassStore } from '../../src/store/passStore';
-import { useRegistrationStore } from '../../src/store/registrationStore';
 import {
   colors,
   fontFamily,
@@ -69,23 +68,21 @@ function SignedIn() {
   const hasScanner = useAuthStore(selectHasScanner);
   const logout = useAuthStore((s) => s.logout);
 
-  const pass = usePassStore(selectPass);
-  const hydratePass = usePassStore((s) => s.hydrate);
+  const { data: myPasses } = useMyPassesQuery();
+  const activePass = myPasses?.passes.find((p) => p.status === 'ACTIVE' && p.type.kind === 'MAIN') ?? null;
+  const pass = activePass ? { tierName: activePass.type.name } : null;
   const savedCount = useBookmarkStore((s) => s.ids.length);
   const hydrateBookmarks = useBookmarkStore((s) => s.hydrate);
-  const registeredCount = useRegistrationStore((s) => s.ids.length);
-  const hydrateRegistrations = useRegistrationStore((s) => s.hydrate);
+  const { data: events } = useEventsQuery();
+  const registeredCount = (events ?? []).filter((e) => e.isRegistered).length;
 
   useEffect(() => {
-    void hydratePass();
     void hydrateBookmarks();
-    void hydrateRegistrations();
-  }, [hydratePass, hydrateBookmarks, hydrateRegistrations]);
+  }, [hydrateBookmarks]);
 
   if (!user) return null;
 
-  // User.year currently stores age (spec gap G1), so only the college line is shown.
-  const subline = user.college ?? user.branch ?? user.email;
+  const subline = user.instituteName || user.email;
 
   const onLogout = async () => {
     await logout();
@@ -93,9 +90,13 @@ function SignedIn() {
   };
 
   const menu: { icon: LucideIcon; label: string; onPress: () => void }[] = [
+    {
+      icon: UserPen,
+      label: user.onboardingCompleted ? 'Edit profile' : 'Complete your profile',
+      onPress: () => router.push('/complete-profile'),
+    },
     { icon: CalendarCheck, label: 'My registered events', onPress: () => router.push({ pathname: '/my-events', params: { list: 'registered' } }) },
     { icon: Bookmark, label: 'Saved events', onPress: () => router.push({ pathname: '/my-events', params: { list: 'saved' } }) },
-    { icon: Award, label: 'Certificates', onPress: comingSoon('Certificates') },
     { icon: Bell, label: 'Notifications', onPress: comingSoon('Notifications') },
     { icon: CircleHelp, label: 'Help & FAQ', onPress: () => router.push('/help') },
   ];
@@ -131,7 +132,6 @@ function SignedIn() {
       <View style={styles.stats}>
         <Stat value={registeredCount} label="Registered" />
         <Stat value={savedCount} label="Saved" />
-        <Stat value={0} label="Certificates" />
       </View>
 
       <View style={styles.menu}>
