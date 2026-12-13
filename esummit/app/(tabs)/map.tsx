@@ -12,12 +12,14 @@ import { RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MapPin } from 'lucide-react-native';
 import { EmptyState, ErrorState, Header, Skeleton } from '../../src/components';
+import { useTabBarClearance } from '../../src/components/TabBar';
 import { useLocationsQuery } from '../../src/data/queries';
 import { VenueCard } from '../../src/features/map/VenueCard';
-import { colors, fontFamily, fontSize, radius, screenPadding, spacing, tabBarClearance } from '../../src/theme';
+import { colors, fontFamily, fontSize, radius, screenPadding, spacing } from '../../src/theme';
 
 export default function MapScreen(): React.JSX.Element {
   const { data: places, isPending, isError, refetch } = useLocationsQuery();
+  const clearance = useTabBarClearance();
   const [refreshing, setRefreshing] = useState(false);
 
   const onRefresh = useCallback(async () => {
@@ -41,7 +43,7 @@ export default function MapScreen(): React.JSX.Element {
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <Header />
       <ScrollView
-        contentContainerStyle={styles.body}
+        contentContainerStyle={[styles.body, { paddingBottom: clearance }]}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}
       >
@@ -59,7 +61,6 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   body: {
     paddingHorizontal: screenPadding,
-    paddingBottom: tabBarClearance,
     gap: spacing['3'],
   },
   title: { fontFamily: fontFamily.heading, fontSize: fontSize['3xl'], color: colors.text },
