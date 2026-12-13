@@ -2,7 +2,7 @@
 export { Badge, type BadgeTone } from './Badge';
 export { Button, type ButtonVariant } from './Button';
 export { Chip } from './Chip';
-export { EventCard, registrationTag } from './EventCard';
+export { EventCard, EVENT_STATUS, POSTER_ASPECT } from './EventCard';
 export { Header } from './Header';
 export { IconButton } from './IconButton';
 export { ImagePlaceholder } from './ImagePlaceholder';
@@ -26,3 +26,6 @@ export { Spotlight } from './Spotlight';
 export { LivePing } from './LivePing';
 export { RollingNumber } from './RollingNumber';
 export { SectionHeader } from './SectionHeader';
+export { DateTiles, type DateTileOption } from './DateTiles';
+export { UnderlineTabs, type UnderlineTabOption } from './UnderlineTabs';
+export { TitleBar } from './TitleBar';

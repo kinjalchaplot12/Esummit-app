@@ -63,9 +63,8 @@ function CardShape() {
       <View style={styles.posterShape} />
       <View style={styles.cardLines}>
         <Skeleton width="80%" height={14} />
-        <Skeleton width="45%" height={18} borderRadius={radius.pill} />
-        <Skeleton width="55%" height={10} />
-        <Skeleton width="45%" height={10} />
+        <Skeleton width="50%" height={10} />
+        <Skeleton width="60%" height={12} />
       </View>
     </View>
   );
@@ -135,16 +134,9 @@ const styles = StyleSheet.create({
   cell: { width: '50%', padding: GUTTER / 2 },
   row: { flexDirection: 'row', gap: GUTTER },
   rowCell: { flex: 1 },
-  cardShape: {
-    width: '100%',
-    borderRadius: 22,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    overflow: 'hidden',
-  },
-  posterShape: { width: '100%', aspectRatio: 4 / 5, backgroundColor: colors.surfaceAlt },
-  cardLines: { gap: spacing['2'], padding: spacing['3'] },
+  cardShape: { width: '100%' },
+  posterShape: { width: '100%', aspectRatio: 4 / 5, borderRadius: radius.list, backgroundColor: colors.surface },
+  cardLines: { gap: spacing['2'], paddingTop: 10 },
   speakers: { gap: spacing['4'] },
   speakerShape: {
     alignItems: 'center',

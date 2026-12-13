@@ -23,6 +23,8 @@ interface InputProps extends Omit<TextInputProps, 'style'> {
   /** Trailing element, e.g. a show/hide password toggle. */
   rightIcon?: React.ReactNode;
   containerStyle?: StyleProp<ViewStyle>;
+  /** Filled search style: surface fill, radius 16, 48 tall, no border, 1.5px lilac ring when focused. */
+  filled?: boolean;
 }
 
 export function Input({
@@ -32,22 +34,31 @@ export function Input({
   leftIcon,
   rightIcon,
   containerStyle,
+  filled = false,
   onFocus,
   onBlur,
   ...inputProps
 }: InputProps) {
   const [focused, setFocused] = useState(false);
-  const borderColor = error ? colors.danger : focused ? colors.primary : colors.cardBorder;
+  const borderColor = filled
+    ? focused
+      ? colors.accentText
+      : colors.transparent
+    : error
+      ? colors.danger
+      : focused
+        ? colors.primary
+        : colors.cardBorder;
 
   return (
     <View style={containerStyle}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
-      <View style={[styles.field, { borderColor }]}>
+      <View style={[styles.field, filled && styles.filled, { borderColor }]}>
         {leftIcon ? <View style={styles.icon}>{leftIcon}</View> : null}
         <TextInput
           {...inputProps}
           style={styles.input}
-          placeholderTextColor={colors.textMuted}
+          placeholderTextColor={filled ? colors.textTertiary : colors.textMuted}
           selectionColor={colors.primary}
           cursorColor={colors.primary}
           accessibilityLabel={inputProps.accessibilityLabel ?? label ?? inputProps.placeholder}
@@ -75,6 +86,7 @@ export function Input({
 }
 
 const styles = StyleSheet.create({
+  filled: { backgroundColor: colors.surface, borderRadius: radius.input, height: 48, borderWidth: 1.5 },
   label: {
     fontFamily: fontFamily.bodyMedium,
     fontSize: fontSize.sm,

@@ -28,6 +28,7 @@ export {
   passGradient,
   googleColors,
   cardScrim,
+  registrationCard,
 } from './colors';
 export { fontFamily, fontSize, lineHeight, typography, iconStroke, iconStrokeActive } from './fonts';
 export { spacing, screenPadding, minTouchTarget, tabBar } from './spacing';

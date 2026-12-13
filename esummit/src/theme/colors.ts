@@ -116,6 +116,12 @@ export function placeholderTone(seed: string | number = 0): string {
 export const ticketGradient = ['#4E1A80', '#3D1269', '#2A0D4A'] as const; // 160deg
 
 /** Radial wash from the top centre of the Home stage: the only gradient wash in the app. */
+/** Event page registration card: vertical gradient into surface, with a violet ring. */
+export const registrationCard = {
+  gradient: ['#1E1433', palette.plum] as const,
+  ring: 'rgba(78, 26, 128, 0.7)',
+} as const;
+
 export const spotlight = { color: palette.orchid, opacity: 0.42 } as const;
 
 /** @deprecated, remove in cleanup → use ticketGradient. Pass card gradient. */
