@@ -3,7 +3,7 @@
  *   <Skeleton />            one block (pass width / height / radius)
  *   <EventGridSkeleton />   2-column grid of square card shapes (Events, My events)
  *   <EventRowSkeleton />    two side-by-side squares (Home → Happening now)
- *   <SpeakerGridSkeleton /> keynote bar + 2-column speaker cards
+ *   <SpeakerGridSkeleton /> 2-column 3:4 portrait tiles
  * All share one pulse so blocks on a screen stay in step.
  */
 
@@ -111,24 +111,20 @@ export function EventRowSkeleton() {
 
 export function SpeakerGridSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <LoadingRegion style={styles.speakers}>
-      <Skeleton height={112} borderRadius={radius.cardLg} />
-      <View style={styles.grid}>
-        {Array.from({ length: count }, (_, i) => (
-          <View key={i} style={styles.cell}>
-            <View style={styles.speakerShape}>
-              <Skeleton width={72} height={72} borderRadius={36} />
-              <Skeleton width="70%" height={14} />
-              <Skeleton width="50%" height={10} />
-            </View>
+    <LoadingRegion style={styles.grid}>
+      {Array.from({ length: count }, (_, i) => (
+        <View key={i} style={styles.cell}>
+          <View style={styles.portrait}>
+            <Skeleton height="100%" borderRadius={radius.list} />
           </View>
-        ))}
-      </View>
+        </View>
+      ))}
     </LoadingRegion>
   );
 }
 
 const styles = StyleSheet.create({
+  portrait: { aspectRatio: 3 / 4 },
   block: { backgroundColor: colors.surface },
   grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -GUTTER / 2 },
   cell: { width: '50%', padding: GUTTER / 2 },
@@ -137,14 +133,4 @@ const styles = StyleSheet.create({
   cardShape: { width: '100%' },
   posterShape: { width: '100%', aspectRatio: 4 / 5, borderRadius: radius.list, backgroundColor: colors.surface },
   cardLines: { gap: spacing['2'], paddingTop: 10 },
-  speakers: { gap: spacing['4'] },
-  speakerShape: {
-    alignItems: 'center',
-    gap: spacing['2'],
-    padding: spacing['4'],
-    borderRadius: radius.card,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-  },
 });

@@ -143,7 +143,7 @@ function ComingSoon() {
           strokeDasharray="5 5"
         />
       </Svg>
-      <Text style={styles.comingTitle}>Passes go on sale soon</Text>
+      <Text maxFontSizeMultiplier={1.3} style={styles.comingTitle}>Passes go on sale soon</Text>
       <Text style={styles.comingText}>We'll let you know when they're live on the website.</Text>
     </View>
   );
@@ -217,7 +217,7 @@ function PassTierCard({
       {pass.description ? <Text style={styles.secondary}>{pass.description}</Text> : null}
 
       <View style={styles.priceRow}>
-        <Text style={styles.price}>{price}</Text>
+        <Text maxFontSizeMultiplier={1.3} style={styles.price}>{price}</Text>
         {per ? <Text style={styles.per}>{per}</Text> : null}
       </View>
 

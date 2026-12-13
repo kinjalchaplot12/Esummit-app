@@ -19,7 +19,7 @@ export function SectionHeader({ title, actionLabel, onActionPress, note }: Secti
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
-        <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
+        <Text maxFontSizeMultiplier={1.3} style={styles.title} accessibilityRole="header" numberOfLines={1}>
           {title}
         </Text>
         {actionLabel && onActionPress ? (

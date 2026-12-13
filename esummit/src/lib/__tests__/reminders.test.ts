@@ -27,6 +27,6 @@ describe('planReminders', () => {
   it('names the event, India time and venue', () => {
     const [plan] = planReminders(events, [first.slug], beforeSummit);
     expect(plan.title).toContain(first.name);
-    expect(plan.body).toBe('09:30 · Main Auditorium');
+    expect(plan.body).toBe('9:30 AM, Main Auditorium');
   });
 });

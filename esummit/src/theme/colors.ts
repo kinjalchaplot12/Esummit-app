@@ -39,6 +39,8 @@ export const colors = {
   warning: '#FFC46B',
   /** Text on lavender. */
   onAccent: palette.aubergine,
+  /** Text on white surfaces (sponsor logo tiles, the ticket stub). */
+  onLight: palette.ink,
 
   // Utility (not colours of their own)
   overlay: 'rgba(7, 4, 11, 0.6)',
@@ -48,35 +50,13 @@ export const colors = {
   inkVeil: 'rgba(7, 4, 11, 0.45)',
   transparent: 'transparent',
 
-  // ── @deprecated, remove in cleanup: old names, pointed at the closest v2 token ──
-  /** @deprecated, remove in cleanup → surface */
-  card: palette.plum,
-  /** @deprecated, remove in cleanup → divider */
-  cardBorder: palette.line,
-  /** @deprecated, remove in cleanup → surfaceRaised */
-  surfaceAlt: palette.aubergine,
-  /** @deprecated, remove in cleanup → textSecondary */
-  textMuted: '#C2B8CE',
-  /** @deprecated, remove in cleanup → indigo */
-  secondary: palette.indigo,
-  /** @deprecated, remove in cleanup → text (snow) */
-  onPrimary: palette.snow,
-  /** @deprecated, remove in cleanup → snow */
-  white: palette.snow,
-  /** @deprecated, remove in cleanup → ink */
-  onWhite: palette.ink,
-  /** @deprecated, remove in cleanup → glass.tint */
-  glassDark: 'rgba(7, 4, 11, 0.55)',
-  /** @deprecated, remove in cleanup (no tinted icon circles in v2) */
-  accentTint: 'rgba(216, 210, 220, 0.12)',
-  /** @deprecated, remove in cleanup (no tinted icon circles in v2) */
-  dangerTint: 'rgba(255, 155, 155, 0.12)',
-  /** @deprecated, remove in cleanup (no decorative circles in v2) */
-  faintCircle: 'rgba(216, 210, 220, 0.08)',
-  /** @deprecated, remove in cleanup */
-  passMuted: 'rgba(250, 250, 250, 0.72)',
-  /** @deprecated, remove in cleanup */
-  passDivider: 'rgba(250, 250, 250, 0.35)',
+} as const;
+
+/** 14% fills of the status colours, behind status text (badges). */
+export const tints = {
+  success: 'rgba(126, 226, 168, 0.14)',
+  danger: 'rgba(255, 155, 155, 0.14)',
+  warning: 'rgba(255, 196, 107, 0.14)',
 } as const;
 
 /** Liquid glass: only for layers that float over content (tab bar, sheets, plates over photos). */
@@ -135,27 +115,14 @@ export const ticket = {
   note: '#5E5374',
 } as const;
 
-/** Radial wash from the top centre of the Home stage: the only gradient wash in the app. */
 /** Event page registration card: vertical gradient into surface, with a violet ring. */
 export const registrationCard = {
   gradient: ['#1E1433', palette.plum] as const,
   ring: 'rgba(78, 26, 128, 0.7)',
 } as const;
 
+/** Radial wash from the top centre of the Home stage, Login hero and onboarding window. */
 export const spotlight = { color: palette.orchid, opacity: 0.42 } as const;
-
-/** @deprecated, remove in cleanup → use ticketGradient. Pass card gradient. */
-export const passGradient = {
-  colors: [palette.rebecca, palette.indigo] as const,
-  start: { x: 0, y: 0 },
-  end: { x: 1, y: 1 },
-} as const;
-
-/** @deprecated, remove in cleanup (no scrims over images in v2). */
-export const cardScrim = {
-  colors: ['rgba(7, 4, 11, 0)', 'rgba(7, 4, 11, 0.55)', 'rgba(7, 4, 11, 0.92)'] as const,
-  locations: [0.3, 0.6, 1] as const,
-} as const;
 
 /** Google "G" mark — colours fixed by Google's sign-in branding guidelines. */
 export const googleColors = {

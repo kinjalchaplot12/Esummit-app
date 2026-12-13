@@ -10,7 +10,7 @@ import { router } from 'expo-router';
 import { useAuthStore, selectUser } from '../store/authStore';
 import { initials } from '../lib/format';
 import { colors, fontFamily, fontSize, minTouchTarget, screenPadding, spacing } from '../theme';
-import { Button } from './Button';
+import { SoftButton } from './SoftButton';
 import { LogoBox } from './LogoBox';
 import { PressableScale } from './PressableScale';
 
@@ -34,7 +34,7 @@ export function Header() {
           </Text>
         </PressableScale>
       ) : (
-        <Button label="Login" size="sm" onPress={() => router.push('/(auth)/login')} />
+        <SoftButton label="Log in" onPress={() => router.push('/(auth)/login')} />
       )}
 
       <LogoBox />

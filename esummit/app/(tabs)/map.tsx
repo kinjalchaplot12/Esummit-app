@@ -146,7 +146,7 @@ export default function MapScreen(): React.JSX.Element {
               onPress={() => setQuery('')}
               accessibilityRole="button"
               accessibilityLabel="Clear search"
-              hitSlop={12}
+              hitSlop={13}
             >
               <X size={18} color={colors.textTertiary} strokeWidth={iconStroke} />
             </Pressable>
@@ -157,7 +157,7 @@ export default function MapScreen(): React.JSX.Element {
       <DateTiles options={FILTERS} value={filter} onChange={setFilter} height={72} stretch />
 
       <View style={styles.heading}>
-        <Text style={styles.listTitle} accessibilityRole="header">
+        <Text maxFontSizeMultiplier={1.3} style={styles.listTitle} accessibilityRole="header">
           {active.title}
         </Text>
         {!isPending && !isError ? (

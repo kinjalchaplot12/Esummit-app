@@ -169,7 +169,7 @@ export default function EventsScreen(): React.JSX.Element {
               onPress={() => setQuery('')}
               accessibilityRole="button"
               accessibilityLabel="Clear search"
-              hitSlop={12}
+              hitSlop={13}
             >
               <X size={18} color={colors.textTertiary} strokeWidth={iconStroke} />
             </Pressable>

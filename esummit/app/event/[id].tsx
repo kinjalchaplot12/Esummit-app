@@ -30,7 +30,7 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArrowLeft,
@@ -140,7 +140,7 @@ export default function EventDetailScreen(): React.JSX.Element {
       <SafeAreaView style={[styles.safe, styles.center]}>
         {notFound ? (
           <View style={styles.missing}>
-            <Text style={styles.missingTitle}>Event not found</Text>
+            <Text maxFontSizeMultiplier={1.3} style={styles.missingTitle}>Event not found</Text>
             <Text style={styles.body}>It may have been removed or renamed.</Text>
             <TactileButton label="Back to events" onPress={goBack} />
           </View>
@@ -221,7 +221,7 @@ export default function EventDetailScreen(): React.JSX.Element {
         {/* ── Title ──────────────────────────────────────────── */}
         <View style={styles.titleBlock}>
           <Text style={styles.dayLine}>{dayLine(event)}</Text>
-          <Text style={styles.title} accessibilityRole="header" numberOfLines={3}>
+          <Text maxFontSizeMultiplier={1.3} style={styles.title} accessibilityRole="header" numberOfLines={3}>
             {event.name}
           </Text>
         </View>
@@ -685,7 +685,7 @@ function TeamDetails({
         <View style={styles.codeBox}>
           <View style={styles.flex}>
             <Text style={styles.rowSub}>Join code</Text>
-            <Text style={styles.code} selectable accessibilityLabel={`Join code ${team.joinCode.split('').join(' ')}`}>
+            <Text maxFontSizeMultiplier={1.3} style={styles.code} selectable accessibilityLabel={`Join code ${team.joinCode.split('').join(' ')}`}>
               {team.joinCode}
             </Text>
           </View>
@@ -867,13 +867,14 @@ function DocumentRow({ doc, last }: { doc: EventDocument; last: boolean }) {
 
 /** Glass bookmark: fills lavender when saved and pops (0.6 → 1 with overshoot) with a light haptic. */
 function BookmarkButton({ saved, onToggle }: { saved: boolean; onToggle: () => void }) {
+  const reduceMotion = useReducedMotion();
   const scale = useSharedValue(1);
   const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   return (
     <PressableScale
       onPress={() => {
-        if (!saved) {
+        if (!saved && !reduceMotion) {
           scale.value = 0.6;
           scale.value = withSpring(1, { damping: 7, stiffness: 260 });
         }
@@ -881,7 +882,7 @@ function BookmarkButton({ saved, onToggle }: { saved: boolean; onToggle: () => v
         onToggle();
       }}
       accessibilityRole="button"
-      accessibilityLabel={saved ? 'Remove bookmark' : 'Bookmark event'}
+      accessibilityLabel={saved ? 'Remove from saved events' : 'Save event'}
       accessibilityState={{ selected: saved }}
     >
       <Glass radius={minTouchTarget / 2} style={styles.roundGlass}>
@@ -995,6 +996,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.tile,
     padding: spacing['3'],
   },
+  // Letter spacing here is for reading a code aloud, not a label style.
   code: { fontFamily: fontFamily.display, fontSize: 28, lineHeight: 30, letterSpacing: 3, color: colors.text },
   member: { flexDirection: 'row', alignItems: 'center', gap: spacing['2'], minHeight: minTouchTarget },
   memberDivided: { borderBottomWidth: 1, borderBottomColor: colors.divider },

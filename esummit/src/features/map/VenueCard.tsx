@@ -72,7 +72,8 @@ const PHOTO = 40;
 /** Row padding + icon + gap: the divider starts under the text. */
 const DIVIDER_INSET = 16 + 20 + 14;
 
-export function VenueRow({ place, last }: { place: CampusLocation; last: boolean }) {
+/** Memoised: the list re-renders on every search keystroke. */
+export const VenueRow = React.memo(function VenueRow({ place, last }: { place: CampusLocation; last: boolean }) {
   const Icon = CATEGORY_ICON[place.category];
   const category = CATEGORY_LABEL[place.category];
 
@@ -104,7 +105,7 @@ export function VenueRow({ place, last }: { place: CampusLocation; last: boolean
       />
     </PressableScale>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: {

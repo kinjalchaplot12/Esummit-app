@@ -3,7 +3,7 @@
  * src/features/reminders turns the result into scheduled local notifications.
  */
 
-import type { AppEvent } from '../features/events/model';
+import { clock12, type AppEvent } from '../features/events/model';
 
 /** Reminders fire this long before an event starts. */
 export const REMINDER_LEAD_MINUTES = 15;
@@ -34,6 +34,6 @@ export function planReminders(events: AppEvent[], eventIds: Iterable<string>, no
       eventId: event.slug,
       fireAt,
       title: `${event.name} starts in ${REMINDER_LEAD_MINUTES} min`,
-      body: `${event.startTime} · ${event.venue}`,
+      body: `${event.startTime ? clock12(event.startTime) : 'Today'}, ${event.venue}`,
     }));
 }

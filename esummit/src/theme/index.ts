@@ -26,10 +26,9 @@ export {
   ticketGradient,
   ticket,
   spotlight,
-  passGradient,
   googleColors,
-  cardScrim,
   registrationCard,
+  tints,
 } from './colors';
 export { fontFamily, fontSize, lineHeight, typography, iconStroke, iconStrokeActive } from './fonts';
 export { spacing, screenPadding, minTouchTarget, tabBar } from './spacing';

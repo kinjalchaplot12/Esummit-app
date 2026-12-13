@@ -12,13 +12,13 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, LogOut } from 'lucide-react-native';
+import { ArrowLeft, CircleAlert, LogOut } from 'lucide-react-native';
 import { api } from '../src/api/client';
-import { Button, Checkbox, Chip, ErrorState, IconButton, Input, Screen } from '../src/components';
+import { Checkbox, Chip, ErrorState, IconButton, Input, Screen, TactileButton } from '../src/components';
 import { errorMessage, fieldErrors } from '../src/lib/errors';
 import { PHONE_RE, type OnboardingInput, type Profession } from '../src/lib/schemas';
 import { useAuthStore } from '../src/store/authStore';
-import { colors, fontFamily, fontSize, minTouchTarget, spacing } from '../src/theme';
+import { colors, fontFamily, iconStroke, minTouchTarget, radius, spacing, typography } from '../src/theme';
 
 type Field =
   | 'firstName'
@@ -104,8 +104,8 @@ export default function CompleteProfileScreen(): React.JSX.Element {
   if (!signedIn) {
     return (
       <Screen contentStyle={styles.center}>
-        <Text style={styles.title}>Log in first</Text>
-        <Button label="Log in" onPress={() => router.replace('/(auth)/login')} />
+        <Text maxFontSizeMultiplier={1.3} style={styles.title}>Log in first</Text>
+        <TactileButton label="Log in" onPress={() => router.replace('/(auth)/login')} />
       </Screen>
     );
   }
@@ -125,7 +125,7 @@ export default function CompleteProfileScreen(): React.JSX.Element {
   if (!form.data || !v) {
     return (
       <Screen contentStyle={styles.center}>
-        <ActivityIndicator color={colors.accent} size="large" />
+        <ActivityIndicator color={colors.accentText} size="large" />
       </Screen>
     );
   }
@@ -182,7 +182,7 @@ export default function CompleteProfileScreen(): React.JSX.Element {
         )}
       </View>
 
-      <Text style={styles.title} accessibilityRole="header">
+      <Text maxFontSizeMultiplier={1.3} style={styles.title} accessibilityRole="header">
         {editing ? 'Edit profile' : 'Complete your profile'}
       </Text>
       <Text style={styles.subtitle}>
@@ -249,7 +249,7 @@ export default function CompleteProfileScreen(): React.JSX.Element {
         </View>
 
         <View style={styles.group}>
-          <Text style={styles.label}>I am a…</Text>
+          <Text style={styles.label}>I am a</Text>
           <View style={styles.chips}>
             {professions.map((p) => (
               <Chip
@@ -300,12 +300,13 @@ export default function CompleteProfileScreen(): React.JSX.Element {
       </View>
 
       {formError ? (
-        <Text style={styles.formError} accessibilityLiveRegion="polite">
-          {formError}
-        </Text>
+        <View style={styles.notice} accessibilityLiveRegion="polite">
+          <CircleAlert size={20} color={colors.danger} strokeWidth={iconStroke} />
+          <Text style={styles.noticeText}>{formError}</Text>
+        </View>
       ) : null}
 
-      <Button label={editing ? 'Save' : 'Continue'} onPress={submit} loading={busy} disabled={busy} fullWidth size="lg" />
+      <TactileButton label={editing ? 'Save' : 'Continue'} onPress={submit} loading={busy} disabled={busy} fullWidth size="lg" />
     </Screen>
   );
 }
@@ -314,27 +315,24 @@ const styles = StyleSheet.create({
   content: { paddingTop: spacing['2'], paddingBottom: spacing['8'] },
   center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: spacing['4'] },
   topRow: { height: minTouchTarget, justifyContent: 'center', marginBottom: spacing['4'] },
-  title: { fontFamily: fontFamily.heading, fontSize: fontSize['3xl'], color: colors.text },
-  subtitle: {
-    fontFamily: fontFamily.body,
-    fontSize: fontSize.base,
-    color: colors.textMuted,
-    marginTop: spacing['2'],
-    lineHeight: fontSize.base * 1.5,
-  },
+  title: { ...typography.screenTitle, fontSize: 40, lineHeight: 40, color: colors.text },
+  subtitle: { fontFamily: fontFamily.body, fontSize: 15, lineHeight: 22, color: colors.textSecondary, marginTop: spacing['2'] },
   form: { gap: spacing['4'], marginTop: spacing['6'], marginBottom: spacing['6'] },
   row: { flexDirection: 'row', gap: spacing['3'] },
   flex: { flex: 1 },
   group: { gap: spacing['2'] },
-  label: { fontFamily: fontFamily.bodyMedium, fontSize: fontSize.sm, color: colors.text },
+  label: { fontFamily: fontFamily.bodySemiBold, fontSize: 14, color: colors.text },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing['2'] },
-  error: { fontFamily: fontFamily.body, fontSize: fontSize.xs, color: colors.danger },
-  small: { fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.textMuted },
-  formError: {
-    fontFamily: fontFamily.body,
-    fontSize: fontSize.sm,
-    color: colors.danger,
-    textAlign: 'center',
-    marginBottom: spacing['4'],
+  error: { fontFamily: fontFamily.bodyMedium, fontSize: 12.5, color: colors.danger },
+  small: { fontFamily: fontFamily.body, fontSize: 14, color: colors.textSecondary },
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing['3'],
+    backgroundColor: colors.surface,
+    borderRadius: radius.tile,
+    padding: spacing['4'],
+    marginBottom: spacing['5'],
   },
+  noticeText: { flex: 1, fontFamily: fontFamily.bodyMedium, fontSize: 14, lineHeight: 20, color: colors.text },
 });

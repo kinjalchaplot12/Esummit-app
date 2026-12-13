@@ -8,7 +8,7 @@
 import React, { useId } from 'react';
 import { StyleSheet } from 'react-native';
 import Svg, { Defs, LinearGradient, Mask, Path, Pattern, Rect, Stop } from 'react-native-svg';
-import { colors } from '../theme';
+import { colors, palette } from '../theme';
 
 export const JAALI_TILE = 36;
 const TILE = JAALI_TILE;
@@ -26,8 +26,8 @@ export function Jaali({ opacity = 0.07, fade = false }: { opacity?: number; fade
         {fade ? (
           <>
             <LinearGradient id={`g${id}`} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#fff" stopOpacity={1} />
-              <Stop offset="1" stopColor="#fff" stopOpacity={0} />
+              <Stop offset="0" stopColor={palette.snow} stopOpacity={1} />
+              <Stop offset="1" stopColor={palette.snow} stopOpacity={0} />
             </LinearGradient>
             <Mask id={`m${id}`}>
               <Rect width="100%" height="100%" fill={`url(#g${id})`} />

@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   divider: { borderTopWidth: 1, borderTopColor: colors.divider, marginLeft: spacing['4'], paddingLeft: 0 },
   timeCol: { width: 58 },
   time: { ...typography.scheduleTime, color: colors.text },
-  period: { fontFamily: fontFamily.bodyMedium, fontSize: 11, lineHeight: 14, color: colors.textTertiary, marginTop: 2 },
+  period: { fontFamily: fontFamily.bodyMedium, fontSize: 11, lineHeight: 14, color: colors.textSecondary, marginTop: 2 },
   middle: { flex: 1, gap: 4 },
   name: { fontFamily: fontFamily.bodySemiBold, fontSize: 15.5, color: colors.text },
   meta: { flexDirection: 'row', alignItems: 'center', gap: spacing['2'], flexWrap: 'nowrap' },

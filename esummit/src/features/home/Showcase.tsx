@@ -17,7 +17,7 @@ import { Glass, Marquee, PressableScale, SectionHeader } from '../../components'
 import { summit } from '../../data/placeholder';
 import { useInvestorsQuery, useSpeakersQuery, useSponsorsQuery } from '../../data/queries';
 import type { Person, Sponsor } from '../../lib/schemas';
-import { colors, fontFamily, placeholderTone, radius, screenPadding, spacing } from '../../theme';
+import { colors, fontFamily, iconStroke, placeholderTone, radius, screenPadding, spacing } from '../../theme';
 import { PersonSheet, personRole } from '../people/PersonViews';
 
 const YEAR = summit.startDate.slice(0, 4);
@@ -49,7 +49,7 @@ function PersonTile({ person, index, past, onPress }: { person: Person; index: n
         <Image source={{ uri: person.photoUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
       ) : (
         <View style={[StyleSheet.absoluteFill, styles.noPhoto, { backgroundColor: placeholderTone(index) }]}>
-          <User size={56} color={colors.accent} strokeWidth={1.25} style={styles.silhouette} />
+          <User size={56} color={colors.accent} strokeWidth={iconStroke} style={styles.silhouette} />
         </View>
       )}
       {past && person.year ? (
@@ -194,5 +194,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logo: { width: '100%', height: '100%' },
-  logoName: { fontFamily: fontFamily.bodySemiBold, fontSize: 11, color: colors.onWhite, textAlign: 'center' },
+  logoName: { fontFamily: fontFamily.bodySemiBold, fontSize: 11, color: colors.onLight, textAlign: 'center' },
 });

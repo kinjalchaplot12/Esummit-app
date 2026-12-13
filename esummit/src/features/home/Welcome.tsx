@@ -50,7 +50,7 @@ export function Welcome(): React.JSX.Element {
           {summitDateRange(summit.startDate, summit.endDate)}, {summit.venue}
         </Text>
         {/* The name already ends in ’27: never append the year again. */}
-        <Text style={styles.title} accessibilityRole="header">
+        <Text maxFontSizeMultiplier={1.3} style={styles.title} accessibilityRole="header">
           {summit.name}
         </Text>
         {events && !isError ? (
@@ -134,5 +134,5 @@ const styles = StyleSheet.create({
   startsIn: { fontFamily: fontFamily.bodyMedium, fontSize: 12.5, color: colors.textSecondary, marginBottom: 2 },
   groups: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   group: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
-  unit: { fontFamily: fontFamily.bodyMedium, fontSize: 11, lineHeight: 14, color: colors.textTertiary, marginBottom: 2 },
+  unit: { fontFamily: fontFamily.bodyMedium, fontSize: 11, lineHeight: 14, color: colors.textSecondary, marginBottom: 2 },
 });

@@ -2,10 +2,11 @@
  * RollingNumber — a 2-digit number whose digits roll up when they change
  * (Home countdown). Each digit is a 0–9 column in a box one line tall; the
  * column slides to the new digit over 280ms. With Reduce Motion on, digits swap.
+ * Font scaling is applied here (capped at 1.3x) so the clip box grows with the text.
  */
 
 import React, { useEffect } from 'react';
-import { StyleSheet, Text, View, type TextStyle } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions, type TextStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { fontFamily } from '../theme';
 
@@ -19,7 +20,12 @@ interface RollingNumberProps {
   fontFamily?: string;
 }
 
-export function RollingNumber({ value, fontSize, lineHeight, color, fontFamily: family = fontFamily.display }: RollingNumberProps) {
+const MAX_SCALE = 1.3;
+
+export function RollingNumber({ value, fontSize: baseSize, lineHeight: baseLine, color, fontFamily: family = fontFamily.display }: RollingNumberProps) {
+  const scale = Math.min(Math.max(useWindowDimensions().fontScale, 1), MAX_SCALE);
+  const fontSize = Math.round(baseSize * scale);
+  const lineHeight = Math.round(baseLine * scale);
   const text = String(Math.max(0, Math.floor(value))).padStart(2, '0');
   const style: TextStyle = { fontFamily: family, fontSize, lineHeight, height: lineHeight, color, fontVariant: ['tabular-nums'] };
   return (
@@ -45,10 +51,12 @@ function Digit({ digit, lineHeight, textStyle }: { digit: number; lineHeight: nu
   return (
     <View style={{ height: lineHeight, overflow: 'hidden' }} importantForAccessibility="no-hide-descendants">
       {/* An invisible copy of the widest digit sets the box width. */}
-      <Text style={[textStyle, styles.sizer]}>0</Text>
+      <Text allowFontScaling={false} style={[textStyle, styles.sizer]}>
+        0
+      </Text>
       <Animated.View style={[styles.column, colStyle]}>
         {DIGITS.map((d) => (
-          <Text key={d} style={textStyle}>
+          <Text key={d} allowFontScaling={false} style={textStyle}>
             {d}
           </Text>
         ))}

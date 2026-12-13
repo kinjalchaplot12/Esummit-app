@@ -11,7 +11,7 @@ export function CtaCard({ section }: { section: CtaSection }): React.JSX.Element
   return (
     <View style={styles.card}>
       <View style={styles.text}>
-        <Text style={styles.title} accessibilityRole="header">
+        <Text maxFontSizeMultiplier={1.3} style={styles.title} accessibilityRole="header">
           {section.title}
         </Text>
         {section.subtitle ? <Text style={styles.subtitle}>{section.subtitle}</Text> : null}

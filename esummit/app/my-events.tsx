@@ -6,20 +6,14 @@
  */
 
 import React, { useEffect, useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, Bookmark, CalendarPlus } from 'lucide-react-native';
-import {
-  EmptyState,
-  ErrorState,
-  EventCard,
-  EventGridSkeleton,
-  IconButton,
-} from '../src/components';
+import { Bookmark, CalendarPlus } from 'lucide-react-native';
+import { BackTitle, EmptyState, ErrorState, EventCard, EventGridSkeleton } from '../src/components';
 import { useEventsQuery } from '../src/data/queries';
 import { useBookmarkStore } from '../src/store/bookmarkStore';
-import { colors, fontFamily, fontSize, screenPadding, spacing } from '../src/theme';
+import { colors, screenPadding, spacing } from '../src/theme';
 
 const GUTTER = spacing['3'];
 
@@ -43,7 +37,6 @@ export default function MyEventsScreen(): React.JSX.Element {
     [events, saved, savedIds],
   );
 
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/profile'));
   const title = saved ? 'Saved events' : 'Registered events';
   const browse = () => router.push('/(tabs)/events');
 
@@ -84,14 +77,9 @@ export default function MyEventsScreen(): React.JSX.Element {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <View style={styles.topBar}>
-        <IconButton icon={ArrowLeft} onPress={goBack} accessibilityLabel="Go back" />
-        <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
-          {title}
-        </Text>
-      </View>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {body}
+        <BackTitle title={title} size={40} fallback="/(tabs)/profile" />
+        <View style={styles.body}>{body}</View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -99,15 +87,8 @@ export default function MyEventsScreen(): React.JSX.Element {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing['3'],
-    paddingHorizontal: screenPadding,
-    paddingVertical: spacing['2'],
-  },
-  title: { flex: 1, fontFamily: fontFamily.heading, fontSize: fontSize['2xl'], color: colors.text },
-  content: { padding: screenPadding },
+  content: { paddingBottom: spacing['10'], gap: spacing['5'] },
+  body: { paddingHorizontal: screenPadding },
   grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -GUTTER / 2 },
   cell: { width: '50%', padding: GUTTER / 2 },
 });

@@ -12,7 +12,7 @@ import { LogoBox } from './LogoBox';
 export function TitleBar({ title }: { title: string }): React.JSX.Element {
   return (
     <View style={styles.bar}>
-      <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
+      <Text maxFontSizeMultiplier={1.3} style={styles.title} accessibilityRole="header" numberOfLines={1}>
         {title}
       </Text>
       <LogoBox />

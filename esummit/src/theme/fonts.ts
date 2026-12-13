@@ -18,12 +18,6 @@ export const fontFamily = {
   bodySemiBold: 'HankenGrotesk_600SemiBold',
   bodyBold: 'HankenGrotesk_700Bold',
 
-  /** @deprecated, remove in cleanup → displayBold */
-  heading: 'BigShoulders_700Bold',
-  /** @deprecated, remove in cleanup → displaySemiBold */
-  headingSemiBold: 'BigShoulders_600SemiBold',
-  /** @deprecated, remove in cleanup → displaySemiBold */
-  headingMedium: 'BigShoulders_600SemiBold',
 } as const;
 
 export const fontSize = {

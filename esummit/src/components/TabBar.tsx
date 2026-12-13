@@ -86,7 +86,7 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
               style={styles.tab}
             >
               <TabIcon Icon={Icon} focused={focused} />
-              <Text numberOfLines={1} style={[styles.label, focused && styles.labelActive]}>
+              <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.label, focused && styles.labelActive]}>
                 {label}
               </Text>
             </PressableScale>
@@ -115,6 +115,7 @@ function TabIcon({ Icon, focused }: { Icon: LucideIcon; focused: boolean }) {
     <Animated.View style={[styles.icon, iconStyle]}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.center, glowStyle]}>
         <View style={[StyleSheet.absoluteFill, styles.center, styles.glowOuter]}>
+          {/* Glow layers: thick, faded copies of the icon's own outline (not the icon itself). */}
           <Icon size={ICON_SIZE} color={palette.orchid} strokeWidth={7} />
         </View>
         <View style={[StyleSheet.absoluteFill, styles.center, styles.glowInner]}>
@@ -172,6 +173,6 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 2,
     backgroundColor: colors.accent,
   },
-  label: { ...typography.tabLabel, color: colors.textTertiary },
+  label: { ...typography.tabLabel, color: colors.textSecondary },
   labelActive: { fontFamily: fontFamily.bodyBold, color: colors.text },
 });

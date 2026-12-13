@@ -63,7 +63,7 @@ export function PassCard({ summitName, venue, tierName, holderName, passCode, va
             <Text style={styles.activeText}>Active</Text>
           </View>
         </View>
-        <Text style={styles.tier} numberOfLines={2} accessibilityRole="header">
+        <Text maxFontSizeMultiplier={1.3} style={styles.tier} numberOfLines={2} accessibilityRole="header">
           {tierName}
         </Text>
         <View style={styles.grid}>
@@ -97,8 +97,8 @@ function Field({ label, value, flex, selectable }: { label: string; value: strin
   );
 }
 
-/** A diagonal light band sweeping left → right, then pausing. Off with reduced motion. */
-function Sheen() {
+/** A diagonal light band sweeping left → right, then pausing. Off with reduced motion. Fills its parent. */
+export function Sheen() {
   const reduceMotion = useReducedMotion();
   const [width, setWidth] = useState(0);
   const progress = useSharedValue(0);

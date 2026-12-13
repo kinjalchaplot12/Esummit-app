@@ -13,7 +13,7 @@
  * Keep it to at most 3 glass layers on screen (performance).
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { glass } from '../theme';
@@ -30,21 +30,38 @@ interface GlassProps {
   children?: React.ReactNode;
 }
 
+// One shared "Reduce transparency" listener for every Glass on screen (a speaker grid
+// can show 20 plates; they shouldn't each subscribe).
+let reduceTransparency = false;
+const listeners = new Set<() => void>();
+let subscription: { remove: () => void } | null = null;
+
+function setReduceTransparency(v: boolean) {
+  if (v === reduceTransparency) return;
+  reduceTransparency = v;
+  listeners.forEach((l) => l());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  if (!subscription) {
+    subscription = AccessibilityInfo.addEventListener('reduceTransparencyChanged', setReduceTransparency);
+    AccessibilityInfo.isReduceTransparencyEnabled()
+      .then(setReduceTransparency)
+      .catch(() => undefined);
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0 && subscription) {
+      subscription.remove();
+      subscription = null;
+    }
+  };
+}
+
 /** True while the system "Reduce transparency" setting is on (iOS; always false on Android). */
 export function useReduceTransparency(): boolean {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    AccessibilityInfo.isReduceTransparencyEnabled()
-      .then((v) => alive && setOn(v))
-      .catch(() => undefined);
-    const sub = AccessibilityInfo.addEventListener('reduceTransparencyChanged', setOn);
-    return () => {
-      alive = false;
-      sub.remove();
-    };
-  }, []);
-  return on;
+  return useSyncExternalStore(subscribe, () => reduceTransparency);
 }
 
 export function Glass({ radius = 0, tint = 'tint', bordered = true, style, children }: GlassProps) {

@@ -42,7 +42,8 @@ export const EVENT_STATUS: Record<EventStatusKind, { label: string; dot: string;
   closed: { label: 'Registration closed', dot: colors.textTertiary, text: colors.textSecondary },
 };
 
-export function EventCard({ event, size, showDate = false, onPress, style }: EventCardProps) {
+/** Memoised: grids re-render on every search keystroke, and the cards' props rarely change. */
+export const EventCard = React.memo(function EventCard({ event, size, showDate = false, onPress, style }: EventCardProps) {
   const now = useNow(60_000);
   const kind = eventStatusKind(event, now);
   const status = EVENT_STATUS[kind];
@@ -91,7 +92,7 @@ export function EventCard({ event, size, showDate = false, onPress, style }: Eve
       ) : null}
     </PressableScale>
   );
-}
+});
 
 const styles = StyleSheet.create({
   fill: { width: '100%' },
