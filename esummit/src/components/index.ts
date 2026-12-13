@@ -21,7 +21,7 @@ export { Marquee } from './Marquee';
 export { Glass, useReduceTransparency, type GlassTint } from './Glass';
 export { TactileButton } from './TactileButton';
 export { SoftButton } from './SoftButton';
-export { Jaali } from './Jaali';
+export { JAALI_PATH, JAALI_TILE, Jaali } from './Jaali';
 export { Spotlight } from './Spotlight';
 export { LivePing } from './LivePing';
 export { RollingNumber } from './RollingNumber';

@@ -22,6 +22,8 @@ export const colors = {
   background: palette.ink,
   stage: palette.night,
   surface: palette.plum,
+  /** A step darker than surface: long lists that sit on the page (Campus places). */
+  surfaceDim: '#120C1E',
   surfaceRaised: palette.aubergine,
   divider: palette.line,
   primary: palette.rebecca,
@@ -114,6 +116,24 @@ export function placeholderTone(seed: string | number = 0): string {
 }
 
 export const ticketGradient = ['#4E1A80', '#3D1269', '#2A0D4A'] as const; // 160deg
+
+/** The pass ticket: text on the gradient, the holographic sheen, the perforation and the stub. */
+export const ticket = {
+  summit: 'rgba(250, 250, 250, 0.78)',
+  label: 'rgba(250, 250, 250, 0.7)',
+  /** transparent → lilac 18% → white 28% → mint 14% → transparent */
+  sheen: [
+    'rgba(185, 163, 222, 0)',
+    'rgba(185, 163, 222, 0.18)',
+    'rgba(255, 255, 255, 0.28)',
+    'rgba(126, 226, 168, 0.14)',
+    'rgba(126, 226, 168, 0)',
+  ] as const,
+  perforation: 'rgba(61, 18, 105, 0.35)',
+  stub: palette.snow,
+  ink: palette.ink,
+  note: '#5E5374',
+} as const;
 
 /** Radial wash from the top centre of the Home stage: the only gradient wash in the app. */
 /** Event page registration card: vertical gradient into surface, with a violet ring. */

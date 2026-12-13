@@ -13,13 +13,15 @@ interface SoftButtonProps {
   label: string;
   onPress: () => void;
   icon?: LucideIcon;
+  /** Icon after the label. */
+  trailingIcon?: LucideIcon;
   disabled?: boolean;
   fullWidth?: boolean;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }
 
-export function SoftButton({ label, onPress, icon: Icon, disabled, fullWidth, accessibilityLabel, style }: SoftButtonProps) {
+export function SoftButton({ label, onPress, icon: Icon, trailingIcon: Trailing, disabled, fullWidth, accessibilityLabel, style }: SoftButtonProps) {
   return (
     <PressableScale
       onPress={onPress}
@@ -34,6 +36,7 @@ export function SoftButton({ label, onPress, icon: Icon, disabled, fullWidth, ac
       <Text numberOfLines={1} style={styles.label}>
         {label}
       </Text>
+      {Trailing ? <Trailing size={16} color={colors.accent} strokeWidth={iconStroke} /> : null}
     </PressableScale>
   );
 }

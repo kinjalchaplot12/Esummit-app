@@ -1,7 +1,7 @@
 /**
  * DateTiles — a horizontal row of 64×64 filter tiles (Events "When", Campus filters).
  * Each tile: a big line (Big Shoulders 800, 24) over a small label (Hanken 600, 11),
- * or an icon over a label. The selected tile is tactile (gradient, top highlight,
+ * or a lavender icon over a label. `stretch` makes equal-width tiles in one row. The selected tile is tactile (gradient, top highlight,
  * coloured shadow, snow text); the rest are flat surface tiles.
  * Press scale 0.97 and a selection haptic.
  */
@@ -31,9 +31,78 @@ interface DateTilesProps<T> {
   /** Tile width (64 by default; 72-tall tiles for icons pass height). */
   size?: number;
   height?: number;
+  /** Fill the row with equal-width tiles instead of a horizontal scroll (Campus filters). */
+  stretch?: boolean;
 }
 
-export function DateTiles<T extends string | number>({ options, value, onChange, size = 64, height = 64 }: DateTilesProps<T>) {
+export function DateTiles<T extends string | number>({
+  options,
+  value,
+  onChange,
+  size = 64,
+  height = 64,
+  stretch = false,
+}: DateTilesProps<T>) {
+  const tiles = options.map((o) => {
+    const selected = o.value === value;
+    const fg = selected ? colors.text : colors.textSecondary;
+    return (
+      <PressableScale
+        key={String(o.value)}
+        scaleTo={0.97}
+        onPress={() => {
+          if (selected) return;
+          Haptics.selectionAsync().catch(() => undefined);
+          onChange(o.value);
+        }}
+        accessibilityRole="tab"
+        accessibilityState={{ selected }}
+        accessibilityLabel={o.accessibilityLabel ?? [o.big, o.small].filter(Boolean).join(', ')}
+        style={[
+          styles.tile,
+          stretch ? styles.stretch : { width: size },
+          { height },
+          selected ? tactile.shadow : styles.flat,
+        ]}
+      >
+        {selected ? (
+          <>
+            <LinearGradient
+              colors={tactile.gradient}
+              locations={tactile.locations}
+              style={[StyleSheet.absoluteFill, styles.gradient]}
+            />
+            <View pointerEvents="none" style={styles.shade} />
+          </>
+        ) : null}
+        {o.icon ? (
+          <o.icon
+            size={22}
+            color={selected ? colors.text : colors.accent}
+            strokeWidth={iconStroke}
+          />
+        ) : null}
+        {o.big ? (
+          <Text style={[styles.big, { color: fg }]} numberOfLines={1}>
+            {o.big}
+          </Text>
+        ) : null}
+        {o.small ? (
+          <Text style={[styles.small, o.icon && styles.iconLabel, { color: fg }]} numberOfLines={1}>
+            {o.small}
+          </Text>
+        ) : null}
+      </PressableScale>
+    );
+  });
+
+  if (stretch) {
+    return (
+      <View style={[styles.row, styles.stretchRow]} accessibilityRole="tablist">
+        {tiles}
+      </View>
+    );
+  }
   return (
     <ScrollView
       horizontal
@@ -42,47 +111,7 @@ export function DateTiles<T extends string | number>({ options, value, onChange,
       style={styles.bleed}
       accessibilityRole="tablist"
     >
-      {options.map((o) => {
-        const selected = o.value === value;
-        const fg = selected ? colors.text : colors.textSecondary;
-        return (
-          <PressableScale
-            key={String(o.value)}
-            scaleTo={0.97}
-            onPress={() => {
-              if (selected) return;
-              Haptics.selectionAsync().catch(() => undefined);
-              onChange(o.value);
-            }}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            accessibilityLabel={o.accessibilityLabel ?? [o.big, o.small].filter(Boolean).join(', ')}
-            style={[styles.tile, { width: size, height }, selected ? tactile.shadow : styles.flat]}
-          >
-            {selected ? (
-              <>
-                <LinearGradient
-                  colors={tactile.gradient}
-                  locations={tactile.locations}
-                  style={[StyleSheet.absoluteFill, styles.gradient]}
-                />
-                <View pointerEvents="none" style={styles.shade} />
-              </>
-            ) : null}
-            {o.icon ? <o.icon size={22} color={fg} strokeWidth={iconStroke} /> : null}
-            {o.big ? (
-              <Text style={[styles.big, { color: fg }]} numberOfLines={1}>
-                {o.big}
-              </Text>
-            ) : null}
-            {o.small ? (
-              <Text style={[styles.small, { color: fg }]} numberOfLines={1}>
-                {o.small}
-              </Text>
-            ) : null}
-          </PressableScale>
-        );
-      })}
+      {tiles}
     </ScrollView>
   );
 }
@@ -90,6 +119,9 @@ export function DateTiles<T extends string | number>({ options, value, onChange,
 const styles = StyleSheet.create({
   bleed: { marginHorizontal: -screenPadding, flexGrow: 0 },
   row: { paddingHorizontal: screenPadding, paddingVertical: spacing['3'], gap: spacing['2'] },
+  stretchRow: { flexDirection: 'row', paddingHorizontal: 0 },
+  stretch: { flex: 1 },
+  iconLabel: { fontSize: 12, lineHeight: 15, marginTop: 4 },
   tile: { borderRadius: radius.tile, alignItems: 'center', justifyContent: 'center', gap: 2 },
   flat: { backgroundColor: colors.surface },
   gradient: { borderRadius: radius.tile, borderTopWidth: 1, borderTopColor: tactile.highlight },

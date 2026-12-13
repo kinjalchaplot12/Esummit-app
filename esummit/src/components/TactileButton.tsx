@@ -25,6 +25,8 @@ interface TactileButtonProps {
   disabled?: boolean;
   loading?: boolean;
   leftIcon?: React.ReactNode;
+  /** Icon after the label (e.g. ExternalLink on "Buy on website"). */
+  rightIcon?: React.ReactNode;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }
@@ -37,6 +39,7 @@ export function TactileButton({
   disabled = false,
   loading = false,
   leftIcon,
+  rightIcon,
   accessibilityLabel,
   style,
 }: TactileButtonProps): React.JSX.Element {
@@ -95,6 +98,7 @@ export function TactileButton({
           <Text numberOfLines={1} style={[styles.label, isDisabled && styles.labelDisabled]}>
             {label}
           </Text>
+          {rightIcon}
         </View>
       )}
     </AnimatedPressable>

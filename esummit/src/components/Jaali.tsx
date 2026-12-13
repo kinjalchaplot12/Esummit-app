@@ -10,8 +10,10 @@ import { StyleSheet } from 'react-native';
 import Svg, { Defs, LinearGradient, Mask, Path, Pattern, Rect, Stop } from 'react-native-svg';
 import { colors } from '../theme';
 
-const TILE = 36;
-const PATH = 'M11 11h14v14H11z M18 8 L28 18 L18 28 L8 18Z M0 18H8 M28 18H36 M18 0V8 M18 28V36';
+export const JAALI_TILE = 36;
+const TILE = JAALI_TILE;
+export const JAALI_PATH =
+   'M11 11h14v14H11z M18 8 L28 18 L18 28 L8 18Z M0 18H8 M28 18H36 M18 0V8 M18 28V36';
 
 export function Jaali({ opacity = 0.07, fade = false }: { opacity?: number; fade?: boolean }) {
   const id = useId().replace(/:/g, '');
@@ -19,7 +21,7 @@ export function Jaali({ opacity = 0.07, fade = false }: { opacity?: number; fade
     <Svg style={StyleSheet.absoluteFill} pointerEvents="none" width="100%" height="100%">
       <Defs>
         <Pattern id={`p${id}`} width={TILE} height={TILE} patternUnits="userSpaceOnUse">
-          <Path d={PATH} stroke={colors.accent} strokeWidth={1} fill="none" />
+          <Path d={JAALI_PATH} stroke={colors.accent} strokeWidth={1} fill="none" />
         </Pattern>
         {fade ? (
           <>

@@ -24,6 +24,7 @@ export {
   placeholderTones,
   placeholderTone,
   ticketGradient,
+  ticket,
   spotlight,
   passGradient,
   googleColors,
