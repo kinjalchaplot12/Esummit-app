@@ -3,7 +3,7 @@
  * Frontend-only phase: no API calls here.
  *
  * Flow:
- * 1. Load fonts (Space Grotesk + Inter via @expo-google-fonts)
+ * 1. Load fonts (Big Shoulders + Hanken Grotesk via @expo-google-fonts)
  * 2. Restore the session via authService (GET /users/me with the stored token)
  * 3. First launch → /onboarding; then hide splash
  * 4. <EventReminders /> keeps a local notification 15 min before saved / registered events
@@ -20,16 +20,16 @@ import { StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-} from '@expo-google-fonts/inter';
+  HankenGrotesk_400Regular,
+  HankenGrotesk_500Medium,
+  HankenGrotesk_600SemiBold,
+  HankenGrotesk_700Bold,
+} from '@expo-google-fonts/hanken-grotesk';
 import {
-  SpaceGrotesk_500Medium,
-  SpaceGrotesk_600SemiBold,
-  SpaceGrotesk_700Bold,
-} from '@expo-google-fonts/space-grotesk';
+  BigShoulders_600SemiBold,
+  BigShoulders_700Bold,
+  BigShoulders_800ExtraBold,
+} from '@expo-google-fonts/big-shoulders';
 import { useAuthStore } from '../src/store/authStore';
 import { authService } from '../src/features/auth/authService';
 import { hasSeenIntro } from '../src/lib/introFlag';
@@ -52,13 +52,13 @@ const queryClient = new QueryClient({
 
 function RootLayoutInner(): React.JSX.Element | null {
   const [fontsLoaded, fontError] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-    SpaceGrotesk_500Medium,
-    SpaceGrotesk_600SemiBold,
-    SpaceGrotesk_700Bold,
+    HankenGrotesk_400Regular,
+    HankenGrotesk_500Medium,
+    HankenGrotesk_600SemiBold,
+    HankenGrotesk_700Bold,
+    BigShoulders_600SemiBold,
+    BigShoulders_700Bold,
+    BigShoulders_800ExtraBold,
   });
   const [booted, setBooted] = React.useState(false);
   const [introSeen, setIntroSeen] = React.useState(true);

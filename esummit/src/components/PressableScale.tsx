@@ -1,6 +1,7 @@
 /**
- * PressableScale — the app's one pressed state: shrinks to 0.97 while held and
- * springs back on release. Every tappable card and button is built on it so the
+ * PressableScale — the app's one pressed state: springs to 0.98 while held
+ * (`scaleTo` to change it) and springs back on release. With Reduce Motion on,
+ * it doesn't scale. Every tappable card and button is built on it so the
  * feel stays consistent. Runs on the UI thread (Reanimated), so it stays smooth
  * even while JS is busy navigating.
  */
@@ -13,39 +14,43 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { durations } from '../theme';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-export const PRESSED_SCALE = 0.97;
+export const PRESSED_SCALE = 0.98;
+const SPRING = { damping: 18, stiffness: 320 };
 
 export interface PressableScaleProps extends Omit<PressableProps, 'style'> {
   style?: StyleProp<ViewStyle>;
   /** Extra style while held (e.g. a dimmed background). */
   pressedStyle?: StyleProp<ViewStyle>;
+  /** Scale while held (default 0.98; buttons and tiles use 0.97). */
+  scaleTo?: number;
 }
 
 export function PressableScale({
   style,
   pressedStyle,
+  scaleTo = PRESSED_SCALE,
   onPressIn,
   onPressOut,
   disabled,
   children,
   ...rest
 }: PressableScaleProps): React.JSX.Element {
+  const reduceMotion = useReducedMotion();
   const scale = useSharedValue(1);
   const [held, setHeld] = React.useState(false);
   const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   const handlePressIn = (e: GestureResponderEvent) => {
-    scale.value = withTiming(PRESSED_SCALE, { duration: durations.fast });
+    if (!reduceMotion) scale.value = withSpring(scaleTo, SPRING);
     if (pressedStyle) setHeld(true);
     onPressIn?.(e);
   };
   const handlePressOut = (e: GestureResponderEvent) => {
-    scale.value = withTiming(1, { duration: durations.fast });
+    if (!reduceMotion) scale.value = withSpring(1, SPRING);
     if (pressedStyle) setHeld(false);
     onPressOut?.(e);
   };

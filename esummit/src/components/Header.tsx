@@ -1,6 +1,6 @@
 /**
  * Header — top bar on the main tabs.
- * LEFT:  "Login" pill when logged out; Lavender avatar + first name when logged in.
+ * LEFT:  "Login" pill when logged out; lavender initials avatar + "Hi, <first name>" when logged in.
  * RIGHT: the E-Summit ’27 logo.
  */
 
@@ -29,12 +29,9 @@ export function Header() {
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>{initials(user.name) || '?'}</Text>
           </View>
-          <View style={styles.userText}>
-            <Text style={styles.hello}>Hello,</Text>
-            <Text style={styles.name} numberOfLines={1}>
-              {user.name.split(' ')[0]}
-            </Text>
-          </View>
+          <Text style={styles.hello} numberOfLines={1}>
+            Hi, <Text style={styles.name}>{user.name.split(' ')[0]}</Text>
+          </Text>
         </PressableScale>
       ) : (
         <Button label="Login" size="sm" onPress={() => router.push('/(auth)/login')} />
@@ -64,8 +61,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontFamily: fontFamily.heading, fontSize: fontSize.base, color: colors.onAccent },
-  userText: { flexShrink: 1 },
-  hello: { fontFamily: fontFamily.body, fontSize: fontSize.xs, color: colors.textMuted },
-  name: { fontFamily: fontFamily.headingSemiBold, fontSize: fontSize.md, color: colors.text },
+  avatarText: { fontFamily: fontFamily.bodyBold, fontSize: fontSize.base, color: colors.onAccent },
+  hello: { flexShrink: 1, fontFamily: fontFamily.body, fontSize: fontSize.md, color: colors.textSecondary },
+  name: { fontFamily: fontFamily.bodySemiBold, color: colors.text },
 });

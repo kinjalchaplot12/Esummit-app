@@ -11,8 +11,8 @@ export const DEFAULT_HOME_LAYOUT: HomeLayout = {
   version: 1,
   sections: [
     { id: 'welcome', type: 'welcome' },
-    { id: 'countdown', type: 'countdown' },
-    { id: 'happening-now', type: 'happeningNow' },
+    { id: 'up-next', type: 'upNext' },
+    { id: 'events', type: 'events' },
   ],
 };
 

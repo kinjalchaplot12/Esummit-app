@@ -1,14 +1,35 @@
 /**
- * E-Summit design system — single entry point. Screens import from `src/theme` only.
+ * E-Summit design system (Redesign v2) — single entry point. Screens import from `src/theme` only.
  *
- *   colors.ts   palette, semantic colors, pass gradient
- *   fonts.ts    Space Grotesk (headings, numbers) + Inter (body)
+ *   colors.ts   palette, semantic colours, glass, tactile, placeholder tones, ticket, spotlight
+ *   fonts.ts    Big Shoulders (display, numbers) + Hanken Grotesk (body), type roles, icon strokes
  *   spacing.ts  4pt spacing scale, touch target, tab bar geometry
- *   radius.ts   card / input / pill radii
+ *   radius.ts   radius hierarchy
+ *
+ * Rules for every screen (ui-redesign-v2-spec.md):
+ *   - Sentence case everywhere. No ALL-CAPS labels, no letterSpacing on labels.
+ *   - No " · " separators in text, no "→" in button labels.
+ *   - Icons are lucide-react-native with strokeWidth iconStroke. List icons are bare
+ *     (no tinted circle behind them).
+ *   - Glass only on things that float over content. TactileButton only for the single
+ *     main action of a screen. Content sits on flat surface fills.
+ *   - Hex values only in src/theme.
  */
 
-export { colors, palette, passGradient, googleColors, cardScrim } from './colors';
-export { fontFamily, fontSize, lineHeight } from './fonts';
+export {
+  colors,
+  palette,
+  glass,
+  tactile,
+  placeholderTones,
+  placeholderTone,
+  ticketGradient,
+  spotlight,
+  passGradient,
+  googleColors,
+  cardScrim,
+} from './colors';
+export { fontFamily, fontSize, lineHeight, typography, iconStroke, iconStrokeActive } from './fonts';
 export { spacing, screenPadding, minTouchTarget, tabBar } from './spacing';
 export { radius } from './radius';
 
@@ -20,7 +41,7 @@ export const durations = {
 } as const;
 
 export const shadow = {
-  shadowColor: palette.black,
+  shadowColor: palette.ink,
   shadowOffset: { width: 0, height: 8 },
   shadowOpacity: 0.45,
   shadowRadius: 20,

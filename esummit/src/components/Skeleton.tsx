@@ -11,7 +11,9 @@ import React, { useEffect } from 'react';
 import { StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
+  interpolateColor,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
@@ -27,19 +29,22 @@ interface SkeletonProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Pulses 1 → 0.45 → 1 forever. Hidden from screen readers; the parent announces "Loading". */
+/**
+ * Shimmers surface → surfaceRaised → surface over 1.2s, forever (static with
+ * Reduce Motion). Hidden from screen readers; the parent announces "Loading".
+ */
 export function Skeleton({ width = '100%', height = 16, borderRadius = radius.sm, style }: SkeletonProps) {
-  const opacity = useSharedValue(1);
+  const reduceMotion = useReducedMotion();
+  const t = useSharedValue(0);
 
   useEffect(() => {
-    opacity.value = withRepeat(
-      withTiming(0.45, { duration: 800, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      true,
-    );
-  }, [opacity]);
+    if (reduceMotion) return;
+    t.value = withRepeat(withTiming(1, { duration: 600, easing: Easing.inOut(Easing.ease) }), -1, true);
+  }, [reduceMotion, t]);
 
-  const animStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  const animStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(t.value, [0, 1], [colors.surface, colors.surfaceRaised]),
+  }));
 
   return (
     <Animated.View
@@ -125,7 +130,7 @@ export function SpeakerGridSkeleton({ count = 4 }: { count?: number }) {
 }
 
 const styles = StyleSheet.create({
-  block: { backgroundColor: colors.surfaceAlt },
+  block: { backgroundColor: colors.surface },
   grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -GUTTER / 2 },
   cell: { width: '50%', padding: GUTTER / 2 },
   row: { flexDirection: 'row', gap: GUTTER },

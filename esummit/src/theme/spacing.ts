@@ -19,7 +19,7 @@ export const screenPadding = spacing['5'];
 /** Minimum touch target size. */
 export const minTouchTarget = 44;
 
-/** Tab bar docked to the bottom edge; the phone's bottom safe area is added on top of this. */
+/** Tab bar docked to the bottom edge: 64 tall, plus the phone's bottom safe-area inset. */
 export const tabBar = {
   height: 64,
 } as const;

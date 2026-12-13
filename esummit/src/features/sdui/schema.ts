@@ -33,9 +33,7 @@ const base = {
 };
 
 /** Built-in sections: the server only chooses whether and where they appear. */
-const builtIn = (
-  type: 'welcome' | 'countdown' | 'quickLinks' | 'happeningNow' | 'investors' | 'speakers' | 'sponsors',
-) =>
+const builtIn = (type: 'welcome' | 'quickLinks' | 'upNext' | 'investors' | 'speakers' | 'sponsors' | 'events') =>
   z.object({ ...base, type: z.literal(type) });
 
 const BannerSchema = z.object({
@@ -57,13 +55,15 @@ const CtaSchema = z.object({
 });
 
 export const HomeSectionSchema = z.discriminatedUnion('type', [
+  /** The stage: welcome text plus the countdown bar (until the summit starts). */
   builtIn('welcome'),
-  builtIn('countdown'),
   builtIn('quickLinks'),
-  builtIn('happeningNow'),
+  builtIn('upNext'),
   builtIn('investors'),
   builtIn('speakers'),
   builtIn('sponsors'),
+  /** Two event poster cards + See all, at the bottom of Home. */
+  builtIn('events'),
   BannerSchema,
   CtaSchema,
 ]);

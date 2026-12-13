@@ -1,9 +1,9 @@
-/** CtaCard — server-sent call to action ("Hackathon registrations close tonight"). */
+/** Call-to-action card (e.g. "Vote for your favourite creators"): a flat surface card with the tactile main action. */
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Button } from '../../../components';
-import { colors, fontFamily, fontSize, lineHeight, radius, spacing } from '../../../theme';
+import { TactileButton } from '../../../components';
+import { colors, fontFamily, radius, spacing, typography } from '../../../theme';
 import { openAction } from '../openAction';
 import type { CtaSection } from '../schema';
 
@@ -16,11 +16,9 @@ export function CtaCard({ section }: { section: CtaSection }): React.JSX.Element
         </Text>
         {section.subtitle ? <Text style={styles.subtitle}>{section.subtitle}</Text> : null}
       </View>
-      <Button
+      <TactileButton
         label={section.action.label}
         onPress={() => openAction(section.action.url)}
-        variant="white"
-        size="sm"
         style={styles.button}
       />
     </View>
@@ -31,21 +29,11 @@ const styles = StyleSheet.create({
   card: {
     gap: spacing['4'],
     padding: spacing['5'],
-    borderRadius: radius.cardLg,
-    backgroundColor: colors.secondary,
+    borderRadius: radius.card,
+    backgroundColor: colors.surface,
   },
   text: { gap: spacing['1'] },
-  title: {
-    fontFamily: fontFamily.heading,
-    fontSize: fontSize.xl,
-    lineHeight: fontSize.xl * lineHeight.tight,
-    color: colors.onPrimary,
-  },
-  subtitle: {
-    fontFamily: fontFamily.body,
-    fontSize: fontSize.sm,
-    lineHeight: fontSize.sm * lineHeight.normal,
-    color: colors.passMuted,
-  },
+  title: { ...typography.sectionTitle, color: colors.text },
+  subtitle: { fontFamily: fontFamily.body, fontSize: 13.5, lineHeight: 19, color: colors.textSecondary },
   button: { alignSelf: 'flex-start' },
 });

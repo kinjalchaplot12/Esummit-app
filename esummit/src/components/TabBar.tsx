@@ -1,20 +1,23 @@
 /**
- * TabBar — bottom tab bar, docked to the bottom edge of the screen.
- *   Bar:       full width, rounded top corners, top border; it grows by the
- *              phone's bottom safe area so nothing sits under the gesture bar.
- *   Highlight: the active icon glows in its own shape (no circle or box), and a
- *              short bar on the top edge slides to the new tab when you switch.
- *   Active:    white icon, slightly larger, bold white label.
- *   Inactive:  muted icon + label.
+ * TabBar — bottom tab bar (Redesign v2), docked to the bottom edge.
+ *   Bar:      full width, top corners 24, Glass (tintBar) so content scrolls visibly
+ *             underneath, hairline top border. 64 tall + the bottom safe-area inset.
+ *   Active:   snow icon (stroke 2.25, scale 1.12) with a soft orchid glow in the
+ *             icon's own shape, bold snow label, and a 22×3 lavender line on the top
+ *             edge that springs across to the new tab.
+ *   Inactive: textTertiary icon (stroke 1.75) and label.
+ *   A selection haptic on every tab change.
  */
 
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { CalendarDays, House, MapPin, Ticket, User, type LucideIcon } from 'lucide-react-native';
-import { colors, fontFamily, fontSize, radius, spacing, tabBar } from '../theme';
+import { colors, fontFamily, glass, iconStroke, iconStrokeActive, palette, radius, spacing, tabBar, typography } from '../theme';
+import { Glass } from './Glass';
 import { PressableScale } from './PressableScale';
 
 /** Route name → icon. Keys must match files in app/(tabs). */
@@ -27,10 +30,10 @@ const ICONS: Record<string, LucideIcon> = {
 };
 
 const ICON_SIZE = 22;
-const LINE_WIDTH = 28;
+const LINE_WIDTH = 22;
 const SPRING = { damping: 18, stiffness: 180, mass: 0.8 };
 
-/** Bottom padding a tab screen needs so its last item clears the bar. */
+/** Bottom padding a tab screen needs so its last item clears the bar (bar + inset + 24). */
 export function useTabBarClearance(): number {
   const insets = useSafeAreaInsets();
   return tabBar.height + insets.bottom + spacing['6'];
@@ -40,10 +43,9 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const [width, setWidth] = useState(0);
-  const count = state.routes.length;
-  const tabWidth = width / count;
+  const tabWidth = width / state.routes.length;
 
-  // Centre of the active tab; the glow and the top line follow it.
+  // Centre of the active tab; the top line follows it.
   const x = useSharedValue(0);
   useEffect(() => {
     if (!tabWidth) return;
@@ -54,9 +56,10 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const lineStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value - LINE_WIDTH / 2 }] }));
 
   return (
-    <View style={[styles.bar, { paddingBottom: insets.bottom }]}>
+    <Glass tint="tintBar" style={[styles.bar, { paddingBottom: insets.bottom }]} bordered={false}>
+      <View pointerEvents="none" style={styles.topLine} />
       <View style={styles.row} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
-        {width > 0 ? <Animated.View pointerEvents="none" style={[styles.line, lineStyle]} /> : null}
+        {width > 0 ? <Animated.View pointerEvents="none" style={[styles.indicator, lineStyle]} /> : null}
 
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
@@ -66,7 +69,10 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
 
           const onPress = () => {
             const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-            if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
+            if (!focused && !event.defaultPrevented) {
+              Haptics.selectionAsync().catch(() => undefined);
+              navigation.navigate(route.name, route.params);
+            }
           };
 
           return (
@@ -87,21 +93,21 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
           );
         })}
       </View>
-    </View>
+    </Glass>
   );
 }
 
 /**
- * The active icon glows in its own outline: purple copies of the same icon
- * with thicker, see-through strokes sit behind the white icon (this works on
- * Android too, where shadows can't follow an icon's shape). The glow fades in
- * and the icon grows a little when the tab becomes active.
+ * The active icon glows orchid in its own outline: see-through, thicker-stroked
+ * orchid copies of the icon sit behind the snow icon (works on Android too, where
+ * shadows can't follow an icon's shape). The glow fades in over 220ms.
  */
 function TabIcon({ Icon, focused }: { Icon: LucideIcon; focused: boolean }) {
+  const reduceMotion = useReducedMotion();
   const on = useSharedValue(focused ? 1 : 0);
   useEffect(() => {
-    on.value = withTiming(focused ? 1 : 0, { duration: 220 });
-  }, [focused, on]);
+    on.value = reduceMotion ? (focused ? 1 : 0) : withTiming(focused ? 1 : 0, { duration: 220 });
+  }, [focused, on, reduceMotion]);
   const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + on.value * 0.12 }] }));
   const glowStyle = useAnimatedStyle(() => ({ opacity: on.value }));
 
@@ -109,13 +115,17 @@ function TabIcon({ Icon, focused }: { Icon: LucideIcon; focused: boolean }) {
     <Animated.View style={[styles.icon, iconStyle]}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.center, glowStyle]}>
         <View style={[StyleSheet.absoluteFill, styles.center, styles.glowOuter]}>
-          <Icon size={ICON_SIZE} color={colors.primary} strokeWidth={7} />
+          <Icon size={ICON_SIZE} color={palette.orchid} strokeWidth={7} />
         </View>
         <View style={[StyleSheet.absoluteFill, styles.center, styles.glowInner]}>
-          <Icon size={ICON_SIZE} color={colors.primary} strokeWidth={4.5} />
+          <Icon size={ICON_SIZE} color={palette.orchid} strokeWidth={4.5} />
         </View>
       </Animated.View>
-      <Icon size={ICON_SIZE} color={focused ? colors.text : colors.textMuted} strokeWidth={focused ? 2.25 : 1.75} />
+      <Icon
+        size={ICON_SIZE}
+        color={focused ? colors.text : colors.textTertiary}
+        strokeWidth={focused ? iconStrokeActive : iconStroke}
+      />
     </Animated.View>
   );
 }
@@ -126,37 +136,42 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: colors.card,
     borderTopLeftRadius: radius.tabBar,
     borderTopRightRadius: radius.tabBar,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: colors.cardBorder,
+  },
+  /** Hairline along the top edge. */
+  topLine: {
+    ...StyleSheet.absoluteFill,
+    borderTopLeftRadius: radius.tabBar,
+    borderTopRightRadius: radius.tabBar,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderColor: glass.border,
   },
   row: { flexDirection: 'row', height: tabBar.height },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  icon: { width: 44, height: 30, alignItems: 'center', justifyContent: 'center' },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  icon: { width: 44, height: 28, alignItems: 'center', justifyContent: 'center' },
   center: { alignItems: 'center', justifyContent: 'center' },
-  /** Icon-shaped glow layers; on iOS the shadow softens them further. */
   glowOuter: {
     opacity: 0.35,
-    shadowColor: colors.primary,
+    shadowColor: palette.orchid,
     shadowOpacity: 1,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 0 },
   },
-  glowInner: { opacity: 0.6 },
-  /** Short bar on the top edge above the active tab. */
-  line: {
+  glowInner: { opacity: 0.55 },
+  /** 22×3 lavender line on the very top edge above the active tab. */
+  indicator: {
     position: 'absolute',
     left: 0,
     top: 0,
     width: LINE_WIDTH,
     height: 3,
-    borderBottomLeftRadius: 3,
-    borderBottomRightRadius: 3,
+    borderBottomLeftRadius: 2,
+    borderBottomRightRadius: 2,
     backgroundColor: colors.accent,
   },
-  label: { fontFamily: fontFamily.bodyMedium, fontSize: fontSize.xxs, color: colors.textMuted },
+  label: { ...typography.tabLabel, color: colors.textTertiary },
   labelActive: { fontFamily: fontFamily.bodyBold, color: colors.text },
 });

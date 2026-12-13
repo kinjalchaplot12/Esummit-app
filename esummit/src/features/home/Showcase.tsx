@@ -1,45 +1,76 @@
 /**
- * Home showcase blocks (app-update-1.17.md §1–3), in this order after the countdown:
- *   Investors → Speakers → Sponsors
- * Each block: a title with "See all", this year's row, then a "Past …" row.
- * Rows slide sideways on their own (Marquee), like the website.
- * A block is hidden while loading, on an error, or when its list is empty,
- * and a "Past …" or this-year row is hidden when that part is empty.
+ * Home people and sponsor blocks (ui-redesign-v2-spec.md §5 Home).
+ *   Investors (first): "Investors 2027" (only once this year's are published),
+ *             then "Past investors" (See all → the Past tab).
+ *   Speakers: the same two rows.
+ *   Sponsors: one row of square white logo tiles: this year's, else past, else hidden.
+ * Rows slide sideways on their own (Marquee), like the website: holding stops
+ * them, swiping scrolls by hand, and they slide again after you let go.
+ * Each block hides itself while loading, on error, and when empty.
  */
 
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, StyleSheet, Text, View } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { Marquee, SectionTitle } from '../../components';
+import { User } from 'lucide-react-native';
+import { Glass, Marquee, PressableScale, SectionHeader } from '../../components';
+import { summit } from '../../data/placeholder';
 import { useInvestorsQuery, useSpeakersQuery, useSponsorsQuery } from '../../data/queries';
 import type { Person, Sponsor } from '../../lib/schemas';
-import { colors, fontFamily, fontSize, spacing } from '../../theme';
-import { PersonSheet, PersonTile, SponsorLogo } from '../people/PersonViews';
+import { colors, fontFamily, placeholderTone, radius, screenPadding, spacing } from '../../theme';
+import { PersonSheet, personRole } from '../people/PersonViews';
 
-const split = <T extends { isPast: boolean }>(list: T[]) => ({
-  current: list.filter((x) => !x.isPast),
-  past: list.filter((x) => x.isPast),
-});
+const YEAR = summit.startDate.slice(0, 4);
+const TILE_W = 118;
+const TILE_H = 156;
+const GAP = spacing['3'];
 
-function Block({
-  title,
-  href,
-  children,
-}: {
-  title: string;
-  href: Href;
-  children: React.ReactNode;
-}) {
+/** Slides on its own (Marquee): stops while held, swipes by hand, resumes on release. */
+function PeopleRow({ people, past, onOpen }: { people: Person[]; past: boolean; onOpen: (p: Person) => void }) {
   return (
-    <View style={styles.block}>
-      <SectionTitle title={title} actionLabel="See all" onActionPress={() => router.push(href)} />
-      {children}
-    </View>
+    <Marquee gap={GAP} style={styles.marquee}>
+      {people.map((p, i) => (
+        <PersonTile key={p.id} person={p} index={i} past={past} onPress={() => onOpen(p)} />
+      ))}
+    </Marquee>
   );
 }
 
-function RowLabel({ children }: { children: string }) {
-  return <Text style={styles.rowLabel}>{children}</Text>;
+function PersonTile({ person, index, past, onPress }: { person: Person; index: number; past: boolean; onPress: () => void }) {
+  const role = personRole(person);
+  return (
+    <PressableScale
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${person.name}${role ? `, ${role}` : ''}${past && person.year ? `, ${person.year}` : ''}. Show details`}
+      style={[styles.tile, past && styles.tilePast]}
+    >
+      {person.photoUrl ? (
+        <Image source={{ uri: person.photoUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      ) : (
+        <View style={[StyleSheet.absoluteFill, styles.noPhoto, { backgroundColor: placeholderTone(index) }]}>
+          <User size={56} color={colors.accent} strokeWidth={1.25} style={styles.silhouette} />
+        </View>
+      )}
+      {past && person.year ? (
+        <Glass radius={radius.chip} style={styles.yearChip}>
+          <Text style={styles.yearText}>{person.year}</Text>
+        </Glass>
+      ) : null}
+      <Glass radius={12} style={styles.plate}>
+        <View style={styles.plateInner}>
+          <Text style={styles.plateName} numberOfLines={1}>
+            {person.name}
+          </Text>
+          {role ? (
+            <Text style={styles.plateRole} numberOfLines={1}>
+              {role}
+            </Text>
+          ) : null}
+        </View>
+      </Glass>
+    </PressableScale>
+  );
 }
 
 function PeopleBlock({
@@ -48,40 +79,42 @@ function PeopleBlock({
   href,
   people,
 }: {
+  /** e.g. "Speakers" → "Speakers 2027". */
   title: string;
   pastTitle: string;
-  href: Href;
+  href: '/speakers' | '/investors';
   people: Person[] | undefined;
 }) {
   const [open, setOpen] = useState<Person | null>(null);
   if (!people || people.length === 0) return null;
-  const { current, past } = split(people);
-
-  const row = (list: Person[]) => (
-    <Marquee>
-      {list.map((p) => (
-        <PersonTile key={p.id} person={p} onPress={() => setOpen(p)} />
-      ))}
-    </Marquee>
-  );
+  const current = people.filter((p) => !p.isPast);
+  const past = people.filter((p) => p.isPast);
 
   return (
-    <Block title={title} href={href}>
-      {current.length > 0 ? row(current) : null}
+    <View style={styles.block}>
+      {current.length > 0 ? (
+        <View>
+          <Header title={`${title} ${YEAR}`} href={href} />
+          <PeopleRow people={current} past={false} onOpen={setOpen} />
+        </View>
+      ) : null}
       {past.length > 0 ? (
-        <>
-          <RowLabel>{pastTitle}</RowLabel>
-          {row(past)}
-        </>
+        <View>
+          <Header title={pastTitle} href={`${href}?tab=past`} />
+          <PeopleRow people={past} past onOpen={setOpen} />
+        </View>
       ) : null}
       <PersonSheet person={open} onClose={() => setOpen(null)} />
-    </Block>
+    </View>
   );
 }
 
-export function InvestorsShowcase(): React.JSX.Element | null {
-  const { data } = useInvestorsQuery();
-  return <PeopleBlock title="Investors" pastTitle="Past investors" href="/investors" people={data} />;
+function Header({ title, href }: { title: string; href: Href }) {
+  return (
+    <View style={styles.header}>
+      <SectionHeader title={title} actionLabel="See all" onActionPress={() => router.push(href)} />
+    </View>
+  );
 }
 
 export function SpeakersShowcase(): React.JSX.Element | null {
@@ -89,38 +122,77 @@ export function SpeakersShowcase(): React.JSX.Element | null {
   return <PeopleBlock title="Speakers" pastTitle="Past speakers" href="/speakers" people={data} />;
 }
 
+export function InvestorsShowcase(): React.JSX.Element | null {
+  const { data } = useInvestorsQuery();
+  return <PeopleBlock title="Investors" pastTitle="Past investors" href="/investors" people={data} />;
+}
+
 export function SponsorsShowcase(): React.JSX.Element | null {
   const { data } = useSponsorsQuery();
   if (!data || data.length === 0) return null;
-  const { current, past } = split(data);
-
-  const row = (list: Sponsor[]) => (
-    <Marquee speed={40}>
-      {list.map((s) => (
-        <SponsorLogo key={s.id} sponsor={s} />
-      ))}
-    </Marquee>
-  );
+  const current = data.filter((s) => !s.isPast);
+  const list: Sponsor[] = current.length > 0 ? current : data.filter((s) => s.isPast);
 
   return (
-    <Block title="Sponsors" href="/sponsors">
-      {current.length > 0 ? row(current) : null}
-      {past.length > 0 ? (
-        <>
-          <RowLabel>Past partners</RowLabel>
-          {row(past)}
-        </>
-      ) : null}
-    </Block>
+    <View>
+      <Header title="Sponsors" href="/sponsors" />
+      <Marquee speed={40} gap={GAP} style={styles.marquee}>
+        {list.map((s) => (
+          <PressableScale
+            key={s.id}
+            disabled={!s.websiteUrl}
+            onPress={() => s.websiteUrl && Linking.openURL(s.websiteUrl).catch(() => undefined)}
+            accessibilityRole={s.websiteUrl ? 'link' : undefined}
+            accessibilityLabel={s.websiteUrl ? `${s.name}. Open website` : s.name}
+            style={styles.logoTile}
+          >
+            {s.logoUrl ? (
+              <Image source={{ uri: s.logoUrl }} style={styles.logo} resizeMode="contain" />
+            ) : (
+              <Text style={styles.logoName} numberOfLines={2}>
+                {s.name}
+              </Text>
+            )}
+          </PressableScale>
+        ))}
+      </Marquee>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  block: { gap: spacing['3'] },
-  rowLabel: {
-    fontFamily: fontFamily.bodySemiBold,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-    marginTop: spacing['1'],
+  block: { gap: 28 },
+  header: { paddingHorizontal: screenPadding },
+  /** These rows already run edge to edge, so cancel the Marquee's own bleed. */
+  marquee: { marginHorizontal: 0 },
+
+  tile: { width: TILE_W, height: TILE_H, borderRadius: radius.list, overflow: 'hidden' },
+  tilePast: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.divider },
+  noPhoto: { alignItems: 'center', justifyContent: 'center' },
+  silhouette: { opacity: 0.3, marginBottom: 36 },
+  yearChip: { position: 'absolute', top: 6, left: 6 },
+  yearText: {
+    fontFamily: fontFamily.displayBold,
+    fontSize: 13,
+    color: colors.text,
+    paddingVertical: 3,
+    paddingHorizontal: spacing['2'],
   },
+  plate: { position: 'absolute', left: 6, right: 6, bottom: 6 },
+  plateInner: { paddingVertical: spacing['2'], paddingHorizontal: 9 },
+  plateName: { fontFamily: fontFamily.bodyBold, fontSize: 13, color: colors.text },
+  plateRole: { fontFamily: fontFamily.body, fontSize: 11, color: colors.textSecondary },
+
+  /** Square white tile, logo contained inside. */
+  logoTile: {
+    width: 104,
+    height: 104,
+    borderRadius: 14,
+    backgroundColor: colors.text,
+    padding: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logo: { width: '100%', height: '100%' },
+  logoName: { fontFamily: fontFamily.bodySemiBold, fontSize: 11, color: colors.onWhite, textAlign: 'center' },
 });

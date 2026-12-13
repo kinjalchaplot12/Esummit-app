@@ -1,13 +1,17 @@
 /**
  * HomeSections — draws the server-driven section list, one known component
  * per section `type`. Unknown types never reach here (the schema drops them).
+ * The stage runs edge to edge; card-like sections get the 20px side padding;
+ * the people/sponsor rows pad themselves so they can scroll to the screen edge.
  */
 
 import React from 'react';
-import { CountdownCard } from '../home/CountdownCard';
-import { HappeningNow } from '../home/HappeningNow';
+import { StyleSheet, View } from 'react-native';
+import { screenPadding } from '../../theme';
 import { QuickLinks } from '../home/QuickLinks';
+import { EventsPreview } from '../home/EventsPreview';
 import { InvestorsShowcase, SpeakersShowcase, SponsorsShowcase } from '../home/Showcase';
+import { UpNext } from '../home/UpNext';
 import { Welcome } from '../home/Welcome';
 import { AnnouncementBanner } from './blocks/AnnouncementBanner';
 import { CtaCard } from './blocks/CtaCard';
@@ -22,22 +26,34 @@ function renderSection(section: HomeSection, onDismiss: (id: string) => void): R
   switch (section.type) {
     case 'welcome':
       return <Welcome />;
-    case 'countdown':
-      return <CountdownCard />;
     case 'quickLinks':
-      return <QuickLinks />;
-    case 'happeningNow':
-      return <HappeningNow />;
+      return (
+        <View style={styles.padded}>
+          <QuickLinks />
+        </View>
+      );
+    case 'upNext':
+      return <UpNext />;
     case 'investors':
       return <InvestorsShowcase />;
     case 'speakers':
       return <SpeakersShowcase />;
     case 'sponsors':
       return <SponsorsShowcase />;
+    case 'events':
+      return <EventsPreview />;
     case 'banner':
-      return <AnnouncementBanner section={section} onDismiss={onDismiss} />;
+      return (
+        <View style={styles.padded}>
+          <AnnouncementBanner section={section} onDismiss={onDismiss} />
+        </View>
+      );
     case 'cta':
-      return <CtaCard section={section} />;
+      return (
+        <View style={styles.padded}>
+          <CtaCard section={section} />
+        </View>
+      );
   }
 }
 
@@ -50,3 +66,7 @@ export function HomeSections({ sections, onDismiss }: Props): React.JSX.Element 
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  padded: { paddingHorizontal: screenPadding },
+});

@@ -1,14 +1,14 @@
 /**
  * PeopleScreen — the Speakers and Investors list screens (app-update-1.17.md §1–2).
  *   Back button, logo, title
- *   Tabs: This year | Past (only when both groups have people)
+ *   Tabs: This year | Past (only when both groups have people); ?tab=past opens on Past
  *   2-column grid of PersonTiles in the organisers' order; tap → bio sheet
  *   Loading skeleton, retry on error, "announced soon" when empty
  */
 
 import React, { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, type LucideIcon } from 'lucide-react-native';
 import {
@@ -44,7 +44,8 @@ interface PeopleScreenProps {
 const GUTTER = spacing['3'];
 
 export function PeopleScreen({ title, pastLabel, emptyIcon, emptyTitle, query }: PeopleScreenProps) {
-  const [tab, setTab] = useState<Tab>('current');
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<Tab>(params.tab === 'past' ? 'past' : 'current');
   const [open, setOpen] = useState<Person | null>(null);
   const { refreshing, onRefresh } = usePullToRefresh(query.refetch);
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
