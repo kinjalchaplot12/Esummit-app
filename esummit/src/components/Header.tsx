@@ -1,7 +1,7 @@
 /**
  * Header — top bar on the main tabs.
  * LEFT:  "Login" pill when logged out; Lavender avatar + first name when logged in.
- * RIGHT: summit logo inside a white rounded box.
+ * RIGHT: the E-Summit ’27 logo.
  */
 
 import React from 'react';

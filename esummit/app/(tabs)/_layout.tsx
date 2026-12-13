@@ -6,11 +6,16 @@
  */
 
 import React from 'react';
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { TabBar } from '../../src/components';
+import { selectIsLoggedIn, useAuthStore } from '../../src/store/authStore';
 import { colors } from '../../src/theme';
 
 export default function TabsLayout(): React.JSX.Element {
+  const signedIn = useAuthStore(selectIsLoggedIn);
+  // No guest mode: the tabs (and Home) are only for signed-in users.
+  if (!signedIn) return <Redirect href="/(auth)/login" />;
+
   return (
     <Tabs
       tabBar={(props) => <TabBar {...props} />}

@@ -12,7 +12,6 @@ import * as Notifications from 'expo-notifications';
 import { useEventsQuery } from '../../data/queries';
 import { planReminders } from '../../lib/reminders';
 import { useBookmarkStore } from '../../store/bookmarkStore';
-import { useRegistrationStore } from '../../store/registrationStore';
 import {
   configureReminderHandler,
   eventIdFromResponse,
@@ -27,26 +26,23 @@ export function EventReminders(): null {
   const savedIds = useBookmarkStore((s) => s.ids);
   const savedReady = useBookmarkStore((s) => s.hydrated);
   const hydrateBookmarks = useBookmarkStore((s) => s.hydrate);
-  const registeredIds = useRegistrationStore((s) => s.ids);
-  const registeredReady = useRegistrationStore((s) => s.hydrated);
-  const hydrateRegistrations = useRegistrationStore((s) => s.hydrate);
 
   useEffect(() => {
     void hydrateBookmarks();
-    void hydrateRegistrations();
-  }, [hydrateBookmarks, hydrateRegistrations]);
+  }, [hydrateBookmarks]);
 
+  // Bookmarks are event slugs; registrations come from the server (isRegistered).
   // Stable key so re-renders with the same ids do not trigger a sync.
-  const idsKey = useMemo(
-    () => Array.from(new Set([...savedIds, ...registeredIds])).sort().join(','),
-    [savedIds, registeredIds],
-  );
+  const idsKey = useMemo(() => {
+    const registered = (events ?? []).filter((e) => e.isRegistered).map((e) => e.slug);
+    return Array.from(new Set([...savedIds, ...registered])).sort().join(',');
+  }, [savedIds, events]);
 
   useEffect(() => {
-    // Wait for both stores: syncing early would cancel reminders for ids not loaded yet.
-    if (!events || !savedReady || !registeredReady) return;
+    // Wait for bookmarks: syncing early would cancel reminders for ids not loaded yet.
+    if (!events || !savedReady) return;
     void syncReminders(planReminders(events, idsKey ? idsKey.split(',') : [], new Date()));
-  }, [events, idsKey, savedReady, registeredReady]);
+  }, [events, idsKey, savedReady]);
 
   // Tap on a reminder → its event.
   const handled = useRef<string | null>(null);

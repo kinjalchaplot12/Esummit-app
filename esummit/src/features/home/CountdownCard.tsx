@@ -9,11 +9,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Button } from '../../components';
 import { summit } from '../../data/placeholder';
-import { countdownTo, toLocalDate } from '../../lib/schedule';
+import { countdownTo } from '../../lib/schedule';
+import { istInstant } from '../events/model';
 import { useNow } from '../../lib/useNow';
 import { colors, fontFamily, fontSize, radius, spacing } from '../../theme';
 
-const target = toLocalDate(summit.startDate);
+/** Midnight India time on day 1, wherever the phone is. */
+const target = istInstant(summit.startDate);
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export function CountdownCard(): React.JSX.Element {

@@ -4,7 +4,7 @@
  *
  * Flow:
  * 1. Load fonts (Space Grotesk + Inter via @expo-google-fonts)
- * 2. Restore the session via authService (fake for now — see src/features/auth)
+ * 2. Restore the session via authService (GET /users/me with the stored token)
  * 3. First launch → /onboarding; then hide splash
  * 4. <EventReminders /> keeps a local notification 15 min before saved / registered events
  *
@@ -63,7 +63,7 @@ function RootLayoutInner(): React.JSX.Element | null {
   const [booted, setBooted] = React.useState(false);
   const [introSeen, setIntroSeen] = React.useState(true);
   const segments = useSegments();
-  const { setUser, setLoading } = useAuthStore();
+  const { user, setUser, setLoading } = useAuthStore();
 
   const bootstrap = useCallback(async () => {
     // First-launch check + session restore
@@ -85,12 +85,20 @@ function RootLayoutInner(): React.JSX.Element | null {
   useEffect(() => {
     if (!ready) return;
     // Route before revealing the app so first-time users never see the tabs flash.
-    if (!introSeen && segments[0] !== 'onboarding') {
+    const at = segments[0] as string | undefined;
+    if (!introSeen && at !== 'onboarding') {
       router.replace('/onboarding');
       setIntroSeen(true); // only redirect once per launch
+    } else if (!user) {
+      // No guest mode: every screen except the intro and sign-in needs an account.
+      if (at !== 'onboarding' && at !== '(auth)') router.replace('/(auth)/login');
+    } else if (!user.onboardingCompleted && at !== 'complete-profile' && at !== '(auth)') {
+      // Signed in but the profile form isn't done yet (§4.2): finish it first.
+      // (The login screen sends new users there itself, keeping their `next`.)
+      router.replace('/complete-profile');
     }
     SplashScreen.hideAsync().catch(() => undefined);
-  }, [ready, introSeen, segments]);
+  }, [ready, introSeen, segments, user]);
 
   if (!ready) return null;
 
@@ -111,9 +119,11 @@ function RootLayoutInner(): React.JSX.Element | null {
         <Stack.Screen name="(auth)"         options={{ animation: 'fade_from_bottom' }} />
         <Stack.Screen name="event/[id]" />
         <Stack.Screen name="speakers" />
+        <Stack.Screen name="investors" />
         <Stack.Screen name="sponsors" />
         <Stack.Screen name="help" />
         <Stack.Screen name="my-events" />
+        <Stack.Screen name="complete-profile" />
         <Stack.Screen name="scanner"        options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="+not-found"     options={{ title: 'Not Found', animation: 'fade' }} />
       </Stack>

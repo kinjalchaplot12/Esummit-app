@@ -1,5 +1,5 @@
 /**
- * SegmentedTabs — equal-width pill switcher (Day 1 / Day 2 / Day 3, Login / Sign up).
+ * SegmentedTabs — equal-width pill switcher (Day 1 / Day 2, Login / Sign up).
  * Generic over the option value so callers keep their own union types.
  */
 

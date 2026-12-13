@@ -19,12 +19,7 @@ export const screenPadding = spacing['5'];
 /** Minimum touch target size. */
 export const minTouchTarget = 44;
 
-/** Floating tab bar: 12px from the sides, 20px from the bottom. */
+/** Tab bar docked to the bottom edge; the phone's bottom safe area is added on top of this. */
 export const tabBar = {
-  height: 68,
-  sideInset: 12,
-  bottomInset: 20,
+  height: 64,
 } as const;
-
-/** Bottom padding scrollable tab screens need so content clears the floating bar. */
-export const tabBarClearance = tabBar.height + tabBar.bottomInset + spacing['6'];
