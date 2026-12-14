@@ -1,7 +1,8 @@
 /**
  * Passes — /passes (mobile-app-guide.md §7, mobile-api-v1.md §12.5–12.6)
- *   Has an active pass (GET /users/me/passes): PassCard with the QR from `qrCodeData`
- *     + "Your pass includes".
+ *   Has an active pass (GET /users/me/passes): PassCard (name, days, pass code) + "Your pass
+ *     includes". Since 1.19.0 the gate scans the account's entry QR, so `qrCodeData` is
+ *     never shown; the ticket's stub opens the entry QR.
  *   Otherwise the catalog (GET /passes):
  *     - no passes on the website yet → "Passes go on sale soon" in the middle of the screen
  *     - passes → one card each (name, days, price, perks) with the §12.5 button:
@@ -29,10 +30,9 @@ import { summit } from '../../src/data/placeholder';
 import { useMyPassesQuery, usePassCatalogQuery } from '../../src/data/queries';
 import { PassCard } from '../../src/features/passes/PassCard';
 import { PassIncludes } from '../../src/features/passes/PassIncludes';
-import { useMaxBrightness } from '../../src/features/passes/useMaxBrightness';
 import { dayCountLabel, validDaysLabel } from '../../src/features/passes/validDays';
 import { formatPrice } from '../../src/lib/format';
-import type { MyPass, PassCatalog, PassCatalogItem } from '../../src/lib/schemas';
+import type { PassCatalog, PassCatalogItem } from '../../src/lib/schemas';
 import { usePullToRefresh } from '../../src/lib/usePullToRefresh';
 import { selectUser, useAuthStore } from '../../src/store/authStore';
 import { colors, fontFamily, iconStroke, radius, registrationCard, spacing, typography } from '../../src/theme';
@@ -42,10 +42,7 @@ export default function PassesScreen(): React.JSX.Element {
   const catalog = usePassCatalogQuery();
   const mine = useMyPassesQuery();
 
-  const active = (mine.data?.passes ?? []).filter(
-    (p): p is MyPass & { qrCodeData: string } => p.status === 'ACTIVE' && !!p.qrCodeData,
-  );
-  useMaxBrightness(active.length > 0);
+  const active = (mine.data?.passes ?? []).filter((p) => p.status === 'ACTIVE');
 
   const { refetch: refetchCatalog } = catalog;
   const { refetch: refetchMine } = mine;
@@ -66,7 +63,6 @@ export default function PassesScreen(): React.JSX.Element {
           holderName={user?.name ?? ''}
           passCode={p.passCode}
           valid={validDaysLabel(p.validDays) ?? dayCountLabel(summit.days.length)}
-          qrValue={p.qrCodeData}
         />
         <PassIncludes items={p.type.features} />
       </View>

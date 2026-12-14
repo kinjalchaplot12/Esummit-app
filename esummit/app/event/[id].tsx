@@ -1,19 +1,25 @@
 /**
  * Event page — /event/[slug] (mobile-app-guide.md §5.2–5.6, ui-redesign-v2-spec.md §5 "Event page")
  *   Banner: the poster blurred behind, the whole poster in front; glass back / share / bookmark.
- *   Title block (day line + title) overlapping the bottom of the banner.
+ *   Title block (day line + title) overlapping the bottom of the banner, and while
+ *     registration is open a "Register now" button that scrolls down to the registration
+ *     card (app-update-1.20 §10.2; it doesn't register by itself).
  *   Info list: time, venue (+ Directions when the venue is a campus place), team size / who, seats.
  *   Registration card — every state of the action area renders inside it, picked by §5.3
  *   (first match wins) from GET /events/{slug}/participation:
  *     Influencer Summit box → signed out → profile incomplete → not eligible →
+ *     registers on another page (1.20.0: closed, or "Register" opening registrationUrl) →
  *     team card → registered alone → closed → Register / Create team / Join with code
+ *   Submission card (SubmissionCard): the current round's PPT/PDF upload or Drive link, or the
+ *     event's single submission, like the website (§5.3, §5.4). Events with rounds have
+ *     requiresSubmission: false, so the round decides, not that flag.
  *   About (formatted description), your rounds, documents (open in the browser), rounds.
  * Every action calls the real endpoint, shows the server's message on failure,
- * and reloads participation + event lists afterwards. Uploads happen on the website for now.
+ * and reloads participation + event lists afterwards.
  * No sticky bottom dock: the page scrolls.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -33,6 +39,7 @@ import * as Haptics from 'expo-haptics';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  ArrowDown,
   ArrowLeft,
   Bookmark,
   Check,
@@ -53,10 +60,14 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { api } from '../../src/api/client';
+import { eventShareMessage } from '../../src/features/events/shareEvent';
+import { SubmissionCard } from '../../src/features/submissions/SubmissionCard';
+import { submissionSlot, visibleRounds } from '../../src/features/submissions/submissionModel';
 import {
   ErrorState,
   Glass,
   IconButton,
+  KeyboardScrollView,
   LivePing,
   PressableScale,
   SectionHeader,
@@ -121,6 +132,13 @@ export default function EventDetailScreen(): React.JSX.Element {
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/events'));
 
+  // "Register now" scrolls to the registration card: its y = the content block's y + its own.
+  const scrollRef = useRef<ScrollView>(null);
+  const contentY = useRef(0);
+  const actionY = useRef(0);
+  const scrollToRegistration = () =>
+    scrollRef.current?.scrollTo({ y: Math.max(0, contentY.current + actionY.current - insets.top - spacing['4']), animated: true });
+
   if (eventQuery.isPending) {
     return (
       <View style={styles.safe} accessibilityLabel="Loading event" accessibilityState={{ busy: true }}>
@@ -157,12 +175,9 @@ export default function EventDetailScreen(): React.JSX.Element {
 
   const { event, documents } = eventQuery.data;
 
+  // Details + the event's page on the website, so whoever gets it can open the event.
   const share = () => {
-    const when = event.istDate ? `${formatShortDate(event.istDate)}, ${event.startTime}` : 'date to be announced';
-    Share.share({
-      title: event.name,
-      message: `${event.name} at E-Summit ’27 — ${when}, ${event.venue}`,
-    }).catch(() => undefined);
+    Share.share({ title: event.name, message: eventShareMessage(event) }).catch(() => undefined);
   };
 
   const who = eligibilityLabel(event.eligibleProfessions);
@@ -175,7 +190,9 @@ export default function EventDetailScreen(): React.JSX.Element {
 
   return (
     <View style={styles.safe}>
-      <ScrollView
+      <KeyboardScrollView
+        innerRef={scrollRef}
+        style={styles.flex}
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -224,9 +241,18 @@ export default function EventDetailScreen(): React.JSX.Element {
           <Text maxFontSizeMultiplier={1.3} style={styles.title} accessibilityRole="header" numberOfLines={3}>
             {event.name}
           </Text>
+          {(partQuery.data?.event.registrationOpen ?? event.registrationOpen) ? (
+            <SoftButton
+              label="Register now"
+              icon={ArrowDown}
+              onPress={scrollToRegistration}
+              accessibilityLabel="Register now: go to registration"
+              style={styles.registerNow}
+            />
+          ) : null}
         </View>
 
-        <View style={styles.content}>
+        <View style={styles.content} onLayout={(e) => (contentY.current = e.nativeEvent.layout.y)}>
           {/* ── Info list ────────────────────────────────────── */}
           <View style={styles.list}>
             <InfoRow
@@ -256,7 +282,9 @@ export default function EventDetailScreen(): React.JSX.Element {
           </View>
 
           {/* ── Registration card (§5.3) ─────────────────────── */}
-          <ActionArea event={event} query={partQuery} />
+          <View onLayout={(e) => (actionY.current = e.nativeEvent.layout.y)}>
+            <ActionArea event={event} query={partQuery} />
+          </View>
 
           {/* ── About ────────────────────────────────────────── */}
           {event.description.trim() ? (
@@ -304,7 +332,7 @@ export default function EventDetailScreen(): React.JSX.Element {
             </View>
           ) : null}
         </View>
-      </ScrollView>
+      </KeyboardScrollView>
     </View>
   );
 }
@@ -438,6 +466,30 @@ function ActionArea({
       />
     );
     body = <Text style={styles.body}>Your profile doesn't match who this event is for.</Text>;
+  } else if (p.event.registersElsewhere) {
+    // 1.20.0: registration happens on another page. Nothing is recorded here, so never
+    // "You're registered", no team buttons, no Cancel. Never hard-coded: the flag decides.
+    const url = p.event.registrationUrl;
+    if (!p.event.registrationOpen) {
+      status = <StatusLine text="Registration closed" color={colors.textSecondary} />;
+    } else {
+      status = <StatusLine live text="Registration is open" color={colors.success} />;
+      body = (
+        <>
+          <Text style={styles.body}>Registration for this event happens on another page.</Text>
+          {url ? (
+            <TactileButton
+              label="Register"
+              size="lg"
+              fullWidth
+              onPress={() => void Linking.openURL(url).catch(() => undefined)}
+              accessibilityLabel="Register on another page (opens your browser)"
+              rightIcon={<ExternalLink size={18} color={colors.text} strokeWidth={iconStroke} />}
+            />
+          ) : null}
+        </>
+      );
+    }
   } else if (p.team) {
     status = <StatusLine icon={Users} text="Your team" color={colors.accent} />;
     detail = TEAM_STATUS[p.team.status].label;
@@ -519,10 +571,10 @@ function ActionArea({
                 icon={KeyRound}
                 onPress={() => setSheet('join')}
                 disabled={busy}
-                style={styles.flex}
+                style={styles.half}
               />
               {mode === 'INDIVIDUAL_OR_TEAM' ? (
-                <SoftButton label="Register alone" icon={User} onPress={register} disabled={busy} style={styles.flex} />
+                <SoftButton label="Register alone" icon={User} onPress={register} disabled={busy} style={styles.half} />
               ) : null}
             </View>
           </>
@@ -531,29 +583,15 @@ function ActionArea({
     );
   }
 
-  const showSubmissions = p.event.requiresSubmission && (p.registered || p.team);
+  // The current round's upload / link (or the event's single submission), like the website.
+  const slot = p.event.registersElsewhere ? null : submissionSlot(p);
 
   return (
     <>
       <RegistrationCard status={status} detail={detail}>
         {body}
-        {showSubmissions ? (
-          <View style={styles.cardFooter}>
-            <Text style={styles.footerTitle}>Submissions</Text>
-            <Text style={styles.body}>
-              {p.event.submissionDeadline ? `Deadline: ${deadlineLabel(p.event.submissionDeadline)}. ` : ''}
-              Upload your work on the E-Summit website for now.
-            </Text>
-            <Pressable
-              onPress={() => Linking.openURL(ENV.WEBSITE_URL).catch(() => undefined)}
-              accessibilityRole="link"
-              style={styles.textButton}
-            >
-              <Text style={styles.linkText}>Open the website</Text>
-            </Pressable>
-          </View>
-        ) : null}
       </RegistrationCard>
+      {slot ? <SubmissionCard slug={slug} slot={slot} onSubmitted={reload} /> : null}
       {p.track && (p.registered || p.team) ? <RoundsTrack track={p.track} /> : null}
       <EntrySheet
         kind={sheet}
@@ -740,14 +778,14 @@ function RoundsTrack({ track }: { track: NonNullable<Participation['track']> }) 
       {/* Phases are never shown to users (1.13.0): only each round's dates. */}
       <SectionHeader title="Your rounds" />
       <View style={styles.list}>
-        {track.rounds.map((r, i) => {
+        {visibleRounds(track.rounds).map((r, i, shown) => {
           const { text, icon: Icon, tone } = roundState(r);
           return (
             <View
               key={r.number}
               style={[styles.listRow, r.state === 'LOCKED' && styles.dim]}
             >
-              {i < track.rounds.length - 1 ? <Inset left={NUMBER_INSET} /> : null}
+              {i < shown.length - 1 ? <Inset left={NUMBER_INSET} /> : null}
               <Text style={styles.roundNumber}>{r.number}</Text>
               <View style={styles.flex}>
                 <Text style={styles.rowMain}>{r.name}</Text>
@@ -776,7 +814,7 @@ function roundState(r: TrackRound): { text: string; icon?: LucideIcon; tone?: st
       return { text: r.opensAt ? `Opens ${at(r.opensAt)}` : 'Dates to be announced' };
     case 'OPEN':
       return {
-        text: `Open${r.closesAt ? ` until ${at(r.closesAt)}` : ''}${r.canSubmit ? '. Submit on the website.' : ''}`,
+        text: `Open${r.closesAt ? ` until ${at(r.closesAt)}` : ''}${r.submissionKind !== 'NONE' ? '. Submit above.' : ''}`,
         tone: colors.accent,
       };
     case 'SUBMITTED':
@@ -934,6 +972,7 @@ const styles = StyleSheet.create({
 
   // Title
   titleBlock: { marginTop: -26, paddingHorizontal: screenPadding, gap: 6 },
+  registerNow: { alignSelf: 'flex-start', marginTop: spacing['2'] },
   dayLine: { fontFamily: fontFamily.bodySemiBold, fontSize: 13.5, color: colors.accentText },
   title: { ...typography.eventTitle, color: colors.text },
 
@@ -979,7 +1018,9 @@ const styles = StyleSheet.create({
   statusText: { flexShrink: 1, fontFamily: fontFamily.bodyBold, fontSize: 15 },
   body: { fontFamily: fontFamily.body, fontSize: 14, lineHeight: 20, color: colors.textSecondary },
   cardDanger: { fontFamily: fontFamily.bodyMedium, fontSize: 14, lineHeight: 20, color: colors.danger },
-  halves: { flexDirection: 'row', gap: spacing['3'] },
+  // Side by side when there's room; stacked on narrow phones (each needs about 150).
+  halves: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing['3'] },
+  half: { flexGrow: 1, flexBasis: 150 },
   textButton: { minHeight: minTouchTarget, justifyContent: 'center', alignSelf: 'center' },
   dangerText: { fontFamily: fontFamily.bodySemiBold, fontSize: 14, color: colors.danger },
   linkText: { fontFamily: fontFamily.bodySemiBold, fontSize: 14, color: colors.accentText },

@@ -95,7 +95,12 @@ export function TactileButton({
       ) : (
         <View style={styles.inner}>
           {leftIcon}
-          <Text numberOfLines={1} style={[styles.label, isDisabled && styles.labelDisabled]}>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            style={[styles.label, isDisabled && styles.labelDisabled]}
+          >
             {label}
           </Text>
           {rightIcon}

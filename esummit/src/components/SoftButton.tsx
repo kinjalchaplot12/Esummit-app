@@ -33,7 +33,7 @@ export function SoftButton({ label, onPress, icon: Icon, trailingIcon: Trailing,
       style={[styles.button, fullWidth && styles.fullWidth, disabled && styles.disabled, style]}
     >
       {Icon ? <Icon size={18} color={colors.accent} strokeWidth={iconStroke} /> : null}
-      <Text numberOfLines={1} style={styles.label}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.label}>
         {label}
       </Text>
       {Trailing ? <Trailing size={16} color={colors.accent} strokeWidth={iconStroke} /> : null}

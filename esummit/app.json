@@ -2,24 +2,38 @@
   "expo": {
     "name": "E-Summit",
     "slug": "esummit",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "scheme": "esummit",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "org.ecellmnit.esummit"
+      "bundleIdentifier": "org.ecellmnit.esummit",
+      "associatedDomains": ["applinks:esummit.ecellmnit.org.in"]
     },
     "android": {
       "package": "org.ecellmnit.esummit",
       "adaptiveIcon": {
-        "backgroundColor": "#07040B",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#000000"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "esummit.ecellmnit.org.in", "pathPrefix": "/events/" },
+            { "scheme": "https", "host": "esummit.ecellmnit.org.in", "pathPrefix": "/schools/events/" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.WRITE_SETTINGS"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -29,6 +43,12 @@
       "expo-router",
       "expo-secure-store",
       [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.REPLACE_WITH_IOS_CLIENT_ID_REVERSED"
+        }
+      ],
+      [
         "expo-notifications",
         {
           "color": "#65279C"
@@ -37,15 +57,15 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#07040B",
-          "image": "./assets/splash-icon.png",
+          "backgroundColor": "#000000",
+          "image": "./assets/icon.png",
           "imageWidth": 200
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "E-Summit uses the camera to scan attendee passes at check-in.",
+          "cameraPermission": "Organisers and volunteers use the camera to scan entry QR codes at the gate and at events.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -66,8 +86,17 @@
         "origin": false
       },
       "eas": {
-        "projectId": "PLACEHOLDER_EAS_PROJECT_ID"
+        "projectId": "438ffbe4-077c-4975-bec6-2d0ba8fcfdb7"
       }
-    }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "url": "https://u.expo.dev/438ffbe4-077c-4975-bec6-2d0ba8fcfdb7"
+    },
+    "owner": "kinjal_chaplot"
   }
 }

@@ -1,0 +1,145 @@
+/**
+ * The entry QR (mobile-app-guide.md §7, app-update-1.20 §10.1).
+ *
+ *   EntryQrTile   a small copy of the QR (64 × 64 on a white tile) in the corner of the
+ *                 Profile badge card. It's a button: "Show my entry QR".
+ *   EntryQrSheet  the pop-up with the QR big (260 × 260 on white), the note and Close.
+ *                 Tapping outside and the back button also close it. Brightness
+ *                 goes up while it's open so scanners can read it.
+ *
+ * The image is the website's own PNG (`png` from GET /users/me/entry-qr), shown as it
+ * is. The app never makes or changes a QR. It comes from the offline copy when there's
+ * no connection.
+ */
+
+import React, { useState } from 'react';
+import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { QrCode, X } from 'lucide-react-native';
+import { SoftButton } from '../../components';
+import { useEntryQrQuery } from '../../data/queries';
+import { colors, fontFamily, iconStroke, radius, spacing, ticket, typography, useScreen } from '../../theme';
+import { useMaxBrightness } from '../passes/useMaxBrightness';
+
+const TILE = 64;
+const BIG = 260;
+const QR_MARGIN = 12;
+const CARD_MAX = 380;
+
+export const ENTRY_QR_NOTE =
+  "Show this QR at the gate and at every event you're in. Everyone in a team is scanned with their own QR. Don't share it.";
+
+/** The small QR in the badge card's corner; opens the big QR. */
+export function EntryQrTile(): React.JSX.Element {
+  const { data, isPending } = useEntryQrQuery();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <Pressable
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel="Show my entry QR"
+        hitSlop={4}
+        style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+      >
+        {data ? (
+          <Image source={{ uri: data.png }} style={styles.tileImage} resizeMode="contain" />
+        ) : isPending ? (
+          <ActivityIndicator color={ticket.ink} />
+        ) : (
+          <QrCode size={28} color={ticket.ink} strokeWidth={iconStroke} />
+        )}
+      </Pressable>
+      <EntryQrSheet visible={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+/** The big QR pop-up. */
+export function EntryQrSheet({ visible, onClose }: { visible: boolean; onClose: () => void }): React.JSX.Element {
+  const { data, isPending, isError, refetch, isFetching } = useEntryQrQuery();
+  useMaxBrightness(visible && !!data);
+  // Room inside the card: screen − outer padding − card padding − the white tile's margin.
+  const { width, fit } = useScreen();
+  const qr = fit(BIG, Math.min(width, CARD_MAX) - spacing['5'] * 4 - QR_MARGIN * 2);
+  const tile = qr + QR_MARGIN * 2;
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
+      <View style={styles.center} pointerEvents="box-none">
+        <View style={styles.card} accessibilityViewIsModal>
+          <View style={styles.head}>
+            <Text maxFontSizeMultiplier={1.3} style={styles.title} accessibilityRole="header">
+              My entry QR
+            </Text>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12} style={styles.closeX}>
+              <X size={22} color={colors.accent} strokeWidth={iconStroke} />
+            </Pressable>
+          </View>
+
+          <View style={[styles.qrTile, { width: tile, height: tile }]}>
+            {data ? (
+              <Image
+                source={{ uri: data.png }}
+                style={{ width: qr, height: qr }}
+                resizeMode="contain"
+                accessibilityRole="image"
+                accessibilityLabel="Your entry QR code"
+              />
+            ) : isPending || isFetching ? (
+              <ActivityIndicator color={ticket.ink} />
+            ) : isError ? (
+              <View style={styles.qrError}>
+                <Text style={styles.qrErrorText}>Couldn't load your QR. Check your connection and try again.</Text>
+                <SoftButton label="Try again" onPress={() => void refetch()} />
+              </View>
+            ) : null}
+          </View>
+
+          <Text style={styles.note}>{ENTRY_QR_NOTE}</Text>
+
+          <SoftButton label="Close" onPress={onClose} />
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  tile: {
+    width: TILE,
+    height: TILE,
+    borderRadius: 12,
+    backgroundColor: ticket.stub,
+    padding: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.96 }] },
+  tileImage: { width: TILE - 10, height: TILE - 10 },
+
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: colors.overlay },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing['5'] },
+  card: {
+    width: '100%',
+    maxWidth: CARD_MAX,
+    backgroundColor: colors.surface,
+    borderRadius: radius.cardLg,
+    padding: spacing['5'],
+    gap: spacing['4'],
+  },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  title: { ...typography.sectionTitle, color: colors.text },
+  closeX: { minWidth: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' },
+  qrTile: {
+    alignSelf: 'center',
+    borderRadius: radius.card,
+    backgroundColor: ticket.stub,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  qrError: { alignItems: 'center', gap: spacing['3'], padding: spacing['5'] },
+  qrErrorText: { fontFamily: fontFamily.body, fontSize: 14, lineHeight: 20, color: ticket.ink, textAlign: 'center' },
+  note: { fontFamily: fontFamily.body, fontSize: 14, lineHeight: 20, color: colors.textSecondary, textAlign: 'center' },
+});

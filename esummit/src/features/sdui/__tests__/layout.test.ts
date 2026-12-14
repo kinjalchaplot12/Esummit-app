@@ -158,10 +158,10 @@ describe('buildHomeLayout (from API data)', () => {
     ).not.toContain('vote-creators');
   });
 
-  it('hides the countdown bar once the summit starts (16 Jan 2027, India time), keeping the stage', () => {
-    expect(countdownVisible(new Date('2027-01-15T18:29:00Z'))).toBe(true);
-    expect(countdownVisible(new Date('2027-01-15T18:30:00Z'))).toBe(false);
-    const after = visibleSections(buildHomeLayout({ signedIn: false, onboardingCompleted: null }).sections, new Date('2027-01-15T18:30:00Z'));
+  it('hides the countdown bar once the summit starts (15 Jan 2027, India time), keeping the stage', () => {
+    expect(countdownVisible(new Date('2027-01-14T18:29:00Z'))).toBe(true);
+    expect(countdownVisible(new Date('2027-01-14T18:30:00Z'))).toBe(false);
+    const after = visibleSections(buildHomeLayout({ signedIn: false, onboardingCompleted: null }).sections, new Date('2027-01-14T18:30:00Z'));
     expect(after.map((s) => s.id)).toContain('welcome');
   });
 });

@@ -39,12 +39,15 @@ interface KeyboardScrollViewProps extends ScrollViewProps {
   style?: StyleProp<ViewStyle>;
   /** Space kept between the focused field and the top of the keyboard. */
   revealGap?: number;
+  /** Gives the caller the inner ScrollView too (e.g. to scrollTo a section). */
+  innerRef?: React.MutableRefObject<ScrollView | null>;
 }
 
 export function KeyboardScrollView({
   style,
   contentContainerStyle,
   revealGap = 24,
+  innerRef,
   onScroll,
   children,
   ...rest
@@ -95,7 +98,10 @@ export function KeyboardScrollView({
     <View ref={wrapRef} style={style} collapsable={false}>
       <RevealContext.Provider value={reveal}>
         <ScrollView
-          ref={scrollRef}
+          ref={(node) => {
+            scrollRef.current = node;
+            if (innerRef) innerRef.current = node;
+          }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           scrollEventThrottle={16}

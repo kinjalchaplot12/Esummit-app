@@ -30,6 +30,7 @@ export function apiEvent(over: Partial<ApiEvent> & Pick<ApiEvent, 'slug'>): ApiE
     eligibleProfessions: [],
     track: 'MAIN',
     feature: 'NONE',
+    registersElsewhere: false,
     ...over,
   };
 }
