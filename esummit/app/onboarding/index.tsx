@@ -19,15 +19,15 @@ import Animated, {
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { ClipPath, Defs, Path, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { CalendarDays, Mic } from 'lucide-react-native';
-import { Glass, JAALI_PATH, JAALI_TILE, Jaali, LivePing, Screen, TactileButton } from '../../src/components';
+import { CalendarDays } from 'lucide-react-native';
+import { JAALI_PATH, JAALI_TILE, Jaali, Screen, TactileButton } from '../../src/components';
 import { Sheen } from '../../src/features/passes/PassCard';
 import { markIntroSeen } from '../../src/lib/introFlag';
 import {
   colors,
   fontFamily,
   iconStroke,
-  placeholderTone,
+  
   radius,
   spotlight,
   ticket,
@@ -167,7 +167,7 @@ function RiseIn({ active, children }: { active: boolean; children: React.ReactNo
   return <Animated.View style={style}>{children}</Animated.View>;
 }
 
-// ─── Slide 1: jharokha window + live event card ──────────────────────────────
+// ─── Slide 1: jharokha window ─────────────────────────────────────────────
 
 const J_W = 230;
 const J_H = 270;
@@ -196,20 +196,6 @@ function JharokhaArt() {
         <Rect width={J_W} height={J_H} fill={`url(#s${id})`} clipPath={`url(#c${id})`} />
         <Path d={JHAROKHA} fill="none" stroke={colors.accentText} strokeOpacity={0.35} strokeWidth={1.5} />
       </Svg>
-      <Glass radius={16} style={styles.liveCard}>
-        <View style={styles.liveInner}>
-          <View style={[styles.thumb, { backgroundColor: placeholderTone(0) }]}>
-            <Mic size={18} color={colors.accent} strokeWidth={iconStroke} />
-          </View>
-          <View style={styles.liveText}>
-            <Text style={styles.liveName}>Pitch Perfect</Text>
-            <View style={styles.liveRow}>
-              <LivePing />
-              <Text style={styles.liveStatus}>Live in VLTC</Text>
-            </View>
-          </View>
-        </View>
-      </Glass>
     </View>
   );
 }
@@ -297,13 +283,6 @@ const styles = StyleSheet.create({
 
   // Slide 1
   jharokha: { width: J_W, height: J_H },
-  liveCard: { position: 'absolute', right: -46, bottom: 34 },
-  liveInner: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
-  thumb: { width: 44, height: 55, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  liveText: { gap: 4 },
-  liveName: { fontFamily: fontFamily.bodyBold, fontSize: 14, color: colors.text },
-  liveRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  liveStatus: { fontFamily: fontFamily.bodySemiBold, fontSize: 12.5, color: colors.success },
 
   // Slide 2
   circles: { width: RING, height: RING, alignItems: 'center', justifyContent: 'center' },

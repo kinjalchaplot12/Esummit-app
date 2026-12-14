@@ -9,6 +9,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import type { LucideIcon } from 'lucide-react-native';
 import { colors, fontFamily, iconStroke, radius, screenPadding, spacing, tactile } from '../theme';
@@ -66,14 +67,15 @@ export function DateTiles<T extends string | number>({
         ]}
       >
         {selected ? (
-          <>
+          // The tactile fill fades in on the newly selected tile.
+          <Animated.View entering={FadeIn.duration(180)} pointerEvents="none" style={StyleSheet.absoluteFill}>
             <LinearGradient
               colors={tactile.gradient}
               locations={tactile.locations}
               style={[StyleSheet.absoluteFill, styles.gradient]}
             />
             <View pointerEvents="none" style={styles.shade} />
-          </>
+          </Animated.View>
         ) : null}
         {o.icon ? (
           <o.icon

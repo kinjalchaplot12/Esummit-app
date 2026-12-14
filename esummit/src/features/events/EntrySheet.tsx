@@ -8,9 +8,9 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Checkbox, Input, TactileButton } from '../../components';
+import { Checkbox, Input, KeyboardScrollView, TactileButton } from '../../components';
 import { errorMessage, fieldErrors } from '../../lib/errors';
 import { CIN_RE, type StartupDetailsInput } from '../../lib/schemas';
 import { colors, fontFamily, minTouchTarget, radius, screenPadding, spacing } from '../../theme';
@@ -131,9 +131,9 @@ export function EntrySheet({ kind, eventTitle, asksStartupDetails, onClose, onSu
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={busy ? undefined : onClose} accessibilityRole="button" accessibilityLabel="Close" />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.sheetWrap}>
+      <View style={styles.sheetWrap} pointerEvents="box-none">
         <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing['4'] }]}>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+          <KeyboardScrollView style={styles.scroll} contentContainerStyle={styles.body}>
             <View style={styles.handle} />
             <Text maxFontSizeMultiplier={1.3} style={styles.title} accessibilityRole="header">
               {TITLES[kind]}
@@ -219,9 +219,9 @@ export function EntrySheet({ kind, eventTitle, asksStartupDetails, onClose, onSu
             >
               <Text style={styles.cancelText}>Cancel</Text>
             </Pressable>
-          </ScrollView>
+          </KeyboardScrollView>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
@@ -235,6 +235,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
   },
+  scroll: { flexShrink: 1 },
   body: { padding: screenPadding, gap: spacing['3'] },
   handle: {
     alignSelf: 'center',

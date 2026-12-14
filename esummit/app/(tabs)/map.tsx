@@ -31,6 +31,7 @@ import {
   TabScreen,
   TitleBar,
   type DateTileOption,
+  SlideSwitch,
 } from '../../src/components';
 import { useLocationsQuery } from '../../src/data/queries';
 import { VenueRow } from '../../src/features/map/VenueCard';
@@ -156,6 +157,11 @@ export default function MapScreen(): React.JSX.Element {
 
       <DateTiles options={FILTERS} value={filter} onChange={setFilter} height={72} stretch />
 
+      <SlideSwitch
+        switchKey={`${isPending ? 'loading' : isError ? 'error' : 'ready'}:${filter}`}
+        index={FILTERS.findIndex((f) => f.value === filter)}
+        style={styles.switch}
+      >
       <View style={styles.heading}>
         <Text maxFontSizeMultiplier={1.3} style={styles.listTitle} accessibilityRole="header">
           {active.title}
@@ -168,12 +174,14 @@ export default function MapScreen(): React.JSX.Element {
       </View>
 
       {body}
+      </SlideSwitch>
     </TabScreen>
   );
 }
 
 const styles = StyleSheet.create({
   content: { gap: spacing['2'] },
+  switch: { gap: spacing['2'] },
   heading: {
     flexDirection: 'row',
     alignItems: 'baseline',

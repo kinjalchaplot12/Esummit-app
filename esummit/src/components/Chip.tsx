@@ -7,6 +7,7 @@
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { colors, fontFamily, minTouchTarget, radius, spacing, tactile } from '../theme';
 import { PressableScale } from './PressableScale';
 
@@ -28,7 +29,9 @@ export function Chip({ label, selected = false, onPress, icon }: ChipProps) {
       style={styles.chip}
     >
       {selected ? (
-        <LinearGradient colors={tactile.gradient} locations={tactile.locations} style={StyleSheet.absoluteFill} />
+        <Animated.View entering={FadeIn.duration(180)} pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <LinearGradient colors={tactile.gradient} locations={tactile.locations} style={StyleSheet.absoluteFill} />
+        </Animated.View>
       ) : null}
       {icon}
       <Text style={[styles.label, { color: selected ? colors.text : colors.textSecondary }]}>{label}</Text>

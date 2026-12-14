@@ -18,6 +18,7 @@ import {
   EventCard,
   EventGridSkeleton,
   Input,
+  SlideSwitch,
   TabScreen,
   TitleBar,
   UnderlineTabs,
@@ -101,6 +102,8 @@ export default function EventsScreen(): React.JSX.Element {
       .filter((e) => !q || e.name.toLowerCase().includes(q) || e.venue.toLowerCase().includes(q));
   }, [events, when, show, trimmed]);
 
+  // Filter changes slide the grid in; loading → loaded fades it in (search typing doesn't animate).
+  const loadState = isPending ? 'loading' : isError ? 'error' : 'ready';
   let body: React.ReactNode;
   if (isPending) {
     body = <EventGridSkeleton count={6} />;
@@ -190,7 +193,12 @@ export default function EventsScreen(): React.JSX.Element {
         />
       </View>
 
-      {body}
+      <SlideSwitch
+        switchKey={`${loadState}:${when}:${show}`}
+        index={whenOptions.findIndex((o) => o.value === when) * 10 + showOptions.findIndex((o) => o.value === show)}
+      >
+        {body}
+      </SlideSwitch>
     </TabScreen>
   );
 }

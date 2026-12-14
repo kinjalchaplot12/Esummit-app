@@ -26,3 +26,5 @@ export { DateTiles, type DateTileOption } from './DateTiles';
 export { UnderlineTabs, type UnderlineTabOption } from './UnderlineTabs';
 export { TitleBar } from './TitleBar';
 export { BackTitle } from './BackTitle';
+export { KeyboardScrollView, useKeyboardReveal } from './KeyboardScrollView';
+export { SlideSwitch } from './SlideSwitch';

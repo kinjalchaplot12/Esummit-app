@@ -19,6 +19,7 @@ import {
 } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { colors, fontFamily, radius } from '../theme';
+import { useKeyboardReveal } from './KeyboardScrollView';
 
 interface InputProps extends Omit<TextInputProps, 'style'> {
   label?: string;
@@ -51,6 +52,7 @@ export function Input({
   ...inputProps
 }: InputProps) {
   const reduceMotion = useReducedMotion();
+  const reveal = useKeyboardReveal();
   const [focused, setFocused] = useState(false);
   const [typed, setTyped] = useState(Boolean(inputProps.defaultValue));
   const hasValue = inputProps.value !== undefined ? inputProps.value.length > 0 : typed;
@@ -104,6 +106,7 @@ export function Input({
           }}
           onFocus={(e) => {
             setFocused(true);
+            reveal?.(); // inside a KeyboardScrollView: scroll this field above the keyboard
             onFocus?.(e);
           }}
           onBlur={(e) => {

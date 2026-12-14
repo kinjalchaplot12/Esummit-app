@@ -17,11 +17,8 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Linking,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -34,6 +31,8 @@ import {
   IconButton,
   Input,
   Jaali,
+  KeyboardScrollView,
+  SlideSwitch,
   LogoBox,
   PressableScale,
   Spotlight,
@@ -208,12 +207,7 @@ export default function LoginScreen(): React.JSX.Element {
   );
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + spacing['6'] }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
+    <KeyboardScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: insets.bottom + spacing['6'] }}>
         {/* ── Hero: stage, spotlight, jaali, logo (runs under the status bar) ── */}
         <View style={[styles.hero, { height: HERO_HEIGHT + insets.top, paddingTop: insets.top }]}>
           <Spotlight />
@@ -230,7 +224,12 @@ export default function LoginScreen(): React.JSX.Element {
           <LogoBox size={LOGO_HEIGHT} />
         </View>
 
-        <View style={styles.body}>
+        {/* Switching log in / sign up / reset / sent slides the form across. */}
+        <SlideSwitch
+          switchKey={sent ? 'sent' : mode}
+          index={sent ? 2 : mode === 'login' ? 0 : 1}
+          style={styles.body}
+        >
           <Text maxFontSizeMultiplier={1.3} style={styles.title} accessibilityRole="header">
             {title}
           </Text>
@@ -430,9 +429,8 @@ export default function LoginScreen(): React.JSX.Element {
               </Pressable>
             </>
           )}
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        </SlideSwitch>
+    </KeyboardScrollView>
   );
 }
 

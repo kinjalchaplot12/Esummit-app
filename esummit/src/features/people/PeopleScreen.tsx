@@ -20,6 +20,7 @@ import {
   SpeakerGridSkeleton,
   UnderlineTabs,
   type UnderlineTabOption,
+  SlideSwitch,
 } from '../../components';
 import type { Person } from '../../lib/schemas';
 import { usePullToRefresh } from '../../lib/usePullToRefresh';
@@ -87,13 +88,15 @@ export function PeopleScreen({ title, pastLabel, emptyIcon, emptyTitle, query }:
             </Text>
           </View>
         ) : null}
-        <View style={styles.grid}>
-          {list.map((p) => (
-            <View key={p.id} style={styles.cell}>
-              <PersonTile person={p} onPress={() => setOpen(p)} />
-            </View>
-          ))}
-        </View>
+        <SlideSwitch switchKey={tab} index={tab === 'current' ? 0 : 1}>
+          <View style={styles.grid}>
+            {list.map((p) => (
+              <View key={p.id} style={styles.cell}>
+                <PersonTile person={p} onPress={() => setOpen(p)} />
+              </View>
+            ))}
+          </View>
+        </SlideSwitch>
       </>
     );
   }
