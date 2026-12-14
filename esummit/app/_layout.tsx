@@ -14,9 +14,9 @@
 import React, { useEffect, useCallback } from 'react';
 import { Stack, router, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { StyleSheet } from 'react-native';
+import { AppState, Platform, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import {
@@ -38,6 +38,14 @@ import { colors } from '../src/theme';
 
 // Prevent the splash from auto-hiding before we're ready
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+// "Window focus" on a phone = the app coming back to the foreground. Queries that opt in
+// (refetchOnWindowFocus: true, e.g. notifications) reload then; the default stays off.
+focusManager.setEventListener((handleFocus) => {
+  if (Platform.OS === 'web') return undefined;
+  const sub = AppState.addEventListener('change', (state) => handleFocus(state === 'active'));
+  return () => sub.remove();
+});
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -122,6 +130,7 @@ function RootLayoutInner(): React.JSX.Element | null {
         <Stack.Screen name="investors" />
         <Stack.Screen name="sponsors" />
         <Stack.Screen name="help" />
+        <Stack.Screen name="notifications" />
         <Stack.Screen name="my-events" />
         <Stack.Screen name="complete-profile" />
         <Stack.Screen name="scanner"        options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />

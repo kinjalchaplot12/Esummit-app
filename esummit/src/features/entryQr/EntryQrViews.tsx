@@ -14,8 +14,6 @@
 
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import * as MediaLibrary from 'expo-media-library';
-import { File, Paths } from 'expo-file-system';
 import { Check, Download, QrCode, X } from 'lucide-react-native';
 import { SoftButton } from '../../components';
 import { useEntryQrQuery } from '../../data/queries';
@@ -130,8 +128,27 @@ export function EntryQrSheet({ visible, onClose }: { visible: boolean; onClose: 
   );
 }
 
-/** Saves the website's PNG to the phone's photos. Asks for permission only now. False if refused. */
+/**
+ * Saves the website's PNG to the phone's photos. Asks for permission only now. False if refused
+ * or unavailable.
+ *
+ * The photo and file modules are loaded only when Save QR is tapped, and from
+ * `expo-media-library/legacy`: the default (new) API needs the native module
+ * `ExpoMediaLibraryNext`, which Expo Go doesn't include, and importing it at the top of
+ * this file crashed every screen that shows the QR. If a native module is still missing,
+ * Save QR says so and nothing else breaks.
+ */
 async function saveQrToPhotos(png: string): Promise<boolean> {
+  let MediaLibrary: typeof import('expo-media-library/legacy');
+  let FileSystem: typeof import('expo-file-system');
+  try {
+    MediaLibrary = await import('expo-media-library/legacy');
+    FileSystem = await import('expo-file-system');
+  } catch {
+    Alert.alert("Save QR isn't available here", 'Your QR still shows in the app, also offline.');
+    return false;
+  }
+
   const permission = await MediaLibrary.requestPermissionsAsync(true, ['photo']);
   if (!permission.granted) {
     Alert.alert('Allow saving photos', 'To save your QR, let E-Summit add photos in your phone settings.', [
@@ -141,10 +158,10 @@ async function saveQrToPhotos(png: string): Promise<boolean> {
     return false;
   }
   const base64 = png.replace(/^data:image\/\w+;base64,/, '');
-  const file = new File(Paths.cache, 'esummit-entry-qr.png');
+  const file = new FileSystem.File(FileSystem.Paths.cache, 'esummit-entry-qr.png');
   file.create({ overwrite: true });
   file.write(base64, { encoding: 'base64' });
-  await MediaLibrary.Asset.create(file.uri);
+  await MediaLibrary.saveToLibraryAsync(file.uri);
   return true;
 }
 

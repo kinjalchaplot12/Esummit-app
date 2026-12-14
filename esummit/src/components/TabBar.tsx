@@ -66,6 +66,9 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
           const focused = state.index === index;
           const label = typeof options.title === 'string' ? options.title : route.name;
           const Icon = ICONS[route.name] ?? House;
+          // A dot on the icon when there's something new (Profile: unread notifications).
+          const badge = options.tabBarBadge;
+          const hasBadge = badge !== undefined && badge !== null && badge !== 0 && badge !== '';
 
           const onPress = () => {
             const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
@@ -82,10 +85,13 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
               onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
-              accessibilityLabel={label}
+              accessibilityLabel={hasBadge ? `${label}, ${badge} new` : label}
               style={styles.tab}
             >
-              <TabIcon Icon={Icon} focused={focused} />
+              <View>
+                <TabIcon Icon={Icon} focused={focused} />
+                {hasBadge ? <View pointerEvents="none" style={styles.badgeDot} /> : null}
+              </View>
               <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.label, focused && styles.labelActive]}>
                 {label}
               </Text>
@@ -171,6 +177,16 @@ const styles = StyleSheet.create({
     height: 3,
     borderBottomLeftRadius: 2,
     borderBottomRightRadius: 2,
+    backgroundColor: colors.accent,
+  },
+  /** Unread dot on the icon's top-right. */
+  badgeDot: {
+    position: 'absolute',
+    top: 1,
+    right: 8,
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
     backgroundColor: colors.accent,
   },
   label: { ...typography.tabLabel, color: colors.textSecondary },

@@ -38,6 +38,9 @@ import {
   LeaveTeamResponseSchema,
   MessageResponseSchema,
   MyPassesSchema,
+  EmergencyContactListSchema,
+  NotificationListSchema,
+  NotificationsReadSchema,
   PassCatalogSchema,
   OnboardingFormDataSchema,
   OnboardingSaveResponseSchema,
@@ -346,6 +349,16 @@ export const api = {
 
   // §6.5 — Map tab: active campus places, in display order (public).
   listLocations: () => request('/locations', LocationListResponseSchema, { auth: false }),
+  // Requested (docs/emergency-contacts-backend-request.md); 404 until the server has it.
+  listEmergencyContacts: () => request('/emergency-contacts', EmergencyContactListSchema, { auth: false }),
+
+  // §13 — notifications (newest first). No ids marks all read, like opening the list on the website.
+  listNotifications: (limit = 30) => request(`/users/me/notifications?limit=${limit}`, NotificationListSchema),
+  markNotificationsRead: (ids?: string[]) =>
+    request('/users/me/notifications/read', NotificationsReadSchema, {
+      method: 'POST',
+      body: ids && ids.length > 0 ? { ids } : {},
+    }),
 
   // §18.1 — the account's entry QR (made by the website on first request; never by the app).
   getEntryQr: () => request('/users/me/entry-qr', EntryQrSchema),

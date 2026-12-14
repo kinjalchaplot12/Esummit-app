@@ -403,6 +403,10 @@ function route(method: string, path: string, body: Record<string, unknown> | und
     });
   }
   if (key === 'GET /scanner/access') return needMe() ?? ok({ canScan: false, modes: [] });
+  if (key === 'GET /users/me/notifications') return needMe() ?? ok({ notifications: [], unreadCount: 0 });
+  if (key === 'POST /users/me/notifications/read') return needMe() ?? ok({ marked: 0 });
+  // Requested app-only table; the mock has no contacts ("Contacts coming soon").
+  if (key === 'GET /emergency-contacts') return ok({ contacts: [] });
 
   // §3 Events
   if (key === 'GET /events') {

@@ -31,6 +31,8 @@ export const queryKeys = {
   locations: ['locations'] as const,
   entryQr: (who: string) => ['entryQr', who] as const,
   scannerAccess: (who: string) => ['scannerAccess', who] as const,
+  notifications: (who: string) => ['notifications', who] as const,
+  emergencyContacts: ['emergencyContacts'] as const,
 };
 
 /** Cache identity: the user's id, or "guest". */
@@ -196,5 +198,40 @@ export function useScannerAccessQuery() {
     queryFn: () => api.getScannerAccess(),
     enabled: !!user,
     refetchOnMount: 'always',
+  });
+}
+
+/**
+ * Notifications (§13, mobile-app-guide.md §8): loaded when the app opens (the tab layout
+ * mounts this for the badge), when it comes back to the foreground, and on pull-to-refresh.
+ */
+export function useNotificationsQuery() {
+  const user = useAuthStore(selectUser);
+  return useQuery({
+    queryKey: queryKeys.notifications(user?.id ?? 'guest'),
+    queryFn: () => api.listNotifications(30),
+    enabled: !!user,
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: true, // = app back in the foreground (focusManager in app/_layout.tsx)
+  });
+}
+
+/**
+ * Emergency contacts (app-only table, docs/emergency-contacts-backend-request.md).
+ * Until the server has the endpoint it answers 404: that's "not set up yet" (an empty
+ * list), not an error.
+ */
+export function useEmergencyContactsQuery() {
+  return useQuery({
+    queryKey: queryKeys.emergencyContacts,
+    queryFn: async () => {
+      try {
+        return (await api.listEmergencyContacts()).contacts;
+      } catch (err) {
+        if (err instanceof AppApiError && err.statusCode === 404) return [];
+        throw err;
+      }
+    },
+    staleTime: 10 * 60 * 1000,
   });
 }

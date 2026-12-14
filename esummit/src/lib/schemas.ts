@@ -602,3 +602,44 @@ export const ScannerEntriesSchema = z.object({
 });
 export type ScannerEntries = z.infer<typeof ScannerEntriesSchema>;
 export type ScannerEntryRow = ScannerEntries['entries'][number];
+
+// ─── Notifications (§13) ──────────────────────────────────────────────────────
+
+/** The same notifications the website shows on My summit. No push in v1. */
+export const NotificationSchema = z.object({
+  id: z.string(),
+  /** For the icon; new types can appear (generic icon). */
+  type: z.string().default(''),
+  title: z.string(),
+  body: z.string().nullish(),
+  /** Website path, e.g. "/events/genisys". */
+  link: z.string().nullish(),
+  /** Full address. */
+  url: z.string().nullish(),
+  readAt: z.string().nullish(),
+  createdAt: z.string(),
+});
+export type AppNotification = z.infer<typeof NotificationSchema>;
+
+export const NotificationListSchema = z.object({
+  notifications: z.array(NotificationSchema).default([]),
+  unreadCount: z.number().default(0),
+});
+export type NotificationList = z.infer<typeof NotificationListSchema>;
+
+export const NotificationsReadSchema = z.object({ marked: z.number().default(0) });
+
+// ─── Emergency contacts (requested app-only table, docs/emergency-contacts-backend-request.md) ──
+
+export const EmergencyContactSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** Shown under the name, e.g. "Overall coordinator". */
+  position: z.string().nullish(),
+  phone: z.string(),
+});
+export type EmergencyContact = z.infer<typeof EmergencyContactSchema>;
+
+export const EmergencyContactListSchema = z.object({
+  contacts: z.array(EmergencyContactSchema).default([]),
+});

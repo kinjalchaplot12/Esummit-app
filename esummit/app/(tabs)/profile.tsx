@@ -8,13 +8,13 @@
  *   List 1: Edit profile, My registered events, Saved events, + Open scanner (only when
  *     GET /scanner/access says canScan)
  *   Pull to refresh reloads the profile data, the entry QR and scanner access.
- *   List 2: Notifications, Emergency contacts, Log out (clears the auth store → Login)
+ *   List 2: Notifications (with the unread count), Emergency contacts, Log out (clears the auth store → Login)
  *
  * Guests see a card asking them to log in instead.
  */
 
 import React, { useCallback, useEffect } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -36,6 +36,7 @@ import {
   useEntryQrQuery,
   useEventsQuery,
   useMyPassesQuery,
+  useNotificationsQuery,
   useScannerAccessQuery,
 } from '../../src/data/queries';
 import { EntryQrTile } from '../../src/features/entryQr/EntryQrViews';
@@ -57,7 +58,6 @@ import {
   typography,
 } from '../../src/theme';
 
-const comingSoon = (what: string) => () => Alert.alert(what, 'Coming soon.');
 
 const ROLE_LABEL: Record<Role, string> = { STUDENT: 'Attendee', EDITOR: 'Editor', ADMIN: 'Admin' };
 
@@ -82,9 +82,10 @@ export default function ProfileScreen(): React.JSX.Element {
   const { refetch: refetchEvents } = useEventsQuery();
   const { refetch: refetchQr } = useEntryQrQuery();
   const { refetch: refetchAccess } = useScannerAccessQuery();
+  const { refetch: refetchNotifications } = useNotificationsQuery();
   const refetch = useCallback(
-    () => Promise.all([refetchPasses(), refetchEvents(), refetchQr(), refetchAccess()]),
-    [refetchPasses, refetchEvents, refetchQr, refetchAccess],
+    () => Promise.all([refetchPasses(), refetchEvents(), refetchQr(), refetchAccess(), refetchNotifications()]),
+    [refetchPasses, refetchEvents, refetchQr, refetchAccess, refetchNotifications],
   );
   const { refreshing, onRefresh } = usePullToRefresh(refetch);
 
@@ -105,6 +106,8 @@ interface MenuItem {
   label: string;
   onPress: () => void;
   value?: string;
+  /** Unread count, shown as a small lavender pill. */
+  count?: number;
   danger?: boolean;
 }
 
@@ -112,6 +115,7 @@ function SignedIn() {
   const user = useAuthStore(selectUser);
   const { data: scannerAccess } = useScannerAccessQuery();
   const hasScanner = scannerAccess?.canScan === true;
+  const unread = useNotificationsQuery().data?.unreadCount ?? 0;
   const logout = useAuthStore((s) => s.logout);
 
   const { data: myPasses } = useMyPassesQuery();
@@ -150,7 +154,7 @@ function SignedIn() {
     mine.push({ icon: ScanLine, label: 'Open scanner', onPress: () => router.push('/scanner') });
   }
   const more: MenuItem[] = [
-    { icon: Bell, label: 'Notifications', onPress: comingSoon('Notifications') },
+    { icon: Bell, label: 'Notifications', onPress: () => router.push('/notifications'), count: unread },
     { icon: Siren, label: 'Emergency contacts', onPress: () => router.push('/help') },
     { icon: LogOut, label: 'Log out', onPress: () => void onLogout(), danger: true },
   ];
@@ -247,18 +251,25 @@ const INSET = 16 + 20 + 14;
 function MenuList({ items }: { items: MenuItem[] }) {
   return (
     <View style={styles.list}>
-      {items.map(({ icon: Icon, label, onPress, value, danger }, i) => (
+      {items.map(({ icon: Icon, label, onPress, value, count, danger }, i) => (
         <PressableScale
           key={label}
           onPress={onPress}
           accessibilityRole="button"
-          accessibilityLabel={value ? `${label}, ${value}` : label}
+          accessibilityLabel={[label, value, count ? `${count} new` : null].filter(Boolean).join(', ')}
           style={styles.row}
         >
           {i < items.length - 1 ? <View pointerEvents="none" style={styles.divider} /> : null}
           <Icon size={20} color={danger ? colors.danger : colors.accent} strokeWidth={iconStroke} />
           <Text style={[styles.rowLabel, danger && styles.danger]}>{label}</Text>
           {value ? <Text style={styles.rowValue}>{value}</Text> : null}
+          {count ? (
+            <View style={styles.countPill}>
+              <Text maxFontSizeMultiplier={1.3} style={styles.countText}>
+                {count > 99 ? '99+' : count}
+              </Text>
+            </View>
+          ) : null}
           {danger ? null : <ChevronRight size={18} color={colors.chevron} strokeWidth={iconStroke} />}
         </PressableScale>
       ))}
@@ -364,6 +375,16 @@ const styles = StyleSheet.create({
   divider: { position: 'absolute', left: INSET, right: 0, bottom: 0, height: 1, backgroundColor: colors.divider },
   rowLabel: { flex: 1, fontFamily: fontFamily.bodySemiBold, fontSize: 15, color: colors.text },
   rowValue: { fontFamily: fontFamily.body, fontSize: 14, color: colors.textSecondary },
+  countPill: {
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: 7,
+    borderRadius: 11,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  countText: { fontFamily: fontFamily.bodyBold, fontSize: 12.5, color: colors.background },
   danger: { color: colors.danger },
 
   // Guest
