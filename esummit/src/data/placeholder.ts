@@ -17,18 +17,19 @@ import type {
 
 /**
  * The summit itself. Not content from the API (there is no summit endpoint):
- * E-Summit ’27 runs 16–17 January 2027 at MNIT Jaipur (two days, as on the
- * official logo). Dates are India dates.
+ * E-Summit ’27 runs 15–17 January 2027 at MNIT Jaipur (three days, per mobile-app-guide.md
+ * 1.20.0). Dates are India dates.
  */
 export const summit: SummitInfo = {
   name: 'E-Summit ’27',
   tagline: 'E-Cell MNIT Jaipur’s entrepreneurship summit.',
   venue: 'MNIT Jaipur',
-  startDate: '2027-01-16',
+  startDate: '2027-01-15',
   endDate: '2027-01-17',
   days: [
-    { label: 'Day 1', date: '2027-01-16' },
-    { label: 'Day 2', date: '2027-01-17' },
+    { label: 'Day 1', date: '2027-01-15' },
+    { label: 'Day 2', date: '2027-01-16' },
+    { label: 'Day 3', date: '2027-01-17' },
   ],
   logo: require('../../assets/images/esummit-logo.png'),
 };

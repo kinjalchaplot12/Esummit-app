@@ -3,7 +3,7 @@
  * top of the screen (behind the status bar) to a 32px rounded bottom edge.
  *   stage background, Spotlight + Jaali (7%, fading down) behind the content
  *   Header row (avatar + "Hi, <name>" / Log in, logo)
- *   "16–17 January 2027, MNIT Jaipur", "E-Summit ’27", "2 days, N events"
+ *   "15–17 January 2027, MNIT Jaipur", "E-Summit ’27", "3 days, N events"
  *   Countdown bar until the summit starts: rolling d/h/m/s + tactile "Get pass"
  * The 1-second timer lives in CountdownBar only, so the rest of Home doesn't
  * re-render every second.
@@ -23,7 +23,7 @@ import { istInstant } from '../events/model';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-/** "16–17 January 2027" (or "30 January – 1 February 2027" across months). */
+/** "15–17 January 2027" (or "30 January – 1 February 2027" across months). */
 export function summitDateRange(start: string, end: string): string {
   const [sy, sm, sd] = start.split('-').map(Number);
   const [ey, em, ed] = end.split('-').map(Number);

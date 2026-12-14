@@ -1,7 +1,7 @@
 /**
  * API client — the one module that talks to Mobile API v1.
  *
- * Contract: mobile-api-v1.md (1.17.0) and openapi-v1.yaml. Only documented
+ * Contract: mobile-api-v1.md (1.20.0) and openapi-v1.yaml. Only documented
  * endpoints are called; the backend is shared with the live websites and is
  * never changed from here.
  *
@@ -28,6 +28,7 @@ import {
   AuthTokensSchema,
   CancelRegistrationResponseSchema,
   CreateTeamResponseSchema,
+  EntryQrSchema,
   EventDetailSchema,
   EventListResponseSchema,
   InfluencerOverviewSchema,
@@ -44,11 +45,18 @@ import {
   RegisterEventResponseSchema,
   RegisterResponseSchema,
   RemoveMemberResponseSchema,
+  ScannerAccessSchema,
+  ScannerEntriesSchema,
+  ScannerMarkSchema,
+  ScannerPeopleSchema,
+  ScannerUndoSchema,
+  ScanResultSchema,
   SpeakerListSchema,
   SponsorListSchema,
   UserSchema,
   type ApiEvent,
   type OnboardingInput,
+  type ScanMode,
   type StartupDetailsInput,
 } from '../lib/schemas';
 
@@ -338,4 +346,42 @@ export const api = {
 
   // §6.5 — Map tab: active campus places, in display order (public).
   listLocations: () => request('/locations', LocationListResponseSchema, { auth: false }),
+
+  // §18.1 — the account's entry QR (made by the website on first request; never by the app).
+  getEntryQr: () => request('/users/me/entry-qr', EntryQrSchema),
+
+  // §18.2–18.6 — scanner (organisers and volunteers; every call is checked on the server).
+  getScannerAccess: () => request('/scanner/access', ScannerAccessSchema),
+
+  /** §18.3 — send exactly what the camera read. A refusal is a normal answer (result DENIED). */
+  scan: (target: ScanTarget, code: string) =>
+    request('/scanner/scan', ScanResultSchema, { method: 'POST', body: { ...targetBody(target), code } }),
+
+  findPeople: (target: ScanTarget, q: string) =>
+    request(`/scanner/people?${targetQuery(target, { q })}`, ScannerPeopleSchema),
+
+  markPresent: (target: ScanTarget, userId: string, reason: string) =>
+    request('/scanner/mark', ScannerMarkSchema, {
+      method: 'POST',
+      body: { ...targetBody(target), userId, reason },
+    }),
+
+  undoEntry: (kind: ScanMode, id: string, reason: string) =>
+    request('/scanner/undo', ScannerUndoSchema, { method: 'POST', body: { kind, id, reason } }),
+
+  /** §18.6 — newest first; gate defaults to today (India time). */
+  listEntries: (target: ScanTarget, limit = 10) =>
+    request(`/scanner/entries?${targetQuery(target, { limit: String(limit) })}`, ScannerEntriesSchema),
 };
+
+/** What the scanner is checking: the gate, or one event (eventId from GET /scanner/access). */
+export type ScanTarget = { mode: 'GATE' } | { mode: 'EVENT'; eventId: string };
+
+function targetBody(t: ScanTarget) {
+  return t.mode === 'EVENT' ? { mode: t.mode, eventId: t.eventId } : { mode: t.mode };
+}
+
+function targetQuery(t: ScanTarget, extra: Record<string, string>): string {
+  const q = new URLSearchParams({ mode: t.mode, ...(t.mode === 'EVENT' ? { eventId: t.eventId } : {}), ...extra });
+  return q.toString();
+}

@@ -9,6 +9,7 @@
 import { create } from 'zustand';
 import { api, onUnauthorized } from '../api/client';
 import { authService, cacheUserSummary } from '../features/auth/authService';
+import { clearEntryQr } from '../features/entryQr/entryQrCache';
 import type { User } from '../lib/schemas';
 import { clearTokens, saveTokens, type TokenPair } from '../lib/secureStorage';
 
@@ -29,6 +30,7 @@ interface AuthState {
 export const useAuthStore = create<AuthState>((set, get) => {
   onUnauthorized(() => {
     void cacheUserSummary(null);
+    void clearEntryQr();
     set({ user: null, isLoading: false });
   });
 
@@ -57,6 +59,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     logout: async () => {
       await authService.logout(); // needs the tokens, so it runs before clearing them
       await clearTokens();
+      await clearEntryQr(); // §18.1: delete the saved entry QR on sign-out
       set({ user: null });
     },
 
@@ -68,10 +71,5 @@ export const useAuthStore = create<AuthState>((set, get) => {
 export const selectUser = (s: AuthState) => s.user;
 export const selectIsLoading = (s: AuthState) => s.isLoading;
 export const selectIsLoggedIn = (s: AuthState) => s.user !== null;
-/**
- * The volunteer scanner (paused until its check-in API is ready) stays limited
- * to admins. The v1 profile has no volunteer flag yet.
- */
-export const selectHasScanner = (s: AuthState) => s.user?.role === 'ADMIN';
 export const selectOnboardingDone = (s: AuthState) => s.user?.onboardingCompleted === true;
 export const selectEmailVerified = (s: AuthState) => !!s.user?.emailVerified;

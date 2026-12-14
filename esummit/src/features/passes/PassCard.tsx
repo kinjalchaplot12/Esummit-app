@@ -4,11 +4,12 @@
  *        (1.6s sweep, 2.9s pause; none with reduced motion), so a screenshot looks wrong.
  *        "E-Summit ’27, MNIT Jaipur" + Active pill, tier name, Holder / Pass code / Valid.
  *   Perforation: two notches cut from the sides with a dashed line between them.
- *   Stub (white): the QR (drawn on-device from the server's qrCodeData, §12.6) and
- *        "Show this at the gate".
+ *   Stub (white): since 1.19.0 the gate scans the account's entry QR, not the pass QR
+ *        (`qrCodeData` is never shown), so the stub opens the entry QR (EntryQrSheet).
  */
 
 import React, { useEffect, useState } from 'react';
+import { QrCode } from 'lucide-react-native';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
@@ -22,12 +23,11 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
-import QRCode from 'react-native-qrcode-svg';
 import Svg, { Line } from 'react-native-svg';
-import { Jaali, LivePing } from '../../components';
+import { Jaali, LivePing, SoftButton } from '../../components';
+import { EntryQrSheet } from '../entryQr/EntryQrViews';
 import { colors, fontFamily, radius, ticket, ticketGradient, typography } from '../../theme';
 
-const QR_SIZE = 190;
 const NOTCH = 24;
 const SWEEP_MS = 1600;
 const PAUSE_MS = 2900;
@@ -42,13 +42,12 @@ interface PassCardProps {
   holderName: string;
   /** Human-readable code, e.g. "P27-7KQM-X2RD". */
   passCode: string;
-  /** "16–17 Jan" or "2 days". */
+  /** "15–17 Jan" or "3 days". */
   valid: string;
-  /** Exactly what the QR encodes: the server's `qrCodeData`. */
-  qrValue: string;
 }
 
-export function PassCard({ summitName, venue, tierName, holderName, passCode, valid, qrValue }: PassCardProps): React.JSX.Element {
+export function PassCard({ summitName, venue, tierName, holderName, passCode, valid }: PassCardProps): React.JSX.Element {
+  const [qrOpen, setQrOpen] = useState(false);
   return (
     <View style={styles.card}>
       <LinearGradient colors={ticketGradient} start={{ x: 0.32, y: 0 }} end={{ x: 0.68, y: 1 }} style={styles.top}>
@@ -76,12 +75,11 @@ export function PassCard({ summitName, venue, tierName, holderName, passCode, va
       <Perforation />
 
       <View style={styles.stub}>
-        <View accessible accessibilityRole="image" accessibilityLabel={`Entry QR code for pass ${passCode}`}>
-          <QRCode value={qrValue} size={QR_SIZE} color={ticket.ink} backgroundColor={ticket.stub} ecl="M" />
-        </View>
-        <Text style={styles.gate}>Show this at the gate</Text>
-        <Text style={styles.note}>Works offline. The shine moves, so a screenshot won't pass.</Text>
+        <Text style={styles.gate}>At the gate, show your entry QR</Text>
+        <Text style={styles.note}>The same QR gets you into every event you're in. It works offline.</Text>
+        <SoftButton label="Show my entry QR" icon={QrCode} onPress={() => setQrOpen(true)} style={styles.qrButton} />
       </View>
+      <EntryQrSheet visible={qrOpen} onClose={() => setQrOpen(false)} />
     </View>
   );
 }
@@ -204,5 +202,6 @@ const styles = StyleSheet.create({
 
   stub: { backgroundColor: ticket.stub, padding: 20, paddingTop: 8, alignItems: 'center', gap: 10 },
   gate: { fontFamily: fontFamily.bodyBold, fontSize: 15, color: ticket.ink, marginTop: 4 },
+  qrButton: { marginTop: 4 },
   note: { fontFamily: fontFamily.body, fontSize: 12.5, lineHeight: 17, color: ticket.note, textAlign: 'center' },
 });

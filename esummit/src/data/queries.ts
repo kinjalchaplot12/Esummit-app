@@ -13,6 +13,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { api, type EventTrack } from '../api/client';
 import { toAppEvent, type AppEvent } from '../features/events/model';
+import { loadEntryQr, saveEntryQr } from '../features/entryQr/entryQrCache';
+import { AppApiError } from '../lib/errors';
+import type { EntryQr } from '../lib/schemas';
 import { selectUser, useAuthStore } from '../store/authStore';
 
 export const queryKeys = {
@@ -26,6 +29,8 @@ export const queryKeys = {
   investors: (track: EventTrack) => ['investors', track] as const,
   sponsors: (track: EventTrack) => ['sponsors', track] as const,
   locations: ['locations'] as const,
+  entryQr: (who: string) => ['entryQr', who] as const,
+  scannerAccess: (who: string) => ['scannerAccess', who] as const,
 };
 
 /** Cache identity: the user's id, or "guest". */
@@ -148,5 +153,48 @@ export function useSponsorsQuery() {
   return useQuery({
     queryKey: queryKeys.sponsors(track),
     queryFn: async () => (await api.listSponsors(track)).sponsors,
+  });
+}
+
+/**
+ * The account's entry QR (§18.1): one per account, made by the website, never changes.
+ * Fetched after sign-in (the tab layout mounts this) and on pull-to-refresh; each answer
+ * is saved on the device, and with no connection the saved copy is shown, so the QR
+ * works offline at the gate. The app never makes a QR.
+ */
+export function useEntryQrQuery() {
+  const user = useAuthStore(selectUser);
+  const id = user?.id ?? 'guest';
+  return useQuery<EntryQr>({
+    queryKey: queryKeys.entryQr(id),
+    enabled: !!user,
+    staleTime: Infinity,
+    queryFn: async () => {
+      try {
+        const qr = await api.getEntryQr();
+        await saveEntryQr(id, qr);
+        return qr;
+      } catch (err) {
+        // Offline (or the server is down): the saved copy is the same QR.
+        const cached = await loadEntryQr(id);
+        if (cached) return cached;
+        throw err;
+      }
+    },
+    retry: (count, err) => !(err instanceof AppApiError && err.statusCode === 401) && count < 2,
+  });
+}
+
+/**
+ * Scanner access (§18.2): `canScan` shows "Open scanner"; `modes` fill "Scanning for".
+ * Loaded after sign-in and whenever Profile or the scanner opens.
+ */
+export function useScannerAccessQuery() {
+  const user = useAuthStore(selectUser);
+  return useQuery({
+    queryKey: queryKeys.scannerAccess(user?.id ?? 'guest'),
+    queryFn: () => api.getScannerAccess(),
+    enabled: !!user,
+    refetchOnMount: 'always',
   });
 }

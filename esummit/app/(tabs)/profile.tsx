@@ -1,16 +1,19 @@
 /**
  * Profile — /profile (ui-redesign-v2-spec.md §5 "Profile")
  *   Title bar: "Profile" left, logo right (replaces the usual Header)
- *   Attendee badge: gradient band with a lanyard slot + role, lavender squircle avatar,
- *     "Show my pass" → Passes, name, institute, primary pass chip,
- *     inline stats "N registered | N saved" (each opens that my-events list)
- *   List 1: Edit profile, My registered events, Saved events, + Scan passes (admins)
+ *   Attendee badge = the pass card (mobile-app-guide.md §7, app-update-1.20 §10.1): gradient band
+ *     with a lanyard slot + role, lavender squircle avatar, "Show my pass" → Passes, name,
+ *     institute, then "I am a" / dates / pass ("Not bought yet" without one), with the small
+ *     entry QR in the bottom corner (tap → the big QR), and inline stats "N registered | N saved"
+ *   List 1: Edit profile, My registered events, Saved events, + Open scanner (only when
+ *     GET /scanner/access says canScan)
+ *   Pull to refresh reloads the profile data, the entry QR and scanner access.
  *   List 2: Notifications, Emergency contacts, Log out (clears the auth store → Login)
  *
  * Guests see a card asking them to log in instead.
  */
 
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -28,10 +31,19 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { Jaali, PressableScale, TabScreen, TactileButton, TitleBar } from '../../src/components';
-import { useEventsQuery, useMyPassesQuery } from '../../src/data/queries';
+import { summit } from '../../src/data/placeholder';
+import {
+  useEntryQrQuery,
+  useEventsQuery,
+  useMyPassesQuery,
+  useScannerAccessQuery,
+} from '../../src/data/queries';
+import { EntryQrTile } from '../../src/features/entryQr/EntryQrViews';
+import { summitDateRange } from '../../src/features/home/Welcome';
+import { usePullToRefresh } from '../../src/lib/usePullToRefresh';
 import { initials } from '../../src/lib/format';
-import type { Role } from '../../src/lib/schemas';
-import { selectHasScanner, selectUser, useAuthStore } from '../../src/store/authStore';
+import type { Profession, Role } from '../../src/lib/schemas';
+import { selectUser, useAuthStore } from '../../src/store/authStore';
 import { useBookmarkStore } from '../../src/store/bookmarkStore';
 import {
   colors,
@@ -49,15 +61,40 @@ const comingSoon = (what: string) => () => Alert.alert(what, 'Coming soon.');
 
 const ROLE_LABEL: Record<Role, string> = { STUDENT: 'Attendee', EDITOR: 'Editor', ADMIN: 'Admin' };
 
+/** "I am a" on the pass card, as on the website's onboarding form (sentence case). */
+const PROFESSION_LABEL: Record<Profession, string> = {
+  COLLEGE_STUDENT: 'College student',
+  SCHOOL_STUDENT: 'School student',
+  PROFESSIONAL: 'Professional',
+  ENTREPRENEUR: 'Entrepreneur',
+  OTHER: 'Other',
+};
+
+const SUMMIT_DATES = summitDateRange(summit.startDate, summit.endDate);
+
 const BAND = 84;
 const AVATAR = 76;
 const RING = 4;
 
 export default function ProfileScreen(): React.JSX.Element {
   const user = useAuthStore(selectUser);
+  const { refetch: refetchPasses } = useMyPassesQuery();
+  const { refetch: refetchEvents } = useEventsQuery();
+  const { refetch: refetchQr } = useEntryQrQuery();
+  const { refetch: refetchAccess } = useScannerAccessQuery();
+  const refetch = useCallback(
+    () => Promise.all([refetchPasses(), refetchEvents(), refetchQr(), refetchAccess()]),
+    [refetchPasses, refetchEvents, refetchQr, refetchAccess],
+  );
+  const { refreshing, onRefresh } = usePullToRefresh(refetch);
 
   return (
-    <TabScreen header={<TitleBar title="Profile" />} contentStyle={styles.content}>
+    <TabScreen
+      header={<TitleBar title="Profile" />}
+      contentStyle={styles.content}
+      refreshing={refreshing}
+      onRefresh={user ? onRefresh : undefined}
+    >
       {user ? <SignedIn /> : <Guest />}
     </TabScreen>
   );
@@ -73,7 +110,8 @@ interface MenuItem {
 
 function SignedIn() {
   const user = useAuthStore(selectUser);
-  const hasScanner = useAuthStore(selectHasScanner);
+  const { data: scannerAccess } = useScannerAccessQuery();
+  const hasScanner = scannerAccess?.canScan === true;
   const logout = useAuthStore((s) => s.logout);
 
   const { data: myPasses } = useMyPassesQuery();
@@ -109,7 +147,7 @@ function SignedIn() {
     { icon: Bookmark, label: 'Saved events', onPress: openSaved },
   ];
   if (hasScanner) {
-    mine.push({ icon: ScanLine, label: 'Scan passes', onPress: () => router.push('/scanner') });
+    mine.push({ icon: ScanLine, label: 'Open scanner', onPress: () => router.push('/scanner') });
   }
   const more: MenuItem[] = [
     { icon: Bell, label: 'Notifications', onPress: comingSoon('Notifications') },
@@ -141,7 +179,7 @@ function SignedIn() {
             label="Show my pass"
             onPress={() => router.push('/(tabs)/passes')}
             leftIcon={<QrCode size={18} color={colors.text} strokeWidth={iconStroke} />}
-            accessibilityLabel={pass ? 'Show my pass QR code' : 'Get a pass'}
+            accessibilityLabel={pass ? 'Show my pass' : 'Get a pass'}
             style={styles.passButton}
           />
         </View>
@@ -153,13 +191,16 @@ function SignedIn() {
           <Text style={styles.institute} numberOfLines={1}>
             {subline}
           </Text>
-          {pass ? (
-            <View style={styles.passChip}>
-              <Text style={styles.passChipText} numberOfLines={1}>
-                {pass.tierName}
-              </Text>
-            </View>
-          ) : null}
+        </View>
+
+        {/* Pass card details, with the small entry QR in the bottom corner. */}
+        <View style={styles.cardFoot}>
+          <View style={styles.facts}>
+            {user.profession ? <Fact label="I am a" value={PROFESSION_LABEL[user.profession]} /> : null}
+            <Fact label="Dates" value={SUMMIT_DATES} />
+            <Fact label="Pass" value={pass ? pass.tierName : 'Not bought yet'} muted={!pass} />
+          </View>
+          <EntryQrTile />
         </View>
 
         <View style={styles.stats}>
@@ -172,6 +213,17 @@ function SignedIn() {
       <MenuList items={mine} />
       <MenuList items={more} />
     </>
+  );
+}
+
+function Fact({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
+  return (
+    <View style={styles.fact}>
+      <Text style={styles.factLabel}>{label}</Text>
+      <Text style={[styles.factValue, muted && styles.factMuted]} numberOfLines={1}>
+        {value}
+      </Text>
+    </View>
   );
 }
 
@@ -279,15 +331,18 @@ const styles = StyleSheet.create({
   identity: { paddingHorizontal: 20, paddingTop: spacing['3'], gap: 2 },
   name: { ...typography.screenTitle, fontSize: 30, lineHeight: 30, color: colors.text },
   institute: { fontFamily: fontFamily.body, fontSize: 14, lineHeight: 20, color: colors.textSecondary },
-  passChip: {
-    alignSelf: 'flex-start',
-    marginTop: spacing['2'],
-    borderRadius: radius.chip,
-    backgroundColor: colors.surfaceRaised,
-    paddingVertical: 3,
-    paddingHorizontal: 8,
+  cardFoot: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: spacing['3'],
+    paddingHorizontal: 20,
+    marginTop: spacing['3'],
   },
-  passChipText: { fontFamily: fontFamily.bodySemiBold, fontSize: 12, color: colors.accent },
+  facts: { flex: 1, gap: 4 },
+  fact: { flexDirection: 'row', alignItems: 'baseline', gap: spacing['2'] },
+  factLabel: { width: 52, fontFamily: fontFamily.bodyMedium, fontSize: 12.5, color: colors.textTertiary },
+  factValue: { flex: 1, fontFamily: fontFamily.bodySemiBold, fontSize: 14, color: colors.text },
+  factMuted: { color: colors.textSecondary },
   stats: {
     flexDirection: 'row',
     alignItems: 'center',

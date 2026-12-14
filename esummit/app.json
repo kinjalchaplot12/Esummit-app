@@ -43,9 +43,18 @@
         }
       ],
       [
+        "expo-media-library",
+        {
+          "photosPermission": false,
+          "savePhotosPermission": "E-Summit saves your entry QR to your photos when you tap Save QR.",
+          "isAccessMediaLocationEnabled": false,
+          "granularPermissions": ["photo"]
+        }
+      ],
+      [
         "expo-camera",
         {
-          "cameraPermission": "E-Summit uses the camera to scan attendee passes at check-in.",
+          "cameraPermission": "Organisers and volunteers use the camera to scan entry QR codes at the gate and at events.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

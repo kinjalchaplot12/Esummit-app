@@ -1,11 +1,14 @@
 /**
  * Event page — /event/[slug] (mobile-app-guide.md §5.2–5.6, ui-redesign-v2-spec.md §5 "Event page")
  *   Banner: the poster blurred behind, the whole poster in front; glass back / share / bookmark.
- *   Title block (day line + title) overlapping the bottom of the banner.
+ *   Title block (day line + title) overlapping the bottom of the banner, and while
+ *     registration is open a "Register now" button that scrolls down to the registration
+ *     card (app-update-1.20 §10.2; it doesn't register by itself).
  *   Info list: time, venue (+ Directions when the venue is a campus place), team size / who, seats.
  *   Registration card — every state of the action area renders inside it, picked by §5.3
  *   (first match wins) from GET /events/{slug}/participation:
  *     Influencer Summit box → signed out → profile incomplete → not eligible →
+ *     registers on another page (1.20.0: closed, or "Register" opening registrationUrl) →
  *     team card → registered alone → closed → Register / Create team / Join with code
  *   About (formatted description), your rounds, documents (open in the browser), rounds.
  * Every action calls the real endpoint, shows the server's message on failure,
@@ -13,7 +16,7 @@
  * No sticky bottom dock: the page scrolls.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -33,6 +36,7 @@ import * as Haptics from 'expo-haptics';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  ArrowDown,
   ArrowLeft,
   Bookmark,
   Check,
@@ -121,6 +125,13 @@ export default function EventDetailScreen(): React.JSX.Element {
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/events'));
 
+  // "Register now" scrolls to the registration card: its y = the content block's y + its own.
+  const scrollRef = useRef<ScrollView>(null);
+  const contentY = useRef(0);
+  const actionY = useRef(0);
+  const scrollToRegistration = () =>
+    scrollRef.current?.scrollTo({ y: Math.max(0, contentY.current + actionY.current - insets.top - spacing['4']), animated: true });
+
   if (eventQuery.isPending) {
     return (
       <View style={styles.safe} accessibilityLabel="Loading event" accessibilityState={{ busy: true }}>
@@ -176,6 +187,7 @@ export default function EventDetailScreen(): React.JSX.Element {
   return (
     <View style={styles.safe}>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -224,9 +236,18 @@ export default function EventDetailScreen(): React.JSX.Element {
           <Text maxFontSizeMultiplier={1.3} style={styles.title} accessibilityRole="header" numberOfLines={3}>
             {event.name}
           </Text>
+          {(partQuery.data?.event.registrationOpen ?? event.registrationOpen) ? (
+            <SoftButton
+              label="Register now"
+              icon={ArrowDown}
+              onPress={scrollToRegistration}
+              accessibilityLabel="Register now: go to registration"
+              style={styles.registerNow}
+            />
+          ) : null}
         </View>
 
-        <View style={styles.content}>
+        <View style={styles.content} onLayout={(e) => (contentY.current = e.nativeEvent.layout.y)}>
           {/* ── Info list ────────────────────────────────────── */}
           <View style={styles.list}>
             <InfoRow
@@ -256,7 +277,9 @@ export default function EventDetailScreen(): React.JSX.Element {
           </View>
 
           {/* ── Registration card (§5.3) ─────────────────────── */}
-          <ActionArea event={event} query={partQuery} />
+          <View onLayout={(e) => (actionY.current = e.nativeEvent.layout.y)}>
+            <ActionArea event={event} query={partQuery} />
+          </View>
 
           {/* ── About ────────────────────────────────────────── */}
           {event.description.trim() ? (
@@ -438,6 +461,30 @@ function ActionArea({
       />
     );
     body = <Text style={styles.body}>Your profile doesn't match who this event is for.</Text>;
+  } else if (p.event.registersElsewhere) {
+    // 1.20.0: registration happens on another page. Nothing is recorded here, so never
+    // "You're registered", no team buttons, no Cancel. Never hard-coded: the flag decides.
+    const url = p.event.registrationUrl;
+    if (!p.event.registrationOpen) {
+      status = <StatusLine text="Registration closed" color={colors.textSecondary} />;
+    } else {
+      status = <StatusLine live text="Registration is open" color={colors.success} />;
+      body = (
+        <>
+          <Text style={styles.body}>Registration for this event happens on another page.</Text>
+          {url ? (
+            <TactileButton
+              label="Register"
+              size="lg"
+              fullWidth
+              onPress={() => void Linking.openURL(url).catch(() => undefined)}
+              accessibilityLabel="Register on another page (opens your browser)"
+              rightIcon={<ExternalLink size={18} color={colors.text} strokeWidth={iconStroke} />}
+            />
+          ) : null}
+        </>
+      );
+    }
   } else if (p.team) {
     status = <StatusLine icon={Users} text="Your team" color={colors.accent} />;
     detail = TEAM_STATUS[p.team.status].label;
@@ -934,6 +981,7 @@ const styles = StyleSheet.create({
 
   // Title
   titleBlock: { marginTop: -26, paddingHorizontal: screenPadding, gap: 6 },
+  registerNow: { alignSelf: 'flex-start', marginTop: spacing['2'] },
   dayLine: { fontFamily: fontFamily.bodySemiBold, fontSize: 13.5, color: colors.accentText },
   title: { ...typography.eventTitle, color: colors.text },
 

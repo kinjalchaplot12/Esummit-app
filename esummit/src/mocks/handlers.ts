@@ -60,6 +60,7 @@ const base: Omit<ApiEvent, 'id' | 'title' | 'slug' | 'date' | 'endsAt'> = {
   eligibleProfessions: [],
   track: 'MAIN',
   feature: 'NONE',
+  registersElsewhere: false,
 };
 
 const DESC =
@@ -391,6 +392,17 @@ function route(method: string, path: string, body: Record<string, unknown> | und
     });
     return ok({ profile: profile(me) });
   }
+
+  // §18 Entry QR and scanner. Mock mode only: a 1×1 placeholder image stands in for the
+  // website's QR, and nobody may scan (the real QR and scanner need the real server).
+  if (key === 'GET /users/me/entry-qr') {
+    if (!me) return needMe()!;
+    return ok({
+      text: 'ESUMMIT27:MOCK',
+      png: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+    });
+  }
+  if (key === 'GET /scanner/access') return needMe() ?? ok({ canScan: false, modes: [] });
 
   // §3 Events
   if (key === 'GET /events') {

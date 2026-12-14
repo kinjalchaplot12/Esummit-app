@@ -185,6 +185,8 @@ export const EventSchema = z.object({
   eligibleProfessions: z.array(ProfessionSchema.catch('OTHER')).default([]),
   track: ContentTrackSchema.catch('MAIN'),
   feature: EventFeatureSchema.default('NONE'),
+  /** Since 1.20.0: registration happens on another page (Register ↗ opens participation's registrationUrl). */
+  registersElsewhere: z.boolean().default(false),
 });
 export type ApiEvent = z.infer<typeof EventSchema>;
 
@@ -274,6 +276,10 @@ export const ParticipationSchema = z.object({
     submissionOpen: z.boolean().default(false),
     maxUploadBytes: z.number().nullish(),
     asksStartupDetails: z.boolean().default(false),
+    /** Since 1.20.0. */
+    registersElsewhere: z.boolean().default(false),
+    /** Since 1.20.0: set only for signed-in, onboarded, eligible users while registration is open. */
+    registrationUrl: z.string().nullish(),
     rounds: z
       .array(
         z.object({
@@ -372,7 +378,7 @@ export const MyPassSchema = z.object({
   id: z.string(),
   passCode: z.string(),
   status: z.enum(['ACTIVE', 'UPGRADED', 'CANCELLED', 'REVOKED']).catch('CANCELLED'),
-  /** null unless status is ACTIVE. */
+  /** null unless status is ACTIVE. Since 1.19.0 never shown as the QR to scan: the gate scans the entry QR. */
   qrCodeData: z.string().nullable(),
   type: z.object({
     name: z.string(),
@@ -500,3 +506,99 @@ export const SponsorSchema = z.object({
 export type Sponsor = z.infer<typeof SponsorSchema>;
 
 export const SponsorListSchema = z.object({ sponsors: z.array(SponsorSchema).default([]) });
+
+// ─── Entry QR and scanner (§18, since 1.19.0) ─────────────────────────────────
+
+/** §18.1 The account's entry QR, made by the website. The app shows it as it is and never makes one. */
+export const EntryQrSchema = z.object({
+  /** What the QR holds. Never changed by the app. */
+  text: z.string(),
+  /** data:image/png;base64,… (720 px). */
+  png: z.string(),
+  svg: z.string().optional(),
+});
+export type EntryQr = z.infer<typeof EntryQrSchema>;
+
+export const ScanModeSchema = z.enum(['GATE', 'EVENT']);
+export type ScanMode = z.infer<typeof ScanModeSchema>;
+
+/** §18.2 */
+export const ScannerModeOptionSchema = z.object({
+  mode: ScanModeSchema,
+  eventId: z.string().nullable(),
+  label: z.string(),
+  slug: z.string().optional(),
+  track: ContentTrackSchema.optional().catch(undefined),
+});
+export type ScannerModeOption = z.infer<typeof ScannerModeOptionSchema>;
+
+export const ScannerAccessSchema = z.object({
+  canScan: z.boolean().default(false),
+  modes: z.array(ScannerModeOptionSchema).default([]),
+});
+export type ScannerAccess = z.infer<typeof ScannerAccessSchema>;
+
+/** §18.3 The scanned person. `email` is masked by the server on purpose. */
+export const ScanPersonSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  college: z.string().nullish(),
+  photoUrl: z.string().nullish(),
+  email: z.string().default(''),
+});
+export type ScanPerson = z.infer<typeof ScanPersonSchema>;
+
+export const ScanEntrySchema = z.object({
+  id: z.string(),
+  kind: ScanModeSchema,
+  at: z.string(),
+  method: z.enum(['SCAN', 'MANUAL']).catch('SCAN'),
+  reason: z.string().nullish(),
+  markedBy: z.string().nullish(),
+});
+export type ScanEntry = z.infer<typeof ScanEntrySchema>;
+
+export const ScanResultSchema = z.object({
+  result: z.enum(['ALLOWED', 'DENIED']),
+  /** null when ALLOWED. Unknown future reasons still parse; `message` is always ready to show. */
+  reason: z.string().nullish(),
+  message: z.string(),
+  person: ScanPersonSchema.nullish(),
+  entry: ScanEntrySchema.nullish(),
+  pass: z.object({ name: z.string(), days: z.array(z.string()).default([]) }).nullish(),
+  team: z.object({ name: z.string(), membersIn: z.number(), membersTotal: z.number() }).nullish(),
+});
+export type ScanResult = z.infer<typeof ScanResultSchema>;
+
+/** §18.4 */
+export const ScannerPeopleSchema = z.object({
+  people: z
+    .array(z.object({ person: ScanPersonSchema, status: z.string(), entry: ScanEntrySchema.nullish() }))
+    .default([]),
+});
+export type ScannerPersonMatch = z.infer<typeof ScannerPeopleSchema>['people'][number];
+
+export const ScannerMarkSchema = z.object({ person: ScanPersonSchema, entry: ScanEntrySchema });
+export type ScannerMark = z.infer<typeof ScannerMarkSchema>;
+
+/** §18.5 */
+export const ScannerUndoSchema = z.object({ undone: z.boolean() });
+
+/** §18.6 Gate: day + counts.byDay (+ pass name per entry). Event: event + counts.in / registered. */
+export const ScannerEntriesSchema = z.object({
+  day: z.string().optional(),
+  event: z.object({ id: z.string(), title: z.string() }).optional(),
+  total: z.number().default(0),
+  counts: z
+    .object({
+      byDay: z.array(z.object({ day: z.string(), entered: z.number() })).optional(),
+      in: z.number().optional(),
+      registered: z.number().optional(),
+    })
+    .default({}),
+  entries: z
+    .array(ScanEntrySchema.extend({ person: ScanPersonSchema, pass: z.string().nullish() }))
+    .default([]),
+});
+export type ScannerEntries = z.infer<typeof ScannerEntriesSchema>;
+export type ScannerEntryRow = ScannerEntries['entries'][number];

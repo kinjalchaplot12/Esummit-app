@@ -8,11 +8,16 @@
 import React from 'react';
 import { Redirect, Tabs } from 'expo-router';
 import { TabBar } from '../../src/components';
+import { useEntryQrQuery, useScannerAccessQuery } from '../../src/data/queries';
 import { selectIsLoggedIn, useAuthStore } from '../../src/store/authStore';
 import { colors } from '../../src/theme';
 
 export default function TabsLayout(): React.JSX.Element {
   const signedIn = useAuthStore(selectIsLoggedIn);
+  // Right after sign-in (or session restore): fetch the entry QR so it's saved for the gate,
+  // even offline, before Profile is ever opened, and check scanner access (§18.1–18.2).
+  useEntryQrQuery();
+  useScannerAccessQuery();
   // No guest mode: the tabs (and Home) are only for signed-in users.
   if (!signedIn) return <Redirect href="/(auth)/login" />;
 
