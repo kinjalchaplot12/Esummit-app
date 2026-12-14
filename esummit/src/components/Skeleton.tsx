@@ -3,7 +3,7 @@
  *   <Skeleton />            one block (pass width / height / radius)
  *   <EventGridSkeleton />   2-column grid of square card shapes (Events, My events)
  *   <EventRowSkeleton />    two side-by-side squares (Home → Happening now)
- *   <SpeakerGridSkeleton /> keynote bar + 2-column speaker cards
+ *   <SpeakerGridSkeleton /> 2-column 3:4 portrait tiles
  * All share one pulse so blocks on a screen stay in step.
  */
 
@@ -11,7 +11,9 @@ import React, { useEffect } from 'react';
 import { StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
+  interpolateColor,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
@@ -27,19 +29,22 @@ interface SkeletonProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Pulses 1 → 0.45 → 1 forever. Hidden from screen readers; the parent announces "Loading". */
+/**
+ * Shimmers surface → surfaceRaised → surface over 1.2s, forever (static with
+ * Reduce Motion). Hidden from screen readers; the parent announces "Loading".
+ */
 export function Skeleton({ width = '100%', height = 16, borderRadius = radius.sm, style }: SkeletonProps) {
-  const opacity = useSharedValue(1);
+  const reduceMotion = useReducedMotion();
+  const t = useSharedValue(0);
 
   useEffect(() => {
-    opacity.value = withRepeat(
-      withTiming(0.45, { duration: 800, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      true,
-    );
-  }, [opacity]);
+    if (reduceMotion) return;
+    t.value = withRepeat(withTiming(1, { duration: 600, easing: Easing.inOut(Easing.ease) }), -1, true);
+  }, [reduceMotion, t]);
 
-  const animStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  const animStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(t.value, [0, 1], [colors.surface, colors.surfaceRaised]),
+  }));
 
   return (
     <Animated.View
@@ -58,9 +63,8 @@ function CardShape() {
       <View style={styles.posterShape} />
       <View style={styles.cardLines}>
         <Skeleton width="80%" height={14} />
-        <Skeleton width="45%" height={18} borderRadius={radius.pill} />
-        <Skeleton width="55%" height={10} />
-        <Skeleton width="45%" height={10} />
+        <Skeleton width="50%" height={10} />
+        <Skeleton width="60%" height={12} />
       </View>
     </View>
   );
@@ -107,47 +111,26 @@ export function EventRowSkeleton() {
 
 export function SpeakerGridSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <LoadingRegion style={styles.speakers}>
-      <Skeleton height={112} borderRadius={radius.cardLg} />
-      <View style={styles.grid}>
-        {Array.from({ length: count }, (_, i) => (
-          <View key={i} style={styles.cell}>
-            <View style={styles.speakerShape}>
-              <Skeleton width={72} height={72} borderRadius={36} />
-              <Skeleton width="70%" height={14} />
-              <Skeleton width="50%" height={10} />
-            </View>
+    <LoadingRegion style={styles.grid}>
+      {Array.from({ length: count }, (_, i) => (
+        <View key={i} style={styles.cell}>
+          <View style={styles.portrait}>
+            <Skeleton height="100%" borderRadius={radius.list} />
           </View>
-        ))}
-      </View>
+        </View>
+      ))}
     </LoadingRegion>
   );
 }
 
 const styles = StyleSheet.create({
-  block: { backgroundColor: colors.surfaceAlt },
+  portrait: { aspectRatio: 3 / 4 },
+  block: { backgroundColor: colors.surface },
   grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -GUTTER / 2 },
   cell: { width: '50%', padding: GUTTER / 2 },
   row: { flexDirection: 'row', gap: GUTTER },
   rowCell: { flex: 1 },
-  cardShape: {
-    width: '100%',
-    borderRadius: 22,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    overflow: 'hidden',
-  },
-  posterShape: { width: '100%', aspectRatio: 4 / 5, backgroundColor: colors.surfaceAlt },
-  cardLines: { gap: spacing['2'], padding: spacing['3'] },
-  speakers: { gap: spacing['4'] },
-  speakerShape: {
-    alignItems: 'center',
-    gap: spacing['2'],
-    padding: spacing['4'],
-    borderRadius: radius.card,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-  },
+  cardShape: { width: '100%' },
+  posterShape: { width: '100%', aspectRatio: 4 / 5, borderRadius: radius.list, backgroundColor: colors.surface },
+  cardLines: { gap: spacing['2'], paddingTop: 10 },
 });

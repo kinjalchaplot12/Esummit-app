@@ -1,13 +1,16 @@
 /**
- * Event page — /event/[slug] (mobile-app-guide.md §5.2–5.6)
- *   Banner (image or primary fill), back / share / bookmark, date badge, title.
- *   Info grid: date, time, venue, seats / team size. Who can join.
- *   Action area, picked by §5.3 (first match wins) from GET /events/{slug}/participation:
+ * Event page — /event/[slug] (mobile-app-guide.md §5.2–5.6, ui-redesign-v2-spec.md §5 "Event page")
+ *   Banner: the poster blurred behind, the whole poster in front; glass back / share / bookmark.
+ *   Title block (day line + title) overlapping the bottom of the banner.
+ *   Info list: time, venue (+ Directions when the venue is a campus place), team size / who, seats.
+ *   Registration card — every state of the action area renders inside it, picked by §5.3
+ *   (first match wins) from GET /events/{slug}/participation:
  *     Influencer Summit box → signed out → profile incomplete → not eligible →
  *     team card → registered alone → closed → Register / Create team / Join with code
- *   Formatted description, documents (open in the browser), rounds.
+ *   About (formatted description), your rounds, documents (open in the browser), rounds.
  * Every action calls the real endpoint, shows the server's message on failure,
  * and reloads participation + event lists afterwards. Uploads happen on the website for now.
+ * No sticky bottom dock: the page scrolls.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -16,6 +19,7 @@ import {
   Alert,
   Image,
   Linking,
+  Pressable,
   RefreshControl,
   ScrollView,
   Share,
@@ -25,44 +29,76 @@ import {
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArrowLeft,
   Bookmark,
+  Check,
   CircleCheck,
   CircleX,
+  Clock,
   Crown,
   ExternalLink,
   FileText,
+  KeyRound,
   Lock,
+  MapPin,
+  Navigation,
   Share2,
+  Ticket,
+  User,
+  Users,
   type LucideIcon,
 } from 'lucide-react-native';
 import { api } from '../../src/api/client';
-import { Badge, Button, ErrorState, PressableScale } from '../../src/components';
+import {
+  ErrorState,
+  Glass,
+  IconButton,
+  LivePing,
+  PressableScale,
+  SectionHeader,
+  Skeleton,
+  SoftButton,
+  TactileButton,
+} from '../../src/components';
 import ENV from '../../src/config/env';
-import { useEventQuery, useInvalidateEvent, useParticipationQuery } from '../../src/data/queries';
+import { useEventQuery, useInvalidateEvent, useLocationsQuery, useParticipationQuery } from '../../src/data/queries';
 import { EntrySheet, type EntryKind, type EntryValues } from '../../src/features/events/EntrySheet';
 import { FormattedText } from '../../src/features/events/FormattedText';
-import { eligibilityLabel, istParts, timeLabel, type AppEvent } from '../../src/features/events/model';
+import {
+  dayLine,
+  eligibilityLabel,
+  istParts,
+  teamSizeLabel,
+  timeRange,
+  weekdayShortDate,
+  type AppEvent,
+} from '../../src/features/events/model';
+import { directionsUrl } from '../../src/features/map/VenueCard';
 import { AppApiError, errorMessage } from '../../src/lib/errors';
 import { formatShortDate } from '../../src/lib/format';
 import type { EventDocument, Participation, Team } from '../../src/lib/schemas';
 import { usePullToRefresh } from '../../src/lib/usePullToRefresh';
 import { selectIsBookmarked, useBookmarkStore } from '../../src/store/bookmarkStore';
 import {
-  cardScrim,
   colors,
   fontFamily,
-  fontSize,
-  lineHeight,
+  iconStroke,
   minTouchTarget,
+  placeholderTone,
   radius,
+  registrationCard,
   screenPadding,
   spacing,
+  typography,
 } from '../../src/theme';
 
 const BANNER_HEIGHT = 250;
+const POSTER_H = 200;
+const POSTER_W = POSTER_H * (4 / 5);
 
 export default function EventDetailScreen(): React.JSX.Element {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -71,6 +107,7 @@ export default function EventDetailScreen(): React.JSX.Element {
 
   const eventQuery = useEventQuery(slug);
   const partQuery = useParticipationQuery(slug);
+  const { data: places } = useLocationsQuery();
   const { refreshing, onRefresh } = usePullToRefresh(() =>
     Promise.all([eventQuery.refetch(), partQuery.refetch()]),
   );
@@ -86,9 +123,14 @@ export default function EventDetailScreen(): React.JSX.Element {
 
   if (eventQuery.isPending) {
     return (
-      <SafeAreaView style={[styles.safe, styles.center]}>
-        <ActivityIndicator color={colors.accent} size="large" />
-      </SafeAreaView>
+      <View style={styles.safe} accessibilityLabel="Loading event" accessibilityState={{ busy: true }}>
+        <Skeleton height={BANNER_HEIGHT + insets.top} borderRadius={0} />
+        <View style={styles.loadingText}>
+          <Skeleton width="45%" height={13} />
+          <Skeleton width="80%" height={30} />
+          <Skeleton width="100%" height={150} borderRadius={radius.list} style={styles.loadingBlock} />
+        </View>
+      </View>
     );
   }
 
@@ -98,9 +140,9 @@ export default function EventDetailScreen(): React.JSX.Element {
       <SafeAreaView style={[styles.safe, styles.center]}>
         {notFound ? (
           <View style={styles.missing}>
-            <Text style={styles.sectionTitle}>Event not found</Text>
+            <Text maxFontSizeMultiplier={1.3} style={styles.missingTitle}>Event not found</Text>
             <Text style={styles.body}>It may have been removed or renamed.</Text>
-            <Button label="Back to events" onPress={goBack} />
+            <TactileButton label="Back to events" onPress={goBack} />
           </View>
         ) : (
           <ErrorState
@@ -123,139 +165,142 @@ export default function EventDetailScreen(): React.JSX.Element {
     }).catch(() => undefined);
   };
 
-  const dayBadge = event.dateTba
-    ? 'Coming soon'
-    : event.day
-      ? `Day ${event.day} · ${formatShortDate(event.istDate!)}`
-      : formatShortDate(event.istDate!);
   const who = eligibilityLabel(event.eligibleProfessions);
   const teamsAllowed = event.registrationMode !== 'INDIVIDUAL_ONLY';
   const rounds = partQuery.data?.event.rounds ?? [];
+  const poster = event.image ?? event.bannerImage;
+  const showSeats = !teamsAllowed && event.seatsLeft !== null && event.capacity !== null;
+  // The venue is free text; Directions shows only when it names a campus place.
+  const place = places?.find((p) => p.name.trim().toLowerCase() === event.venue.trim().toLowerCase());
 
   return (
     <View style={styles.safe}>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + spacing['8'] }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.accentText}
+            colors={[colors.accentText]}
+            progressBackgroundColor={colors.surface}
+          />
         }
       >
         {/* ── Banner ─────────────────────────────────────────── */}
         <View style={[styles.banner, { height: BANNER_HEIGHT + insets.top }]}>
-          {event.bannerImage ? (
-            <Image source={{ uri: event.bannerImage }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          {poster ? (
+            <Image source={{ uri: poster }} style={[StyleSheet.absoluteFill, styles.blurred]} resizeMode="cover" blurRadius={36} />
           ) : (
-            <View style={styles.bannerFallback}>
-              <View style={styles.bannerCircle} />
-            </View>
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: placeholderTone(event.slug) }]} />
           )}
+          {poster ? (
+            <View style={[styles.posterShadow, { top: insets.top + spacing['4'] }]}>
+              <View style={styles.posterFrame}>
+                <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="contain" />
+              </View>
+            </View>
+          ) : null}
           <LinearGradient
-            colors={cardScrim.colors}
-            locations={cardScrim.locations}
+            colors={[colors.transparent, colors.background]}
+            locations={[0.5, 1]}
             style={StyleSheet.absoluteFill}
             pointerEvents="none"
           />
 
           <View style={[styles.bannerBar, { paddingTop: insets.top + spacing['2'] }]}>
-            <GlassButton icon={ArrowLeft} onPress={goBack} label="Go back" />
+            <IconButton icon={ArrowLeft} variant="glass" onPress={goBack} accessibilityLabel="Go back" />
             <View style={styles.bannerActions}>
-              <GlassButton icon={Share2} onPress={share} label="Share event" />
-              <GlassButton
-                icon={Bookmark}
-                onPress={() => toggleBookmark(event.slug)}
-                label={bookmarked ? 'Remove bookmark' : 'Bookmark event'}
-                active={bookmarked}
-              />
+              <IconButton icon={Share2} variant="glass" onPress={share} accessibilityLabel="Share event" />
+              <BookmarkButton saved={bookmarked} onToggle={() => toggleBookmark(event.slug)} />
             </View>
-          </View>
-
-          <View style={styles.bannerText}>
-            <View style={styles.darkBadge}>
-              <Text style={styles.darkBadgeText}>{dayBadge}</Text>
-            </View>
-            <Text style={styles.title} accessibilityRole="header" numberOfLines={3}>
-              {event.name}
-            </Text>
           </View>
         </View>
 
+        {/* ── Title ──────────────────────────────────────────── */}
+        <View style={styles.titleBlock}>
+          <Text style={styles.dayLine}>{dayLine(event)}</Text>
+          <Text maxFontSizeMultiplier={1.3} style={styles.title} accessibilityRole="header" numberOfLines={3}>
+            {event.name}
+          </Text>
+        </View>
+
         <View style={styles.content}>
-          {/* ── Info grid ────────────────────────────────────── */}
-          <View style={styles.grid}>
-            <InfoCell
-              label="Date"
-              value={event.istDate ? formatShortDate(event.istDate) : 'To be announced'}
+          {/* ── Info list ────────────────────────────────────── */}
+          <View style={styles.list}>
+            <InfoRow
+              icon={Clock}
+              main={event.dateTba ? 'Time to be announced' : timeRange(event)}
+              sub={event.istDate && !event.dateTba ? `${weekdayShortDate(event.istDate)}, IST` : 'Date to be announced'}
             />
-            <InfoCell label="Time (IST)" value={event.dateTba ? 'To be announced' : timeLabel(event)} />
-            <InfoCell label="Venue" value={event.venue} />
-            {teamsAllowed ? (
-              <InfoCell
-                label="Team size"
-                value={
-                  event.minTeamSize === event.maxTeamSize
-                    ? `${event.maxTeamSize} members`
-                    : `${event.minTeamSize}–${event.maxTeamSize} members`
-                }
-                highlight
-              />
-            ) : (
-              <InfoCell
-                label="Seats left"
-                value={event.seatsLeft === null ? 'Open entry' : `${event.seatsLeft} of ${event.capacity}`}
-                highlight
-              />
-            )}
+            <InfoRow
+              icon={MapPin}
+              main={event.venue}
+              sub={place?.description ?? null}
+              right={
+                place ? (
+                  <SoftButton
+                    label="Directions"
+                    icon={Navigation}
+                    onPress={() => Linking.openURL(directionsUrl(place)).catch(() => undefined)}
+                    accessibilityLabel={`Directions to ${event.venue}`}
+                  />
+                ) : null
+              }
+            />
+            <InfoRow icon={teamsAllowed ? Users : User} main={teamSizeLabel(event)} sub={who} last={!showSeats} />
+            {showSeats ? (
+              <InfoRow icon={Ticket} main={`${event.seatsLeft} of ${event.capacity} seats left`} sub={null} last />
+            ) : null}
           </View>
 
-          {who ? (
-            <View style={styles.notice}>
-              <Lock size={16} color={colors.accent} strokeWidth={2} />
-              <Text style={styles.noticeText}>{who}</Text>
-            </View>
-          ) : null}
-
-          {/* ── Action area (§5.3) ───────────────────────────── */}
+          {/* ── Registration card (§5.3) ─────────────────────── */}
           <ActionArea event={event} query={partQuery} />
 
           {/* ── About ────────────────────────────────────────── */}
           {event.description.trim() ? (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>About</Text>
+            <View>
+              <SectionHeader title="About" />
               <FormattedText text={event.description} />
             </View>
           ) : null}
 
           {/* ── Documents ────────────────────────────────────── */}
           {documents.length > 0 ? (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Documents</Text>
-              {documents.map((d) => (
-                <DocumentRow key={d.id} doc={d} />
-              ))}
+            <View>
+              <SectionHeader title="Documents" />
+              <View style={styles.list}>
+                {documents.map((d, i) => (
+                  <DocumentRow key={d.id} doc={d} last={i === documents.length - 1} />
+                ))}
+              </View>
             </View>
           ) : null}
 
           {/* ── Rounds overview ──────────────────────────────── */}
           {rounds.length > 0 && !partQuery.data?.track ? (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Rounds</Text>
-              {rounds.map((r) => (
-                <View key={r.number} style={styles.roundRow}>
-                  <Text style={styles.roundNumber}>{r.number}</Text>
-                  <View style={styles.flex}>
-                    <Text style={styles.roundName}>{r.name}</Text>
-                    <Text style={styles.small}>
-                      {r.submissionKind === 'FILE'
-                        ? 'Upload a file'
-                        : r.submissionKind === 'LINK'
-                          ? 'Share a link'
-                          : 'No submission'}
-                      {r.isOnCampus ? ' · On campus' : ''}
-                    </Text>
+            <View>
+              <SectionHeader title="Rounds" />
+              <View style={styles.list}>
+                {rounds.map((r, i) => (
+                  <View key={r.number} style={styles.listRow}>
+                    {i < rounds.length - 1 ? <Inset left={NUMBER_INSET} /> : null}
+                    <Text style={styles.roundNumber}>{r.number}</Text>
+                    <View style={styles.flex}>
+                      <Text style={styles.rowMain}>{r.name}</Text>
+                      <Text style={styles.rowSub}>
+                        {r.submissionKind === 'FILE'
+                          ? 'Upload a file'
+                          : r.submissionKind === 'LINK'
+                            ? 'Share a link'
+                            : 'No submission'}
+                        {r.isOnCampus ? ', on campus' : ''}
+                      </Text>
+                    </View>
                   </View>
-                </View>
-              ))}
+                ))}
+              </View>
             </View>
           ) : null}
         </View>
@@ -265,6 +310,8 @@ export default function EventDetailScreen(): React.JSX.Element {
 }
 
 // ─── Action area ──────────────────────────────────────────────────────────────
+// The §5.3 order, API calls, messages and reloads are unchanged; each state now
+// draws a status line, an optional detail and its buttons inside RegistrationCard.
 
 function ActionArea({
   event,
@@ -279,17 +326,17 @@ function ActionArea({
 
   if (query.isPending) {
     return (
-      <Card>
-        <ActivityIndicator color={colors.accent} />
-      </Card>
+      <RegistrationCard>
+        <ActivityIndicator color={colors.accentText} />
+      </RegistrationCard>
     );
   }
   if (query.isError || !query.data) {
     return (
-      <Card>
-        <Text style={styles.body}>{errorMessage(query.error, "Couldn't load your registration status.")}</Text>
-        <Button label="Try again" variant="outline" size="sm" onPress={() => void query.refetch()} />
-      </Card>
+      <RegistrationCard status={<StatusLine text="Couldn't load your registration" color={colors.danger} />}>
+        <Text style={styles.cardDanger}>{errorMessage(query.error, "Couldn't load your registration status.")}</Text>
+        <SoftButton label="Try again" onPress={() => void query.refetch()} style={styles.selfStart} />
+      </RegistrationCard>
     );
   }
 
@@ -340,53 +387,62 @@ function ActionArea({
       },
     ]);
 
-  let content: React.ReactNode;
+  const seats =
+    p.event.registrationMode === 'INDIVIDUAL_ONLY' && event.seatsLeft !== null && event.capacity !== null
+      ? `${event.seatsLeft} of ${event.capacity} seats left`
+      : null;
+
+  let status: React.ReactNode;
+  let detail: string | null = null;
+  let body: React.ReactNode;
 
   if (event.feature === 'INFLUENCER_SUMMIT' && p.influencerSummit != null) {
-    content = (
-      <Card>
-        <Text style={styles.cardTitle}>Influencer Summit</Text>
-        <Text style={styles.body}>
-          Creator applications and voting are on the E-Summit website for now.
-        </Text>
-        <Button
+    status = <StatusLine text="Influencer Summit" color={colors.accent} />;
+    body = (
+      <>
+        <Text style={styles.body}>Creator applications and voting are on the E-Summit website for now.</Text>
+        <TactileButton
           label="Open on the website"
-          variant="outline"
+          size="lg"
+          fullWidth
           onPress={() => Linking.openURL(ENV.WEBSITE_URL).catch(() => undefined)}
         />
-      </Card>
+      </>
     );
   } else if (!p.signedIn) {
-    content = (
-      <Card>
-        <Text style={styles.cardTitle}>Log in to register</Text>
+    status = <StatusLine text="Log in to register" color={colors.text} />;
+    body = (
+      <>
         <Text style={styles.body}>Use the same account as the E-Summit website.</Text>
-        <Button
+        <TactileButton
           label="Log in"
+          size="lg"
+          fullWidth
           onPress={() => router.push({ pathname: '/(auth)/login', params: { next: `/event/${slug}` } })}
         />
-      </Card>
+      </>
     );
   } else if (p.onboardingCompleted === false) {
-    content = (
-      <Card>
-        <Text style={styles.cardTitle}>Complete your profile to register</Text>
+    status = <StatusLine text="Complete your profile to register" color={colors.text} />;
+    body = (
+      <>
         <Text style={styles.body}>It takes a minute, and you only do it once.</Text>
-        <Button label="Complete profile" onPress={() => router.push('/complete-profile')} />
-      </Card>
+        <TactileButton label="Complete profile" size="lg" fullWidth onPress={() => router.push('/complete-profile')} />
+      </>
     );
   } else if (p.eligible === false) {
-    content = (
-      <Card>
-        <Text style={styles.cardTitle}>
-          {eligibilityLabel(event.eligibleProfessions) ?? "You can't register for this event"}
-        </Text>
-        <Text style={styles.body}>Your profile doesn't match who this event is for.</Text>
-      </Card>
+    status = (
+      <StatusLine
+        text={eligibilityLabel(event.eligibleProfessions) ?? "You can't register for this event"}
+        color={colors.textSecondary}
+      />
     );
+    body = <Text style={styles.body}>Your profile doesn't match who this event is for.</Text>;
   } else if (p.team) {
-    content = (
-      <TeamCard
+    status = <StatusLine icon={Users} text="Your team" color={colors.accent} />;
+    detail = TEAM_STATUS[p.team.status].label;
+    body = (
+      <TeamDetails
         team={p.team}
         participation={p}
         busy={busy}
@@ -415,81 +471,90 @@ function ActionArea({
       />
     );
   } else if (p.registered) {
-    content = (
-      <Card>
-        <View style={styles.row}>
-          <CircleCheck size={22} color={colors.success} strokeWidth={2} />
-          <Text style={styles.cardTitle}>You're registered</Text>
-        </View>
+    status = <StatusLine icon={Check} text="You're registered" color={colors.accent} />;
+    body = (
+      <>
         {p.startup ? (
-          <Text style={styles.small}>
-            {p.startup.startupName} · {p.startup.companyName}
+          <Text style={styles.body}>
+            {p.startup.startupName}, {p.startup.companyName}
           </Text>
         ) : null}
         {p.event.registrationOpen ? (
-          <Button label="Cancel registration" variant="outline" onPress={cancel} loading={busy} disabled={busy} />
+          <DangerTextButton label="Cancel registration" onPress={cancel} disabled={busy} />
         ) : null}
-      </Card>
+      </>
     );
   } else if (!p.event.registrationOpen) {
-    content = (
-      <Card>
-        <Text style={styles.cardTitle}>Registration is closed</Text>
-        {event.dateTba ? <Text style={styles.body}>Check back when the date is announced.</Text> : null}
-      </Card>
-    );
+    status = <StatusLine text="Registration closed" color={colors.textSecondary} />;
+    body = event.dateTba ? <Text style={styles.body}>Check back when the date is announced.</Text> : null;
   } else {
     const mode = p.event.registrationMode;
-    content = (
-      <Card>
-        <Text style={styles.cardTitle}>
-          {mode === 'TEAM_ONLY' ? 'Take part as a team' : 'Registration is open'}
-        </Text>
+    status = <StatusLine live text="Registration is open" color={colors.success} />;
+    detail = seats;
+    const size =
+      p.event.minTeamSize === p.event.maxTeamSize
+        ? `${p.event.maxTeamSize}`
+        : `${p.event.minTeamSize} to ${p.event.maxTeamSize}`;
+    body = (
+      <>
         {mode !== 'INDIVIDUAL_ONLY' ? (
           <Text style={styles.body}>
-            Teams of {p.event.minTeamSize === p.event.maxTeamSize ? p.event.maxTeamSize : `${p.event.minTeamSize}–${p.event.maxTeamSize}`}.
-            {' '}Create a team and share its code, or join a friend's team with their code.
+            Teams of {size}. Create a team and share its code, or join a friend's team with their code.
           </Text>
         ) : null}
-        {mode !== 'TEAM_ONLY' ? (
-          <Button
-            label={mode === 'INDIVIDUAL_OR_TEAM' ? 'Register alone' : 'Register'}
-            onPress={register}
-            loading={busy}
-            disabled={busy}
-            size="lg"
-          />
-        ) : null}
-        {mode !== 'INDIVIDUAL_ONLY' ? (
-          <View style={styles.row}>
-            <Button label="Create a team" variant="outline" onPress={() => setSheet('create')} disabled={busy} style={styles.flex} />
-            <Button label="Join with a code" variant="outline" onPress={() => setSheet('join')} disabled={busy} style={styles.flex} />
-          </View>
-        ) : null}
-      </Card>
+        {mode === 'INDIVIDUAL_ONLY' ? (
+          <TactileButton label="Register" size="lg" fullWidth onPress={register} loading={busy} disabled={busy} />
+        ) : (
+          <>
+            <TactileButton
+              label="Create a team"
+              size="lg"
+              fullWidth
+              onPress={() => setSheet('create')}
+              disabled={busy}
+            />
+            <View style={styles.halves}>
+              <SoftButton
+                label="Join with code"
+                icon={KeyRound}
+                onPress={() => setSheet('join')}
+                disabled={busy}
+                style={styles.flex}
+              />
+              {mode === 'INDIVIDUAL_OR_TEAM' ? (
+                <SoftButton label="Register alone" icon={User} onPress={register} disabled={busy} style={styles.flex} />
+              ) : null}
+            </View>
+          </>
+        )}
+      </>
     );
   }
 
+  const showSubmissions = p.event.requiresSubmission && (p.registered || p.team);
+
   return (
     <>
-      {content}
+      <RegistrationCard status={status} detail={detail}>
+        {body}
+        {showSubmissions ? (
+          <View style={styles.cardFooter}>
+            <Text style={styles.footerTitle}>Submissions</Text>
+            <Text style={styles.body}>
+              {p.event.submissionDeadline ? `Deadline: ${deadlineLabel(p.event.submissionDeadline)}. ` : ''}
+              Upload your work on the E-Summit website for now.
+            </Text>
+            <Pressable
+              onPress={() => Linking.openURL(ENV.WEBSITE_URL).catch(() => undefined)}
+              accessibilityRole="link"
+              style={styles.textButton}
+            >
+              <Text style={styles.linkText}>Open the website</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </RegistrationCard>
       {p.track && (p.registered || p.team) ? <RoundsTrack track={p.track} /> : null}
-      {p.event.requiresSubmission && (p.registered || p.team) ? (
-        <Card>
-          <Text style={styles.cardTitle}>Submissions</Text>
-          <Text style={styles.body}>
-            {p.event.submissionDeadline
-              ? `Deadline: ${deadlineLabel(p.event.submissionDeadline)}. `
-              : ''}
-            Upload your work on the E-Summit website for now.
-          </Text>
-          <Button
-            label="Open the website"
-            variant="text"
-            onPress={() => Linking.openURL(ENV.WEBSITE_URL).catch(() => undefined)}
-          />
-        </Card>
-      ) : null}
       <EntrySheet
         kind={sheet}
         eventTitle={p.event.title}
@@ -532,15 +597,64 @@ function deadlineLabel(iso: string): string {
   return `${formatShortDate(date)}, ${time} IST`;
 }
 
-// ─── Team card (§5.5) ─────────────────────────────────────────────────────────
+// ─── Registration card ────────────────────────────────────────────────────────
+
+function RegistrationCard({
+  status,
+  detail,
+  children,
+}: {
+  status?: React.ReactNode;
+  detail?: string | null;
+  children?: React.ReactNode;
+}) {
+  return (
+    <LinearGradient colors={registrationCard.gradient} style={styles.regCard}>
+      {status || detail ? (
+        <View style={styles.regTop}>
+          <View style={styles.flex}>{status}</View>
+          {detail ? <Text style={styles.regDetail}>{detail}</Text> : null}
+        </View>
+      ) : null}
+      {children}
+    </LinearGradient>
+  );
+}
+
+function StatusLine({ text, color, icon: Icon, live = false }: { text: string; color: string; icon?: LucideIcon; live?: boolean }) {
+  return (
+    <View style={styles.statusLine}>
+      {live ? <LivePing /> : Icon ? <Icon size={18} color={color} strokeWidth={iconStroke} /> : null}
+      <Text style={[styles.statusText, { color }]} accessibilityRole="header">
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+function DangerTextButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [styles.textButton, (pressed || disabled) && styles.dim]}
+    >
+      <Text style={styles.dangerText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+// ─── Team (§5.5), inside the registration card ────────────────────────────────
 
 const TEAM_STATUS = {
-  READY: { label: 'Ready', tone: 'success' },
-  FORMING: { label: 'Forming', tone: 'accent' },
-  DISQUALIFIED: { label: 'Disqualified', tone: 'danger' },
+  READY: { label: 'Ready' },
+  FORMING: { label: 'Forming' },
+  DISQUALIFIED: { label: 'Disqualified' },
 } as const;
 
-function TeamCard({
+function TeamDetails({
   team,
   participation,
   busy,
@@ -555,75 +669,66 @@ function TeamCard({
 }) {
   const locked = participation.teamsLocked;
   const needed = Math.max(0, participation.event.minTeamSize - team.members.length);
-  const status = TEAM_STATUS[team.status];
 
   return (
-    <Card>
-      <View style={styles.rowBetween}>
-        <View style={styles.flex}>
-          <Text style={styles.small}>Your team</Text>
-          <Text style={styles.cardTitle}>{team.name}</Text>
-        </View>
-        <Badge label={status.label} tone={status.tone} />
+    <>
+      <View>
+        <Text style={styles.teamName}>{team.name}</Text>
+        {team.status === 'FORMING' && needed > 0 ? (
+          <Text style={styles.body}>
+            Needs {needed} more member{needed === 1 ? '' : 's'}.
+          </Text>
+        ) : null}
       </View>
-      {team.status === 'FORMING' && needed > 0 ? (
-        <Text style={styles.body}>
-          Needs {needed} more member{needed === 1 ? '' : 's'}.
-        </Text>
-      ) : null}
 
       {!locked && team.joinCode ? (
         <View style={styles.codeBox}>
-          <View>
-            <Text style={styles.small}>Join code</Text>
-            <Text style={styles.code} selectable accessibilityLabel={`Join code ${team.joinCode.split('').join(' ')}`}>
+          <View style={styles.flex}>
+            <Text style={styles.rowSub}>Join code</Text>
+            <Text maxFontSizeMultiplier={1.3} style={styles.code} selectable accessibilityLabel={`Join code ${team.joinCode.split('').join(' ')}`}>
               {team.joinCode}
             </Text>
           </View>
-          <Button
+          <SoftButton
             label="Share"
-            variant="outline"
-            size="sm"
+            icon={Share2}
             onPress={() => shareJoinCode(team.name, team.joinCode!, participation.event.title)}
+            accessibilityLabel="Share join code"
           />
         </View>
       ) : null}
 
-      <View style={styles.members}>
-        {team.members.map((m) => (
-          <View key={m.userId} style={styles.member}>
+      <View>
+        {team.members.map((m, i) => (
+          <View key={m.userId} style={[styles.member, i < team.members.length - 1 && styles.memberDivided]}>
             <View style={styles.flex}>
               <View style={styles.row}>
-                <Text style={styles.memberName} numberOfLines={1}>
+                <Text style={styles.rowMain} numberOfLines={1}>
                   {m.name}
                 </Text>
-                {m.role === 'LEADER' ? <Crown size={14} color={colors.accent} strokeWidth={2} /> : null}
+                {m.role === 'LEADER' ? (
+                  <Crown size={14} color={colors.accent} strokeWidth={iconStroke} accessibilityLabel="Team leader" />
+                ) : null}
               </View>
               {m.school ? (
-                <Text style={styles.small} numberOfLines={1}>
+                <Text style={styles.rowSub} numberOfLines={1}>
                   {m.school}
                 </Text>
               ) : null}
             </View>
             {team.isLeader && !locked && m.role !== 'LEADER' ? (
-              <Button
-                label="Remove"
-                variant="text"
-                size="sm"
-                disabled={busy}
-                onPress={() => onRemove(m.userId, m.name)}
-              />
+              <DangerTextButton label="Remove" disabled={busy} onPress={() => onRemove(m.userId, m.name)} />
             ) : null}
           </View>
         ))}
       </View>
 
       {!locked ? (
-        <Button label="Leave team" variant="outline" onPress={onLeave} loading={busy} disabled={busy} />
+        <DangerTextButton label="Leave team" onPress={onLeave} disabled={busy} />
       ) : (
-        <Text style={styles.small}>The team is locked: members can no longer change.</Text>
+        <Text style={styles.rowSub}>The team is locked: members can no longer change.</Text>
       )}
-    </Card>
+    </>
   );
 }
 
@@ -631,26 +736,32 @@ function TeamCard({
 
 function RoundsTrack({ track }: { track: NonNullable<Participation['track']> }) {
   return (
-    <Card>
+    <View>
       {/* Phases are never shown to users (1.13.0): only each round's dates. */}
-      <Text style={styles.cardTitle}>Your rounds</Text>
-      {track.rounds.map((r) => {
-        const { text, icon: Icon, tone } = roundState(r);
-        return (
-          <View key={r.number} style={[styles.roundRow, r.state === 'LOCKED' && styles.dim]}>
-            <Text style={styles.roundNumber}>{r.number}</Text>
-            <View style={styles.flex}>
-              <Text style={styles.roundName}>{r.name}</Text>
-              <View style={styles.row}>
-                {Icon ? <Icon size={14} color={tone} strokeWidth={2} /> : null}
-                <Text style={[styles.small, styles.flex]}>{text}</Text>
+      <SectionHeader title="Your rounds" />
+      <View style={styles.list}>
+        {track.rounds.map((r, i) => {
+          const { text, icon: Icon, tone } = roundState(r);
+          return (
+            <View
+              key={r.number}
+              style={[styles.listRow, r.state === 'LOCKED' && styles.dim]}
+            >
+              {i < track.rounds.length - 1 ? <Inset left={NUMBER_INSET} /> : null}
+              <Text style={styles.roundNumber}>{r.number}</Text>
+              <View style={styles.flex}>
+                <Text style={styles.rowMain}>{r.name}</Text>
+                <View style={styles.row}>
+                  {Icon ? <Icon size={14} color={tone} strokeWidth={iconStroke} /> : null}
+                  <Text style={[styles.rowSub, styles.flex]}>{text}</Text>
+                </View>
+                {r.state === 'OPEN' && r.instructions ? <Text style={styles.rowSub}>{r.instructions}</Text> : null}
               </View>
-              {r.state === 'OPEN' && r.instructions ? <Text style={styles.small}>{r.instructions}</Text> : null}
             </View>
-          </View>
-        );
-      })}
-    </Card>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
@@ -660,7 +771,7 @@ function roundState(r: TrackRound): { text: string; icon?: LucideIcon; tone?: st
   const at = (iso?: string | null) => (iso ? deadlineLabel(iso) : null);
   switch (r.state) {
     case 'LOCKED':
-      return { text: "Unlocks if you're shortlisted", icon: Lock, tone: colors.textMuted };
+      return { text: "Unlocks if you're shortlisted", icon: Lock, tone: colors.textTertiary };
     case 'UPCOMING':
       return { text: r.opensAt ? `Opens ${at(r.opensAt)}` : 'Dates to be announced' };
     case 'OPEN':
@@ -671,7 +782,7 @@ function roundState(r: TrackRound): { text: string; icon?: LucideIcon; tone?: st
     case 'SUBMITTED':
       return {
         text: `Submitted${r.submission?.submittedAt ? ` ${at(r.submission.submittedAt)}` : ''}${
-          r.submission?.fileName ? ` · ${r.submission.fileName}` : ''
+          r.submission?.fileName ? `, ${r.submission.fileName}` : ''
         }`,
         icon: CircleCheck,
         tone: colors.success,
@@ -691,11 +802,42 @@ function roundState(r: TrackRound): { text: string; icon?: LucideIcon; tone?: st
 
 // ─── Small pieces ─────────────────────────────────────────────────────────────
 
-function Card({ children }: { children: React.ReactNode }) {
-  return <View style={styles.card}>{children}</View>;
+function InfoRow({
+  icon: Icon,
+  main,
+  sub,
+  right,
+  last = false,
+}: {
+  icon: LucideIcon;
+  main: string;
+  sub: string | null;
+  right?: React.ReactNode;
+  last?: boolean;
+}) {
+  return (
+    <View style={styles.listRow} accessible accessibilityLabel={[main, sub].filter(Boolean).join(', ')}>
+      {!last ? <Inset left={ICON_INSET} /> : null}
+      <Icon size={20} color={colors.accent} strokeWidth={iconStroke} />
+      <View style={styles.flex}>
+        <Text style={styles.rowMain}>{main}</Text>
+        {sub ? <Text style={styles.rowSub}>{sub}</Text> : null}
+      </View>
+      {right}
+    </View>
+  );
 }
 
-function DocumentRow({ doc }: { doc: EventDocument }) {
+/** Row padding + icon + gap: dividers start under the text column. */
+const ICON_INSET = 16 + 20 + 14;
+const NUMBER_INSET = 16 + 28 + 14;
+
+/** 1px divider at the bottom of a list row, inset from the left. */
+function Inset({ left }: { left: number }) {
+  return <View pointerEvents="none" style={[styles.inset, { left }]} />;
+}
+
+function DocumentRow({ doc, last }: { doc: EventDocument; last: boolean }) {
   const size = doc.sizeBytes ? `${Math.max(1, Math.round(doc.sizeBytes / 1024))} KB` : null;
   return (
     <PressableScale
@@ -704,176 +846,112 @@ function DocumentRow({ doc }: { doc: EventDocument }) {
       }}
       accessibilityRole="link"
       accessibilityLabel={`Open ${doc.title}`}
-      style={styles.docRow}
+      style={styles.listRow}
     >
-      <FileText size={20} color={colors.accent} strokeWidth={2} />
+      {!last ? <Inset left={ICON_INSET} /> : null}
+      <FileText size={20} color={colors.accent} strokeWidth={iconStroke} />
       <View style={styles.flex}>
-        <Text style={styles.memberName} numberOfLines={1}>
+        <Text style={styles.rowMain} numberOfLines={1}>
           {doc.title}
         </Text>
         {doc.fileName || size ? (
-          <Text style={styles.small} numberOfLines={1}>
-            {[doc.fileName, size].filter(Boolean).join(' · ')}
+          <Text style={styles.rowSub} numberOfLines={1}>
+            {[doc.fileName, size].filter(Boolean).join(', ')}
           </Text>
         ) : null}
       </View>
-      <ExternalLink size={16} color={colors.textMuted} strokeWidth={2} />
+      <ExternalLink size={16} color={colors.chevron} strokeWidth={iconStroke} />
     </PressableScale>
   );
 }
 
-function GlassButton({
-  icon: Icon,
-  onPress,
-  label,
-  active = false,
-}: {
-  icon: LucideIcon;
-  onPress: () => void;
-  label: string;
-  active?: boolean;
-}) {
+/** Glass bookmark: fills lavender when saved and pops (0.6 → 1 with overshoot) with a light haptic. */
+function BookmarkButton({ saved, onToggle }: { saved: boolean; onToggle: () => void }) {
+  const reduceMotion = useReducedMotion();
+  const scale = useSharedValue(1);
+  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+
   return (
     <PressableScale
-      onPress={onPress}
+      onPress={() => {
+        if (!saved && !reduceMotion) {
+          scale.value = 0.6;
+          scale.value = withSpring(1, { damping: 7, stiffness: 260 });
+        }
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+        onToggle();
+      }}
       accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: active }}
-      style={styles.glass}
+      accessibilityLabel={saved ? 'Remove from saved events' : 'Save event'}
+      accessibilityState={{ selected: saved }}
     >
-      <Icon
-        size={20}
-        color={active ? colors.accent : colors.text}
-        fill={active ? colors.accent : colors.transparent}
-        strokeWidth={2}
-      />
+      <Glass radius={minTouchTarget / 2} style={styles.roundGlass}>
+        <Animated.View style={popStyle}>
+          <Bookmark
+            size={20}
+            color={saved ? colors.accent : colors.text}
+            fill={saved ? colors.accent : colors.transparent}
+            strokeWidth={iconStroke}
+          />
+        </Animated.View>
+      </Glass>
     </PressableScale>
   );
 }
-
-function InfoCell({ label, value, highlight = false }: { label: string; value: string; highlight?: boolean }) {
-  return (
-    <View style={styles.cellWrap}>
-      <View style={[styles.cell, highlight && styles.cellHighlight]}>
-        <Text style={[styles.cellLabel, highlight && styles.onAccent]}>{label}</Text>
-        <Text style={[styles.cellValue, highlight && styles.onAccent]} numberOfLines={2}>
-          {value}
-        </Text>
-      </View>
-    </View>
-  );
-}
-
-const GUTTER = spacing['3'];
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   center: { alignItems: 'center', justifyContent: 'center', padding: screenPadding },
   missing: { alignItems: 'center', gap: spacing['4'] },
+  missingTitle: { ...typography.sectionTitle, color: colors.text },
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing['2'] },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing['3'] },
   dim: { opacity: 0.55 },
+  selfStart: { alignSelf: 'flex-start' },
+
+  loadingText: { paddingHorizontal: screenPadding, gap: spacing['3'], marginTop: -spacing['4'] },
+  loadingBlock: { marginTop: spacing['4'] },
 
   // Banner
-  banner: { justifyContent: 'space-between', overflow: 'hidden' },
-  bannerFallback: { ...StyleSheet.absoluteFill, backgroundColor: colors.primary, overflow: 'hidden' },
-  bannerCircle: {
+  banner: { overflow: 'hidden' },
+  blurred: { opacity: 0.6 },
+  posterShadow: {
     position: 'absolute',
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    right: -70,
-    top: -40,
-    backgroundColor: colors.secondary,
+    alignSelf: 'center',
+    width: POSTER_W,
+    height: POSTER_H,
+    borderRadius: 16,
+    shadowColor: colors.background,
+    shadowOpacity: 0.6,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 10,
   },
+  posterFrame: { flex: 1, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.surface },
   bannerBar: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: screenPadding },
   bannerActions: { flexDirection: 'row', gap: spacing['2'] },
-  glass: {
-    width: minTouchTarget,
-    height: minTouchTarget,
-    borderRadius: minTouchTarget / 2,
-    backgroundColor: colors.glassDark,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bannerText: { paddingHorizontal: screenPadding, paddingBottom: spacing['5'], gap: spacing['2'] },
-  darkBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.glassDark,
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: spacing['1'],
-  },
-  darkBadgeText: { fontFamily: fontFamily.bodySemiBold, fontSize: fontSize.xs, color: colors.text },
-  title: {
-    fontFamily: fontFamily.heading,
-    fontSize: fontSize['3xl'],
-    lineHeight: fontSize['3xl'] * lineHeight.tight,
-    color: colors.text,
-  },
+  roundGlass: { width: minTouchTarget, height: minTouchTarget, alignItems: 'center', justifyContent: 'center' },
 
-  content: { paddingHorizontal: screenPadding, paddingTop: spacing['5'], gap: spacing['6'] },
+  // Title
+  titleBlock: { marginTop: -26, paddingHorizontal: screenPadding, gap: 6 },
+  dayLine: { fontFamily: fontFamily.bodySemiBold, fontSize: 13.5, color: colors.accentText },
+  title: { ...typography.eventTitle, color: colors.text },
 
-  // Info grid
-  grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -GUTTER / 2 },
-  cellWrap: { width: '50%', padding: GUTTER / 2 },
-  cell: {
-    flex: 1,
-    minHeight: 80,
-    backgroundColor: colors.card,
-    borderColor: colors.cardBorder,
-    borderWidth: 1,
-    borderRadius: radius.card,
-    padding: spacing['4'],
-    gap: spacing['1'],
-  },
-  cellHighlight: { backgroundColor: colors.accent, borderColor: colors.accent },
-  cellLabel: { fontFamily: fontFamily.bodyMedium, fontSize: fontSize.xs, color: colors.textMuted },
-  cellValue: { fontFamily: fontFamily.headingSemiBold, fontSize: fontSize.md, color: colors.text },
-  onAccent: { color: colors.onAccent },
+  content: { paddingHorizontal: screenPadding, paddingTop: spacing['5'], gap: spacing['5'] },
 
-  notice: { flexDirection: 'row', alignItems: 'center', gap: spacing['2'], marginTop: -spacing['3'] },
-  noticeText: { fontFamily: fontFamily.bodySemiBold, fontSize: fontSize.sm, color: colors.accent },
-
-  // Cards
-  card: {
-    backgroundColor: colors.card,
-    borderColor: colors.cardBorder,
-    borderWidth: 1,
-    borderRadius: radius.card,
-    padding: spacing['4'],
-    gap: spacing['3'],
-  },
-  cardTitle: { fontFamily: fontFamily.headingSemiBold, fontSize: fontSize.lg, color: colors.text },
-
-  // Sections
-  section: { gap: spacing['3'] },
-  sectionTitle: { fontFamily: fontFamily.heading, fontSize: fontSize.xl, color: colors.text },
-  body: {
-    fontFamily: fontFamily.body,
-    fontSize: fontSize.base,
-    lineHeight: fontSize.base * lineHeight.normal,
-    color: colors.textMuted,
-  },
-  small: { fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.textMuted },
-
-  // Team
-  codeBox: {
+  // Surface lists (info, documents, rounds)
+  list: { backgroundColor: colors.surface, borderRadius: radius.list, overflow: 'hidden' },
+  listRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.background,
-    borderRadius: radius.card,
-    padding: spacing['3'],
+    gap: 14,
+    minHeight: 64,
+    paddingVertical: spacing['3'],
+    paddingHorizontal: spacing['4'],
   },
-  code: { fontFamily: fontFamily.heading, fontSize: fontSize['2xl'], letterSpacing: 4, color: colors.text },
-  members: { gap: spacing['2'] },
-  member: { flexDirection: 'row', alignItems: 'center', gap: spacing['2'], minHeight: minTouchTarget },
-  memberName: { fontFamily: fontFamily.bodySemiBold, fontSize: fontSize.base, color: colors.text, flexShrink: 1 },
-
-  // Rounds
-  roundRow: { flexDirection: 'row', gap: spacing['3'], alignItems: 'flex-start' },
+  inset: { position: 'absolute', right: 0, bottom: 0, height: 1, backgroundColor: colors.divider },
+  rowMain: { fontFamily: fontFamily.bodySemiBold, fontSize: 15, color: colors.text, flexShrink: 1 },
+  rowSub: { fontFamily: fontFamily.body, fontSize: 13, lineHeight: 18, color: colors.textSecondary },
   roundNumber: {
     width: 28,
     height: 28,
@@ -881,22 +959,45 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 28,
     overflow: 'hidden',
-    backgroundColor: colors.secondary,
-    fontFamily: fontFamily.bodySemiBold,
-    fontSize: fontSize.sm,
+    backgroundColor: colors.surfaceRaised,
+    fontFamily: fontFamily.displayBold,
+    fontSize: 15,
     color: colors.text,
   },
-  roundName: { fontFamily: fontFamily.bodySemiBold, fontSize: fontSize.base, color: colors.text },
 
-  // Documents
-  docRow: {
+  // Registration card
+  regCard: {
+    borderRadius: 22,
+    padding: 18,
+    gap: spacing['4'],
+    borderWidth: 1,
+    borderColor: registrationCard.ring,
+  },
+  regTop: { flexDirection: 'row', alignItems: 'center', gap: spacing['3'] },
+  regDetail: { fontFamily: fontFamily.bodyMedium, fontSize: 13, color: colors.textSecondary },
+  statusLine: { flexDirection: 'row', alignItems: 'center', gap: spacing['2'] },
+  statusText: { flexShrink: 1, fontFamily: fontFamily.bodyBold, fontSize: 15 },
+  body: { fontFamily: fontFamily.body, fontSize: 14, lineHeight: 20, color: colors.textSecondary },
+  cardDanger: { fontFamily: fontFamily.bodyMedium, fontSize: 14, lineHeight: 20, color: colors.danger },
+  halves: { flexDirection: 'row', gap: spacing['3'] },
+  textButton: { minHeight: minTouchTarget, justifyContent: 'center', alignSelf: 'center' },
+  dangerText: { fontFamily: fontFamily.bodySemiBold, fontSize: 14, color: colors.danger },
+  linkText: { fontFamily: fontFamily.bodySemiBold, fontSize: 14, color: colors.accentText },
+  cardFooter: { borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: spacing['4'], gap: spacing['2'] },
+  footerTitle: { fontFamily: fontFamily.bodyBold, fontSize: 15, color: colors.text },
+
+  // Team
+  teamName: { fontFamily: fontFamily.displayBold, fontSize: 24, lineHeight: 26, color: colors.text },
+  codeBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing['3'],
-    backgroundColor: colors.card,
-    borderColor: colors.cardBorder,
-    borderWidth: 1,
-    borderRadius: radius.card,
-    padding: spacing['4'],
+    backgroundColor: colors.inkVeil,
+    borderRadius: radius.tile,
+    padding: spacing['3'],
   },
+  // Letter spacing here is for reading a code aloud, not a label style.
+  code: { fontFamily: fontFamily.display, fontSize: 28, lineHeight: 30, letterSpacing: 3, color: colors.text },
+  member: { flexDirection: 'row', alignItems: 'center', gap: spacing['2'], minHeight: minTouchTarget },
+  memberDivided: { borderBottomWidth: 1, borderBottomColor: colors.divider },
 });

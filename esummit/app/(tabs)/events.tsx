@@ -1,26 +1,29 @@
 /**
  * Events — /events (mobile-app-guide.md §5.1)
- *   Header (from TabScreen), "Events" title, search (name / venue)
- *   When: All · Day 1 · Day 2 · Other dates · Coming soon (date TBA)
- *   Show: All · Registered · Open (registration open)
- *   2-column grid of square EventCards → /event/[slug]
+ *   Title bar ("Events" + logo), filled search (name / venue)
+ *   When: date tiles All / 16 Day 1 / 17 Day 2 / Other dates / Soon (date TBA)
+ *   Count on the left; Show on the right as underline tabs: All / Registered / Open
+ *   2-column grid of poster EventCards (gutter 12) → /event/[slug]
  *   Events come from GET /events (all pages), in the server's date order.
  *   Skeleton grid while loading, empty / error states, pull-to-refresh.
  */
 
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CalendarX2, Search, SearchX, X } from 'lucide-react-native';
 import {
-  Chip,
+  DateTiles,
   EmptyState,
   ErrorState,
   EventCard,
   EventGridSkeleton,
   Input,
-  SegmentedTabs,
+  SlideSwitch,
   TabScreen,
-  type SegmentOption,
+  TitleBar,
+  UnderlineTabs,
+  type DateTileOption,
+  type UnderlineTabOption,
 } from '../../src/components';
 import { summit } from '../../src/data/placeholder';
 import { useEventsQuery } from '../../src/data/queries';
@@ -29,7 +32,7 @@ import { errorMessage } from '../../src/lib/errors';
 import { formatDayMonth } from '../../src/lib/format';
 import { usePullToRefresh } from '../../src/lib/usePullToRefresh';
 import { selectIsLoggedIn, useAuthStore } from '../../src/store/authStore';
-import { colors, fontFamily, fontSize, spacing } from '../../src/theme';
+import { colors, fontFamily, iconStroke, spacing } from '../../src/theme';
 
 type When = 'all' | 1 | 2 | 3 | 'other' | 'tba';
 type Show = 'all' | 'registered' | 'open';
@@ -51,18 +54,35 @@ export default function EventsScreen(): React.JSX.Element {
   const { data: events, isPending, isError, error, refetch } = useEventsQuery();
   const { refreshing, onRefresh } = usePullToRefresh(refetch);
 
+  // Same options as before, drawn as date tiles: the day numbers come from the summit days.
   const whenOptions = useMemo(() => {
     const list = events ?? [];
-    const opts: { value: When; label: string }[] = [{ value: 'all', label: 'All' }];
+    const opts: DateTileOption<When>[] = [
+      {
+        value: 'all',
+        big: 'All',
+        small: events ? `${list.length} ${list.length === 1 ? 'event' : 'events'}` : undefined,
+        accessibilityLabel: 'All events',
+      },
+    ];
     summit.days.forEach((d, i) =>
-      opts.push({ value: (i + 1) as 1 | 2 | 3, label: `${d.label} · ${formatDayMonth(d.date)}` }),
+      opts.push({
+        value: (i + 1) as 1 | 2 | 3,
+        big: String(Number(d.date.slice(8, 10))),
+        small: d.label,
+        accessibilityLabel: `${d.label}, ${formatDayMonth(d.date)}`,
+      }),
     );
-    if (list.some((e) => !e.dateTba && e.day === null)) opts.push({ value: 'other', label: 'Other dates' });
-    if (list.some((e) => e.dateTba)) opts.push({ value: 'tba', label: 'Coming soon' });
+    if (list.some((e) => !e.dateTba && e.day === null)) {
+      opts.push({ value: 'other', big: 'Other', small: 'dates', accessibilityLabel: 'Other dates' });
+    }
+    if (list.some((e) => e.dateTba)) {
+      opts.push({ value: 'tba', big: 'Soon', small: 'to open', accessibilityLabel: 'Coming soon' });
+    }
     return opts;
   }, [events]);
 
-  const showOptions: SegmentOption<Show>[] = signedIn
+  const showOptions: UnderlineTabOption<Show>[] = signedIn
     ? [
         { value: 'all', label: 'All' },
         { value: 'registered', label: 'Registered' },
@@ -70,7 +90,7 @@ export default function EventsScreen(): React.JSX.Element {
       ]
     : [
         { value: 'all', label: 'All' },
-        { value: 'open', label: 'Open for registration' },
+        { value: 'open', label: 'Open' },
       ];
 
   const trimmed = query.trim();
@@ -82,6 +102,8 @@ export default function EventsScreen(): React.JSX.Element {
       .filter((e) => !q || e.name.toLowerCase().includes(q) || e.venue.toLowerCase().includes(q));
   }, [events, when, show, trimmed]);
 
+  // Filter changes slide the grid in; loading → loaded fades it in (search typing doesn't animate).
+  const loadState = isPending ? 'loading' : isError ? 'error' : 'ready';
   let body: React.ReactNode;
   if (isPending) {
     body = <EventGridSkeleton count={6} />;
@@ -128,12 +150,14 @@ export default function EventsScreen(): React.JSX.Element {
   }
 
   return (
-    <TabScreen contentStyle={styles.content} refreshing={refreshing} onRefresh={onRefresh}>
-      <Text style={styles.title} accessibilityRole="header">
-        Events
-      </Text>
-
+    <TabScreen
+      header={<TitleBar title="Events" />}
+      contentStyle={styles.content}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+    >
       <Input
+        filled
         value={query}
         onChangeText={setQuery}
         placeholder="Search events or venues"
@@ -141,48 +165,55 @@ export default function EventsScreen(): React.JSX.Element {
         returnKeyType="search"
         autoCorrect={false}
         autoCapitalize="none"
-        leftIcon={<Search size={18} color={colors.textMuted} strokeWidth={2} />}
+        leftIcon={<Search size={18} color={colors.textTertiary} strokeWidth={iconStroke} />}
         rightIcon={
           query ? (
             <Pressable
               onPress={() => setQuery('')}
               accessibilityRole="button"
               accessibilityLabel="Clear search"
-              hitSlop={12}
+              hitSlop={13}
             >
-              <X size={18} color={colors.textMuted} strokeWidth={2} />
+              <X size={18} color={colors.textTertiary} strokeWidth={iconStroke} />
             </Pressable>
           ) : undefined
         }
       />
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}
-        style={styles.chipsScroller}
+      <DateTiles options={whenOptions} value={when} onChange={setWhen} />
+
+      <View style={styles.countRow}>
+        <Text style={styles.count}>
+          {isPending ? ' ' : `${list.length} ${list.length === 1 ? 'event' : 'events'}`}
+        </Text>
+        <UnderlineTabs
+          options={showOptions}
+          value={showOptions.some((o) => o.value === show) ? show : 'all'}
+          onChange={setShow}
+        />
+      </View>
+
+      <SlideSwitch
+        switchKey={`${loadState}:${when}:${show}`}
+        index={whenOptions.findIndex((o) => o.value === when) * 10 + showOptions.findIndex((o) => o.value === show)}
       >
-        {whenOptions.map((o) => (
-          <Chip key={String(o.value)} label={o.label} selected={when === o.value} onPress={() => setWhen(o.value)} />
-        ))}
-      </ScrollView>
-
-      <SegmentedTabs
-        options={showOptions}
-        value={showOptions.some((o) => o.value === show) ? show : 'all'}
-        onChange={setShow}
-      />
-
-      {body}
+        {body}
+      </SlideSwitch>
     </TabScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing['4'] },
-  title: { fontFamily: fontFamily.heading, fontSize: fontSize['3xl'], color: colors.text },
-  chipsScroller: { marginHorizontal: -spacing['5'] },
-  chips: { gap: spacing['2'], paddingHorizontal: spacing['5'] },
+  content: { gap: spacing['2'] },
+  countRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
+    marginBottom: spacing['3'],
+  },
+  count: { fontFamily: fontFamily.bodyMedium, fontSize: 13.5, color: colors.textSecondary },
   // 12px gutter: 6px padding per cell, cancelled at the outer edges.
   grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -GUTTER / 2 },
   cell: { width: '50%', padding: GUTTER / 2 },

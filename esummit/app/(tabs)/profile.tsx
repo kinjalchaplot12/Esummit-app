@@ -1,66 +1,74 @@
 /**
- * Profile — /profile
+ * Profile — /profile (ui-redesign-v2-spec.md §5 "Profile")
  *   Title bar: "Profile" left, logo right (replaces the usual Header)
- *   User card: Lavender initials avatar, name, institute, primary pass badge, white QR button → Passes
- *   Stats: Registered · Saved
- *   Menu: My registered events, Saved events, Notifications, Help & FAQ
- *         + "Scan passes" → /scanner for volunteers / admins
- *   Outlined danger "Log out" → clears the auth store → Login
+ *   Attendee badge: gradient band with a lanyard slot + role, lavender squircle avatar,
+ *     "Show my pass" → Passes, name, institute, primary pass chip,
+ *     inline stats "N registered | N saved" (each opens that my-events list)
+ *   List 1: Edit profile, My registered events, Saved events, + Scan passes (admins)
+ *   List 2: Notifications, Emergency contacts, Log out (clears the auth store → Login)
  *
- * Guests see a short prompt to log in instead.
+ * Guests see a card asking them to log in instead.
  */
 
 import React, { useEffect } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import {
   Bell,
   Bookmark,
   CalendarCheck,
   ChevronRight,
-  CircleHelp,
+  Siren,
   LogOut,
   QrCode,
   ScanLine,
+  User,
   UserPen,
   type LucideIcon,
 } from 'lucide-react-native';
-import { Badge, Button, LogoBox, PressableScale, TabScreen } from '../../src/components';
+import { Jaali, PressableScale, TabScreen, TactileButton, TitleBar } from '../../src/components';
 import { useEventsQuery, useMyPassesQuery } from '../../src/data/queries';
 import { initials } from '../../src/lib/format';
+import type { Role } from '../../src/lib/schemas';
 import { selectHasScanner, selectUser, useAuthStore } from '../../src/store/authStore';
 import { useBookmarkStore } from '../../src/store/bookmarkStore';
 import {
   colors,
   fontFamily,
-  fontSize,
+  iconStroke,
   minTouchTarget,
+  palette,
   radius,
-  screenPadding,
   spacing,
+  ticket,
+  typography,
 } from '../../src/theme';
 
 const comingSoon = (what: string) => () => Alert.alert(what, 'Coming soon.');
+
+const ROLE_LABEL: Record<Role, string> = { STUDENT: 'Attendee', EDITOR: 'Editor', ADMIN: 'Admin' };
+
+const BAND = 84;
+const AVATAR = 76;
+const RING = 4;
 
 export default function ProfileScreen(): React.JSX.Element {
   const user = useAuthStore(selectUser);
 
   return (
-    <TabScreen header={<TitleBar />} contentStyle={styles.content}>
+    <TabScreen header={<TitleBar title="Profile" />} contentStyle={styles.content}>
       {user ? <SignedIn /> : <Guest />}
     </TabScreen>
   );
 }
 
-function TitleBar() {
-  return (
-    <View style={styles.titleBar}>
-      <Text style={styles.title} accessibilityRole="header">
-        Profile
-      </Text>
-      <LogoBox />
-    </View>
-  );
+interface MenuItem {
+  icon: LucideIcon;
+  label: string;
+  onPress: () => void;
+  value?: string;
+  danger?: boolean;
 }
 
 function SignedIn() {
@@ -83,214 +91,230 @@ function SignedIn() {
   if (!user) return null;
 
   const subline = user.instituteName || user.email;
+  const openRegistered = () => router.push({ pathname: '/my-events', params: { list: 'registered' } });
+  const openSaved = () => router.push({ pathname: '/my-events', params: { list: 'saved' } });
 
   const onLogout = async () => {
     await logout();
     router.replace('/(auth)/login');
   };
 
-  const menu: { icon: LucideIcon; label: string; onPress: () => void }[] = [
+  const mine: MenuItem[] = [
     {
       icon: UserPen,
       label: user.onboardingCompleted ? 'Edit profile' : 'Complete your profile',
       onPress: () => router.push('/complete-profile'),
     },
-    { icon: CalendarCheck, label: 'My registered events', onPress: () => router.push({ pathname: '/my-events', params: { list: 'registered' } }) },
-    { icon: Bookmark, label: 'Saved events', onPress: () => router.push({ pathname: '/my-events', params: { list: 'saved' } }) },
-    { icon: Bell, label: 'Notifications', onPress: comingSoon('Notifications') },
-    { icon: CircleHelp, label: 'Help & FAQ', onPress: () => router.push('/help') },
+    { icon: CalendarCheck, label: 'My registered events', onPress: openRegistered },
+    { icon: Bookmark, label: 'Saved events', onPress: openSaved },
   ];
   if (hasScanner) {
-    menu.push({ icon: ScanLine, label: 'Scan passes', onPress: () => router.push('/scanner') });
+    mine.push({ icon: ScanLine, label: 'Scan passes', onPress: () => router.push('/scanner') });
   }
+  const more: MenuItem[] = [
+    { icon: Bell, label: 'Notifications', onPress: comingSoon('Notifications') },
+    { icon: Siren, label: 'Emergency contacts', onPress: () => router.push('/help') },
+    { icon: LogOut, label: 'Log out', onPress: () => void onLogout(), danger: true },
+  ];
 
   return (
     <>
-      <View style={styles.userCard}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initials(user.name) || '?'}</Text>
+      <View style={styles.badge}>
+        <LinearGradient
+          colors={[palette.violet, palette.indigo]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.band}
+        >
+          <Jaali opacity={0.1} />
+          <View style={styles.slot} />
+          <Text style={styles.role}>{ROLE_LABEL[user.role]}</Text>
+        </LinearGradient>
+
+        <View style={styles.avatarRow}>
+          <View style={styles.avatarRing}>
+            <View style={styles.avatar}>
+              <Text maxFontSizeMultiplier={1.3} style={styles.avatarText}>{initials(user.name) || '?'}</Text>
+            </View>
+          </View>
+          <TactileButton
+            label="Show my pass"
+            onPress={() => router.push('/(tabs)/passes')}
+            leftIcon={<QrCode size={18} color={colors.text} strokeWidth={iconStroke} />}
+            accessibilityLabel={pass ? 'Show my pass QR code' : 'Get a pass'}
+            style={styles.passButton}
+          />
         </View>
-        <View style={styles.userText}>
-          <Text style={styles.name} numberOfLines={1}>
+
+        <View style={styles.identity}>
+          <Text maxFontSizeMultiplier={1.3} style={styles.name} numberOfLines={2}>
             {user.name}
           </Text>
-          <Text style={styles.muted} numberOfLines={1}>
+          <Text style={styles.institute} numberOfLines={1}>
             {subline}
           </Text>
-          <Badge label={pass ? pass.tierName : 'No pass yet'} tone={pass ? 'primary' : 'neutral'} style={styles.passBadge} />
+          {pass ? (
+            <View style={styles.passChip}>
+              <Text style={styles.passChipText} numberOfLines={1}>
+                {pass.tierName}
+              </Text>
+            </View>
+          ) : null}
         </View>
-        <PressableScale
-          onPress={() => router.push('/(tabs)/passes')}
-          accessibilityRole="button"
-          accessibilityLabel={pass ? 'Show my pass QR code' : 'Get a pass'}
-          style={styles.qrButton}
-        >
-          <QrCode size={22} color={colors.onWhite} strokeWidth={2} />
-        </PressableScale>
+
+        <View style={styles.stats}>
+          <Stat value={registeredCount} label="registered" onPress={openRegistered} />
+          <View style={styles.statDivider} />
+          <Stat value={savedCount} label="saved" onPress={openSaved} />
+        </View>
       </View>
 
-      <View style={styles.stats}>
-        <Stat value={registeredCount} label="Registered" />
-        <Stat value={savedCount} label="Saved" />
-      </View>
-
-      <View style={styles.menu}>
-        {menu.map((item, i) => (
-          <MenuRow key={item.label} {...item} last={i === menu.length - 1} />
-        ))}
-      </View>
-
-      <Button
-        label="Log out"
-        variant="outline"
-        onPress={() => void onLogout()}
-        leftIcon={<LogOut size={18} color={colors.danger} strokeWidth={2} />}
-        fullWidth
-        style={styles.logout}
-        labelColor={colors.danger}
-      />
+      <MenuList items={mine} />
+      <MenuList items={more} />
     </>
   );
 }
 
-function Stat({ value, label }: { value: number; label: string }) {
+function Stat({ value, label, onPress }: { value: number; label: string; onPress: () => void }) {
   return (
-    <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${value} ${label}. Show the list`}
+      style={({ pressed }) => [styles.stat, pressed && styles.pressed]}
+    >
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
-    </View>
+    </Pressable>
   );
 }
 
-function MenuRow({
-  icon: Icon,
-  label,
-  onPress,
-  last,
-}: {
-  icon: LucideIcon;
-  label: string;
-  onPress: () => void;
-  last: boolean;
-}) {
+/** Row padding + icon + gap: dividers start under the label. */
+const INSET = 16 + 20 + 14;
+
+function MenuList({ items }: { items: MenuItem[] }) {
   return (
-    <PressableScale
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={[styles.row, !last && styles.rowDivider]}
-    >
-      <View style={styles.rowIcon}>
-        <Icon size={18} color={colors.accent} strokeWidth={2} />
-      </View>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />
-    </PressableScale>
+    <View style={styles.list}>
+      {items.map(({ icon: Icon, label, onPress, value, danger }, i) => (
+        <PressableScale
+          key={label}
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={value ? `${label}, ${value}` : label}
+          style={styles.row}
+        >
+          {i < items.length - 1 ? <View pointerEvents="none" style={styles.divider} /> : null}
+          <Icon size={20} color={danger ? colors.danger : colors.accent} strokeWidth={iconStroke} />
+          <Text style={[styles.rowLabel, danger && styles.danger]}>{label}</Text>
+          {value ? <Text style={styles.rowValue}>{value}</Text> : null}
+          {danger ? null : <ChevronRight size={18} color={colors.chevron} strokeWidth={iconStroke} />}
+        </PressableScale>
+      ))}
+    </View>
   );
 }
 
 function Guest() {
   return (
     <View style={styles.guestCard}>
-      <Text style={styles.name}>You are browsing as a guest</Text>
-      <Text style={styles.muted}>Log in to register for events and see your pass.</Text>
-      <Button label="Login" onPress={() => router.push('/(auth)/login')} fullWidth style={styles.cta} />
+      <User size={36} color={colors.accent} strokeWidth={iconStroke} />
+      <Text maxFontSizeMultiplier={1.3} style={styles.guestTitle}>You're not logged in</Text>
+      <Text style={styles.institute}>Log in to register for events and see your pass.</Text>
+      <TactileButton label="Log in" size="lg" fullWidth onPress={() => router.push('/(auth)/login')} style={styles.guestCta} />
+      <Pressable
+        onPress={() => router.push({ pathname: '/(auth)/login', params: { mode: 'signup' } })}
+        accessibilityRole="link"
+        style={styles.textLink}
+      >
+        <Text style={styles.textLinkLabel}>Create an account</Text>
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   content: { gap: spacing['4'] },
-  titleBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: screenPadding,
-    paddingTop: spacing['2'],
-    paddingBottom: spacing['4'],
-    minHeight: minTouchTarget,
-  },
-  title: { fontFamily: fontFamily.heading, fontSize: fontSize['3xl'], color: colors.text },
 
-  userCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing['4'],
-    backgroundColor: colors.card,
-    borderColor: colors.cardBorder,
-    borderWidth: 1,
-    borderRadius: radius.card,
-    padding: spacing['4'],
+  // Badge
+  badge: { backgroundColor: colors.surface, borderRadius: radius.cardLg, overflow: 'hidden' },
+  band: { height: BAND, alignItems: 'center', overflow: 'hidden' },
+  slot: {
+    marginTop: 12,
+    width: 44,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.background,
+    opacity: 0.7,
   },
+  role: {
+    position: 'absolute',
+    right: 16,
+    bottom: 10,
+    fontFamily: fontFamily.bodySemiBold,
+    fontSize: 12,
+    color: ticket.summit,
+  },
+  // The avatar sits half on the band; the button lines up with the band's bottom edge.
+  avatarRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20 - RING,
+    paddingRight: 16,
+    marginTop: -(AVATAR / 2 + RING),
+    zIndex: 1,
+  },
+  /** 48px button centred on the band's bottom edge. */
+  passButton: { marginTop: AVATAR / 2 + RING - 24 },
+  avatarRing: { padding: RING, borderRadius: 24 + RING, backgroundColor: colors.surface },
   avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: AVATAR,
+    height: AVATAR,
+    borderRadius: 24,
     backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontFamily: fontFamily.heading, fontSize: fontSize.xl, color: colors.onAccent },
-  userText: { flex: 1, gap: 2 },
-  name: { fontFamily: fontFamily.headingSemiBold, fontSize: fontSize.lg, color: colors.text },
-  muted: { fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.textMuted },
-  passBadge: { marginTop: spacing['2'] },
-  qrButton: {
-    width: minTouchTarget,
-    height: minTouchTarget,
-    borderRadius: radius.md,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
+  avatarText: { fontFamily: fontFamily.display, fontSize: 30, color: colors.onAccent },
+  identity: { paddingHorizontal: 20, paddingTop: spacing['3'], gap: 2 },
+  name: { ...typography.screenTitle, fontSize: 30, lineHeight: 30, color: colors.text },
+  institute: { fontFamily: fontFamily.body, fontSize: 14, lineHeight: 20, color: colors.textSecondary },
+  passChip: {
+    alignSelf: 'flex-start',
+    marginTop: spacing['2'],
+    borderRadius: radius.chip,
+    backgroundColor: colors.surfaceRaised,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
   },
-
-  stats: { flexDirection: 'row', gap: spacing['3'] },
-  stat: {
-    flex: 1,
-    alignItems: 'center',
-    backgroundColor: colors.card,
-    borderColor: colors.cardBorder,
-    borderWidth: 1,
-    borderRadius: radius.card,
-    paddingVertical: spacing['4'],
-    gap: 2,
-  },
-  statValue: { fontFamily: fontFamily.heading, fontSize: fontSize['2xl'], color: colors.text },
-  statLabel: { fontFamily: fontFamily.body, fontSize: fontSize.xs, color: colors.textMuted },
-
-  menu: {
-    backgroundColor: colors.card,
-    borderColor: colors.cardBorder,
-    borderWidth: 1,
-    borderRadius: radius.card,
-    paddingHorizontal: spacing['4'],
-  },
-  row: {
+  passChipText: { fontFamily: fontFamily.bodySemiBold, fontSize: 12, color: colors.accent },
+  stats: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing['3'],
-    minHeight: 60,
+    marginTop: spacing['4'],
+    marginHorizontal: 20,
+    paddingVertical: spacing['2'],
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
   },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: colors.cardBorder },
-  rowIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.md,
-    backgroundColor: colors.accentTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rowLabel: { flex: 1, fontFamily: fontFamily.bodyMedium, fontSize: fontSize.base, color: colors.text },
+  stat: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 6, minHeight: minTouchTarget, paddingTop: 10 },
+  statDivider: { width: 1, height: 24, backgroundColor: colors.divider, marginRight: 16 },
+  statValue: { fontFamily: fontFamily.displayBold, fontSize: 22, color: colors.text },
+  statLabel: { fontFamily: fontFamily.bodyMedium, fontSize: 13, color: colors.textSecondary },
+  pressed: { opacity: 0.7 },
 
-  logout: { borderColor: colors.danger, marginTop: spacing['2'] },
+  // Lists
+  list: { backgroundColor: colors.surface, borderRadius: radius.list, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, paddingHorizontal: 16 },
+  divider: { position: 'absolute', left: INSET, right: 0, bottom: 0, height: 1, backgroundColor: colors.divider },
+  rowLabel: { flex: 1, fontFamily: fontFamily.bodySemiBold, fontSize: 15, color: colors.text },
+  rowValue: { fontFamily: fontFamily.body, fontSize: 14, color: colors.textSecondary },
+  danger: { color: colors.danger },
 
-  guestCard: {
-    backgroundColor: colors.card,
-    borderColor: colors.cardBorder,
-    borderWidth: 1,
-    borderRadius: radius.card,
-    padding: spacing['5'],
-    gap: spacing['1'],
-  },
-  cta: { marginTop: spacing['4'] },
+  // Guest
+  guestCard: { backgroundColor: colors.surface, borderRadius: radius.cardLg, padding: 20, gap: spacing['2'] },
+  guestTitle: { ...typography.sectionTitle, color: colors.text, marginTop: spacing['2'] },
+  guestCta: { marginTop: spacing['3'] },
+  textLink: { minHeight: minTouchTarget, alignItems: 'center', justifyContent: 'center' },
+  textLinkLabel: { fontFamily: fontFamily.bodySemiBold, fontSize: 14, color: colors.accentText },
 });

@@ -1,17 +1,32 @@
 /**
- * VenueCard — one campus place on the Map tab: name, category, optional description.
+ * Campus places (Map tab): links into Google Maps, category labels and icons,
+ * and VenueRow — one row of the places list: the category icon (or the place's
+ * photo), the name, the description (else the category), and a directions button.
  *
- * Tapping it opens the phone's Google Maps on the place's coordinates, like a
- * shared location in WhatsApp. No map SDK or API key is needed. "Directions"
- * opens Google Maps with a route to the place (app-data-guide.md §6).
+ * Tapping a row opens the phone's Google Maps on the place's coordinates, like a
+ * shared location in WhatsApp. No map SDK or API key is needed. The Navigation
+ * button opens Google Maps with a route to the place (app-data-guide.md §6).
  */
 
 import React from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
-import { MapPin, Navigation } from 'lucide-react-native';
-import { Button, PressableScale } from '../../components';
+import { Image, Linking, StyleSheet, Text, View } from 'react-native';
+import {
+  Banknote,
+  BedDouble,
+  Cross,
+  DoorOpen,
+  Landmark,
+  LifeBuoy,
+  MapPin,
+  Navigation,
+  SquareParking,
+  Toilet,
+  UtensilsCrossed,
+  type LucideIcon,
+} from 'lucide-react-native';
+import { IconButton, PressableScale } from '../../components';
 import type { CampusLocation, LocationCategory } from '../../lib/schemas';
-import { colors, fontFamily, fontSize, minTouchTarget, radius, spacing } from '../../theme';
+import { colors, fontFamily, iconStroke, radius } from '../../theme';
 
 /** Shows a pin at the place. Opens the Google Maps app if installed, otherwise the browser. */
 export function locationUrl(place: CampusLocation): string {
@@ -36,65 +51,87 @@ export const CATEGORY_LABEL: Record<LocationCategory, string> = {
   OTHER: 'Other',
 };
 
+export const CATEGORY_ICON: Record<LocationCategory, LucideIcon> = {
+  VENUE: Landmark,
+  FOOD: UtensilsCrossed,
+  HELP_DESK: LifeBuoy,
+  MEDICAL: Cross,
+  HOSTEL: BedDouble,
+  PARKING: SquareParking,
+  WASHROOM: Toilet,
+  ATM: Banknote,
+  GATE: DoorOpen,
+  OTHER: MapPin,
+};
+
 const open = (url: string) => {
   Linking.openURL(url).catch(() => undefined);
 };
 
-export function VenueCard({ place }: { place: CampusLocation }) {
+const PHOTO = 40;
+/** Row padding + icon + gap: the divider starts under the text. */
+const DIVIDER_INSET = 16 + 20 + 14;
+
+/** Memoised: the list re-renders on every search keystroke. */
+export const VenueRow = React.memo(function VenueRow({ place, last }: { place: CampusLocation; last: boolean }) {
+  const Icon = CATEGORY_ICON[place.category];
   const category = CATEGORY_LABEL[place.category];
 
   return (
     <PressableScale
       onPress={() => open(locationUrl(place))}
       accessibilityRole="button"
-      accessibilityLabel={`${place.name}, ${category}. Open in Google Maps`}
-      style={styles.card}
+      accessibilityLabel={`${place.name}, ${category}${place.description ? `, ${place.description}` : ''}. Open in Google Maps`}
+      style={styles.row}
     >
-      <View style={styles.icon}>
-        <MapPin size={20} color={colors.onPrimary} strokeWidth={2} />
-      </View>
+      {!last ? <View pointerEvents="none" style={styles.divider} /> : null}
+      {place.imageUrl ? (
+        <Image source={{ uri: place.imageUrl }} style={styles.photo} resizeMode="cover" />
+      ) : (
+        <Icon size={20} color={colors.accent} strokeWidth={iconStroke} />
+      )}
       <View style={styles.text}>
-        <Text style={styles.name} numberOfLines={2}>
+        <Text style={styles.name} numberOfLines={1}>
           {place.name}
         </Text>
-        <Text style={styles.subtitle} numberOfLines={2}>
-          {place.description ? `${category} · ${place.description}` : category}
+        <Text style={styles.description} numberOfLines={1}>
+          {place.description ?? category}
         </Text>
-        <Text style={styles.hint}>Tap to open in Maps</Text>
       </View>
-      <Button
-        label="Directions"
-        size="sm"
+      <IconButton
+        icon={Navigation}
         onPress={() => open(directionsUrl(place))}
         accessibilityLabel={`Directions to ${place.name} in Google Maps`}
-        leftIcon={<Navigation size={16} color={colors.onPrimary} strokeWidth={2} />}
       />
     </PressableScale>
   );
-}
+});
 
 const styles = StyleSheet.create({
-  card: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing['3'],
-    minHeight: minTouchTarget,
-    backgroundColor: colors.card,
-    borderColor: colors.cardBorder,
-    borderWidth: 1,
-    borderRadius: radius.cardLg,
-    padding: spacing['4'],
+    gap: 14,
+    minHeight: 68,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
   },
-  icon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+  divider: {
+    position: 'absolute',
+    left: DIVIDER_INSET,
+    right: 0,
+    bottom: 0,
+    height: 1,
+    backgroundColor: colors.divider,
   },
-  text: { flex: 1 },
-  name: { fontFamily: fontFamily.heading, fontSize: fontSize.lg, color: colors.text },
-  subtitle: { fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.textMuted, marginTop: 2 },
-  hint: { fontFamily: fontFamily.body, fontSize: fontSize.xs, color: colors.accent, marginTop: 4 },
+  /** A photo, when the place has one, takes the icon's spot. */
+  photo: { width: PHOTO, height: PHOTO, borderRadius: radius.md, marginVertical: -10 },
+  text: { flex: 1, gap: 2 },
+  name: { fontFamily: fontFamily.bodySemiBold, fontSize: 15, color: colors.text },
+  description: {
+    fontFamily: fontFamily.body,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textSecondary,
+  },
 });

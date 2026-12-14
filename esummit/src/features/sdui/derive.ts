@@ -4,10 +4,14 @@
  * There is no layout endpoint (and the backend must not change), so the
  * "server-driven" part comes from data the server already controls
  * (mobile-app-guide.md §2):
+ * Order: stage (welcome + countdown) → complete-profile banner → up next →
+ * investors → speakers → sponsors → vote for creators → events.
+ *   - Stage                    → its countdown bar hides once the summit starts (countdownVisible)
  *   - Complete-profile banner  → GET /users/me  onboardingCompleted: false
- *   - Countdown                → hidden once the summit starts
+ *   - Up next for you          → registered events + speaker sessions (hides when empty)
  *   - Investors, Speakers, Sponsors → GET /investors, /speakers, /sponsors (hidden when empty)
  *   - Vote for creators card   → GET /influencers/categories  voting: OPEN (voteUrl)
+ *   - Events                   → two poster cards (live / next) + See all (hidden when none left)
  * Everything goes through HomeLayoutSchema, so link safety and length rules
  * still apply to server-provided values. Pure: unit-tested with fixed inputs.
  */
@@ -23,6 +27,11 @@ export interface HomeInputs {
   onboardingCompleted: boolean | null;
   events?: AppEvent[];
   influencer?: InfluencerOverview;
+}
+
+/** The stage's countdown bar shows until midnight India time on day 1. */
+export function countdownVisible(now: Date): boolean {
+  return now.getTime() < istInstant(summit.startDate).getTime();
 }
 
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
@@ -41,14 +50,9 @@ export function buildHomeLayout(input: HomeInputs): HomeLayout {
     });
   }
 
-  sections.push({
-    id: 'countdown',
-    type: 'countdown',
-    visibleUntil: istInstant(summit.startDate).toISOString(),
-  });
-
-  // After "Summit starts in": investors, speakers, sponsors (each hides itself when empty).
+  // Each of these hides itself when it has nothing to show.
   sections.push(
+    { id: 'up-next', type: 'upNext' },
     { id: 'investors', type: 'investors' },
     { id: 'speakers', type: 'speakers' },
     { id: 'sponsors', type: 'sponsors' },
@@ -65,7 +69,7 @@ export function buildHomeLayout(input: HomeInputs): HomeLayout {
     });
   }
 
-  sections.push({ id: 'happening-now', type: 'happeningNow' });
+  sections.push({ id: 'events', type: 'events' });
 
   // Same parser a server layout would go through: unsafe links etc. are dropped.
   return HomeLayoutSchema.parse({ version: 1, sections });

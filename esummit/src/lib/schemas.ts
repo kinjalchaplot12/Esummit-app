@@ -478,6 +478,11 @@ export const PersonSchema = z.object({
   photoUrl: z.string().nullish().transform((v) => v ?? null),
   linkedinUrl: z.string().nullish().transform((v) => v ?? null),
   isPast: z.boolean().default(false),
+  /**
+   * Which E-Summit a past person was at. The API doesn't send it yet; the Home
+   * year chip appears by itself once it does (ui-redesign-v2-spec.md §5).
+   */
+  year: z.number().int().nullish().transform((v) => v ?? null),
 });
 export type Person = z.infer<typeof PersonSchema>;
 

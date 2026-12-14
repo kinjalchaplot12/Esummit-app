@@ -1,12 +1,14 @@
 /**
- * Chip — selectable filter pill (category filters, venue types).
- *   tone="primary"  selected = Rebecca Purple fill, white text (default)
- *   tone="white"    selected = white fill, dark text (Speakers filters)
+ * Chip — selectable pill (profession choice on the profile form).
+ * Radius 10, sentence case: aubergine with textSecondary when off,
+ * tactile purple with snow text when selected.
  */
 
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { colors, fontFamily, fontSize, minTouchTarget, radius, spacing } from '../theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { colors, fontFamily, minTouchTarget, radius, spacing, tactile } from '../theme';
 import { PressableScale } from './PressableScale';
 
 interface ChipProps {
@@ -14,23 +16,25 @@ interface ChipProps {
   selected?: boolean;
   onPress: () => void;
   icon?: React.ReactNode;
-  tone?: 'primary' | 'white';
 }
 
-export function Chip({ label, selected = false, onPress, icon, tone = 'primary' }: ChipProps) {
-  const selectedFg = tone === 'white' ? colors.onWhite : colors.onPrimary;
+export function Chip({ label, selected = false, onPress, icon }: ChipProps) {
   return (
     <PressableScale
       onPress={onPress}
+      scaleTo={0.97}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      hitSlop={{ top: 3, bottom: 3 }}
-      style={[styles.chip, selected && (tone === 'white' ? styles.selectedWhite : styles.selected)]}
+      hitSlop={{ top: 4, bottom: 4 }}
+      style={styles.chip}
     >
+      {selected ? (
+        <Animated.View entering={FadeIn.duration(180)} pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <LinearGradient colors={tactile.gradient} locations={tactile.locations} style={StyleSheet.absoluteFill} />
+        </Animated.View>
+      ) : null}
       {icon}
-      <Text style={[styles.label, { color: selected ? selectedFg : colors.textMuted }]}>
-        {label}
-      </Text>
+      <Text style={[styles.label, { color: selected ? colors.text : colors.textSecondary }]}>{label}</Text>
     </PressableScale>
   );
 }
@@ -40,14 +44,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing['1'],
-    height: minTouchTarget - 6, // + 3px hitSlop each side = 44
-    paddingHorizontal: spacing['4'],
-    borderRadius: radius.pill,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
+    height: minTouchTarget - 8, // + 4px hitSlop each side = 44
+    paddingHorizontal: 14,
+    borderRadius: radius.chip,
+    backgroundColor: colors.surfaceRaised,
+    overflow: 'hidden',
   },
-  selected: { backgroundColor: colors.primary, borderColor: colors.primary },
-  selectedWhite: { backgroundColor: colors.white, borderColor: colors.white },
-  label: { fontFamily: fontFamily.bodyMedium, fontSize: fontSize.sm },
+  label: { fontFamily: fontFamily.bodySemiBold, fontSize: 14 },
 });

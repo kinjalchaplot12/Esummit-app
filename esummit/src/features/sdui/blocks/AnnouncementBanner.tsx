@@ -6,7 +6,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react-native';
-import { colors, fontFamily, fontSize, lineHeight, minTouchTarget, radius, spacing } from '../../../theme';
+import { SoftButton } from '../../../components';
+import { colors, fontFamily, fontSize, iconStroke, lineHeight, minTouchTarget, radius, spacing } from '../../../theme';
 import { openAction } from '../openAction';
 import type { BannerSection } from '../schema';
 
@@ -27,20 +28,13 @@ export function AnnouncementBanner({ section, onDismiss }: Props): React.JSX.Ele
   const { action } = section;
 
   return (
-    <View style={[styles.card, { borderColor: color }]} accessibilityRole="alert">
-      <Icon size={20} color={color} strokeWidth={1.75} style={styles.icon} />
+    <View style={styles.card} accessibilityRole="alert">
+      <Icon size={20} color={color} strokeWidth={iconStroke} style={styles.icon} />
       <View style={styles.body}>
         <Text style={styles.title}>{section.title}</Text>
         {section.message ? <Text style={styles.message}>{section.message}</Text> : null}
         {action ? (
-          <Pressable
-            onPress={() => openAction(action.url)}
-            accessibilityRole="link"
-            hitSlop={8}
-            style={styles.actionWrap}
-          >
-            <Text style={[styles.action, { color }]}>{action.label} →</Text>
-          </Pressable>
+          <SoftButton label={action.label} onPress={() => openAction(action.url)} style={styles.actionWrap} />
         ) : null}
       </View>
       {section.dismissible ? (
@@ -50,7 +44,7 @@ export function AnnouncementBanner({ section, onDismiss }: Props): React.JSX.Ele
           accessibilityLabel="Dismiss announcement"
           style={styles.close}
         >
-          <X size={18} color={colors.textMuted} />
+          <X size={18} color={colors.textSecondary} strokeWidth={iconStroke} />
         </Pressable>
       ) : null}
     </View>
@@ -63,8 +57,7 @@ const styles = StyleSheet.create({
     gap: spacing['3'],
     padding: spacing['4'],
     borderRadius: radius.card,
-    borderWidth: 1,
-    backgroundColor: colors.card,
+    backgroundColor: colors.surface,
   },
   icon: { marginTop: 2 },
   body: { flex: 1, gap: spacing['1'] },
@@ -73,10 +66,9 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.body,
     fontSize: fontSize.sm,
     lineHeight: fontSize.sm * lineHeight.normal,
-    color: colors.textMuted,
+    color: colors.textSecondary,
   },
-  actionWrap: { alignSelf: 'flex-start', marginTop: spacing['1'] },
-  action: { fontFamily: fontFamily.bodySemiBold, fontSize: fontSize.sm },
+  actionWrap: { alignSelf: 'flex-start', marginTop: spacing['2'] },
   close: {
     width: minTouchTarget,
     height: minTouchTarget,

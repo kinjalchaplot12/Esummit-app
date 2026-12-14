@@ -1,5 +1,5 @@
 import type { AppEvent } from '../../events/model';
-import { buildHomeLayout } from '../derive';
+import { buildHomeLayout, countdownVisible } from '../derive';
 import { chooseLayout, DEFAULT_HOME_LAYOUT, resolveAction, visibleSections } from '../layout';
 import { HomeLayoutSchema, type HomeSection } from '../schema';
 
@@ -22,10 +22,12 @@ describe('HomeLayoutSchema', () => {
         { id: 'b', type: 'banner' }, // missing title
         { type: 'welcome' }, // missing id
         'garbage',
-        { id: 'c', type: 'countdown' },
+        { id: 'c', type: 'upNext' },
+        { id: 'd', type: 'countdown' }, // removed in Redesign v2: now part of the stage
+        { id: 'e', type: 'happeningNow' }, // replaced by upNext
       ],
     });
-    expect(layout.sections).toEqual([{ id: 'c', type: 'countdown' }]);
+    expect(layout.sections).toEqual([{ id: 'c', type: 'upNext' }]);
     expect(layout.version).toBe(1);
   });
 
@@ -51,7 +53,7 @@ describe('HomeLayoutSchema', () => {
     const layout = HomeLayoutSchema.parse({
       sections: [
         { id: 'dup', type: 'welcome' },
-        { id: 'dup', type: 'countdown' },
+        { id: 'dup', type: 'upNext' },
       ],
     });
     expect(layout.sections).toEqual([{ id: 'dup', type: 'welcome' }]);
@@ -61,7 +63,7 @@ describe('HomeLayoutSchema', () => {
 describe('visibleSections', () => {
   const sections: HomeSection[] = [
     { id: 'always', type: 'welcome' },
-    { id: 'later', type: 'countdown', visibleFrom: '2027-01-10T00:00:00+05:30' },
+    { id: 'later', type: 'upNext', visibleFrom: '2027-01-10T00:00:00+05:30' },
     { id: 'ended', type: 'quickLinks', visibleUntil: '2027-01-01T00:00:00Z' },
   ];
 
@@ -109,11 +111,25 @@ describe('buildHomeLayout (from API data)', () => {
   it('shows only the built-in sections for a signed-out visitor with no data', () => {
     expect(ids({ signedIn: false, onboardingCompleted: null })).toEqual([
       'welcome',
-      'countdown',
+      'up-next',
       'investors',
       'speakers',
       'sponsors',
-      'happening-now',
+      'events',
+    ]);
+  });
+
+  it('puts the complete-profile banner right after the stage, and events at the bottom', () => {
+    const influencer = { program: { voting: 'OPEN' as const, voteUrl: 'https://esummit.ecellmnit.org.in/vote', tagline: null }, categories: [{ slug: 'tech' }] };
+    expect(ids({ signedIn: true, onboardingCompleted: false, influencer })).toEqual([
+      'welcome',
+      'complete-profile',
+      'up-next',
+      'investors',
+      'speakers',
+      'sponsors',
+      'vote-creators',
+      'events',
     ]);
   });
 
@@ -142,11 +158,10 @@ describe('buildHomeLayout (from API data)', () => {
     ).not.toContain('vote-creators');
   });
 
-  it('hides the countdown once the summit starts (16 Jan 2027, India time)', () => {
-    const layout = buildHomeLayout({ signedIn: false, onboardingCompleted: null });
-    const before = visibleSections(layout.sections, new Date('2027-01-15T18:29:00Z')).map((s) => s.id);
-    const after = visibleSections(layout.sections, new Date('2027-01-15T18:30:00Z')).map((s) => s.id);
-    expect(before).toContain('countdown');
-    expect(after).not.toContain('countdown');
+  it('hides the countdown bar once the summit starts (16 Jan 2027, India time), keeping the stage', () => {
+    expect(countdownVisible(new Date('2027-01-15T18:29:00Z'))).toBe(true);
+    expect(countdownVisible(new Date('2027-01-15T18:30:00Z'))).toBe(false);
+    const after = visibleSections(buildHomeLayout({ signedIn: false, onboardingCompleted: null }).sections, new Date('2027-01-15T18:30:00Z'));
+    expect(after.map((s) => s.id)).toContain('welcome');
   });
 });

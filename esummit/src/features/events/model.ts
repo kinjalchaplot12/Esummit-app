@@ -133,3 +133,67 @@ export function eligibilityLabel(professions: Profession[]): string | null {
   const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
   return `Only for ${list}`;
 }
+
+export type EventStatusKind = 'live' | 'registered' | 'open' | 'soon' | 'closed';
+
+/**
+ * The one status an event card shows, first match wins:
+ * live (startsAt ≤ now < endsAt) → registered → registration open → date TBA ("Coming soon") → closed.
+ */
+export function eventStatusKind(
+  e: Pick<AppEvent, 'startsAt' | 'endsAt' | 'isRegistered' | 'registrationOpen' | 'dateTba'>,
+  now: Date,
+): EventStatusKind {
+  const t = now.getTime();
+  if (e.startsAt && e.endsAt && e.startsAt.getTime() <= t && t < e.endsAt.getTime()) return 'live';
+  if (e.isRegistered) return 'registered';
+  if (e.registrationOpen) return 'open';
+  if (e.dateTba) return 'soon';
+  return 'closed';
+}
+
+/** "08:00" → "8:00 AM", "14:30" → "2:30 PM". */
+export function clock12(hhmm: string): string {
+  const [h, m] = hhmm.split(':').map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return hhmm;
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+}
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+function dateBits(istDate: string) {
+  const [y, m, d] = istDate.split('-').map(Number);
+  const weekday = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return { weekday, day: d, month: MONTHS[m - 1] };
+}
+
+/** Event page day line: "Day 1, Saturday 16 January", "Friday 12 December", or "Date to be announced". */
+export function dayLine(e: Pick<AppEvent, 'dateTba' | 'istDate' | 'day'>): string {
+  if (e.dateTba || !e.istDate) return 'Date to be announced';
+  const { weekday, day, month } = dateBits(e.istDate);
+  const text = `${weekday} ${day} ${month}`;
+  return e.day ? `Day ${e.day}, ${text}` : text;
+}
+
+/** "Saturday 16 Jan" (India date). */
+export function weekdayShortDate(istDate: string): string {
+  const { weekday, day, month } = dateBits(istDate);
+  return `${weekday} ${day} ${month.slice(0, 3)}`;
+}
+
+/** "10:00 AM to 1:00 PM", "10:00 AM", or "Time to be announced". */
+export function timeRange(e: Pick<AppEvent, 'startTime' | 'endTime'>): string {
+  if (!e.startTime) return 'Time to be announced';
+  return e.endTime ? `${clock12(e.startTime)} to ${clock12(e.endTime)}` : clock12(e.startTime);
+}
+
+/** "Teams of 2 to 4", "Teams of 3", "Alone or in teams of 2 to 4", "Individual". */
+export function teamSizeLabel(e: Pick<AppEvent, 'registrationMode' | 'minTeamSize' | 'maxTeamSize'>): string {
+  if (e.registrationMode === 'INDIVIDUAL_ONLY') return 'Individual';
+  const size = e.minTeamSize === e.maxTeamSize ? `${e.maxTeamSize}` : `${e.minTeamSize} to ${e.maxTeamSize}`;
+  return e.registrationMode === 'TEAM_ONLY' ? `Teams of ${size}` : `Alone or in teams of ${size}`;
+}

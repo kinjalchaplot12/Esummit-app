@@ -8,12 +8,12 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Checkbox, Input } from '../../components';
+import { Checkbox, Input, KeyboardScrollView, TactileButton } from '../../components';
 import { errorMessage, fieldErrors } from '../../lib/errors';
 import { CIN_RE, type StartupDetailsInput } from '../../lib/schemas';
-import { colors, fontFamily, fontSize, radius, screenPadding, spacing } from '../../theme';
+import { colors, fontFamily, minTouchTarget, radius, screenPadding, spacing } from '../../theme';
 
 export type EntryKind = 'register' | 'create' | 'join';
 
@@ -130,12 +130,12 @@ export function EntrySheet({ kind, eventTitle, asksStartupDetails, onClose, onSu
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={busy ? undefined : onClose} accessibilityLabel="Close" />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.sheetWrap}>
+      <Pressable style={styles.backdrop} onPress={busy ? undefined : onClose} accessibilityRole="button" accessibilityLabel="Close" />
+      <View style={styles.sheetWrap} pointerEvents="box-none">
         <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing['4'] }]}>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+          <KeyboardScrollView style={styles.scroll} contentContainerStyle={styles.body}>
             <View style={styles.handle} />
-            <Text style={styles.title} accessibilityRole="header">
+            <Text maxFontSizeMultiplier={1.3} style={styles.title} accessibilityRole="header">
               {TITLES[kind]}
             </Text>
             <Text style={styles.subtitle}>{eventTitle}</Text>
@@ -209,11 +209,19 @@ export function EntrySheet({ kind, eventTitle, asksStartupDetails, onClose, onSu
               </Text>
             ) : null}
 
-            <Button label={submitLabel} onPress={submit} loading={busy} disabled={busy} fullWidth size="lg" />
-            <Button label="Cancel" variant="text" onPress={onClose} disabled={busy} fullWidth />
-          </ScrollView>
+            <TactileButton label={submitLabel} onPress={submit} loading={busy} disabled={busy} fullWidth size="lg" />
+            <Pressable
+              onPress={onClose}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: busy }}
+              style={styles.cancel}
+            >
+              <Text style={styles.cancelText}>Cancel</Text>
+            </Pressable>
+          </KeyboardScrollView>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
@@ -223,23 +231,25 @@ const styles = StyleSheet.create({
   sheetWrap: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
     maxHeight: '90%',
-    backgroundColor: colors.card,
-    borderTopLeftRadius: radius.cardLg,
-    borderTopRightRadius: radius.cardLg,
-    borderColor: colors.cardBorder,
-    borderWidth: 1,
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
   },
+  scroll: { flexShrink: 1 },
   body: { padding: screenPadding, gap: spacing['3'] },
   handle: {
     alignSelf: 'center',
-    width: 40,
+    width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.cardBorder,
+    backgroundColor: colors.accent,
+    opacity: 0.3,
     marginBottom: spacing['2'],
   },
-  title: { fontFamily: fontFamily.heading, fontSize: fontSize['2xl'], color: colors.text },
-  subtitle: { fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.textMuted, marginTop: -spacing['2'] },
-  section: { fontFamily: fontFamily.bodySemiBold, fontSize: fontSize.sm, color: colors.text, marginTop: spacing['2'] },
-  formError: { fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.danger, textAlign: 'center' },
+  title: { fontFamily: fontFamily.display, fontSize: 30, lineHeight: 30, color: colors.text },
+  subtitle: { fontFamily: fontFamily.body, fontSize: 14, lineHeight: 20, color: colors.textSecondary, marginTop: -spacing['1'] },
+  section: { fontFamily: fontFamily.bodySemiBold, fontSize: 14, color: colors.text, marginTop: spacing['2'] },
+  cancel: { minHeight: minTouchTarget, alignItems: 'center', justifyContent: 'center' },
+  cancelText: { fontFamily: fontFamily.bodySemiBold, fontSize: 15, color: colors.accentText },
+  formError: { fontFamily: fontFamily.bodyMedium, fontSize: 14, color: colors.danger, textAlign: 'center' },
 });

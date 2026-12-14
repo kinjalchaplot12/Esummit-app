@@ -1,25 +1,25 @@
 /**
- * EventCard — event poster card for an API event.
- *   poster       the card image at 4:5 (the website's 1080 × 1350 posters), shown whole,
- *                or ImagePlaceholder (Indigo Ink + faint circles + image icon)
- *   below        name; status tag (● LIVE while live, else Registered / Registration open /
- *                Coming soon / Registration closed, from server flags); clock + India time
- *                (or "Date to be announced"); pin + venue
+ * EventCard — one style everywhere (Events grid, My events, Home).
+ * No card background or border: the poster and text sit straight on the page.
+ *   poster   4:5 (the website's 1080 × 1350 posters), radius 18, shown whole,
+ *            nothing drawn on top. No image: a placeholder tone + faint calendar icon.
+ *   name     Hanken 600 15/20, 2 lines max
+ *   status   6px dot (a live ping when live) + text; logic in eventStatusKind (model.ts)
+ *   time     start time in Big Shoulders lilac ("10:00 AM", "Time TBA"), venue beside it
+ *   date     with `showDate`: "Saturday 16 Jan" under the time (lists that mix days)
  * Pass `size` for a fixed width (horizontal rails), or omit it to fill the parent's width (grids).
  */
 
 import React from 'react';
 import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
-import { Clock, MapPin } from 'lucide-react-native';
-import type { AppEvent } from '../features/events/model';
-import { formatShortDate } from '../lib/format';
-import { colors, fontFamily, fontSize, spacing } from '../theme';
-import { Badge, type BadgeTone } from './Badge';
-import { ImagePlaceholder } from './ImagePlaceholder';
+import { CalendarDays } from 'lucide-react-native';
+import { clock12, eventStatusKind, weekdayShortDate, type AppEvent, type EventStatusKind } from '../features/events/model';
+import { useNow } from '../lib/useNow';
+import { colors, fontFamily, iconStroke, placeholderTone, radius, typography } from '../theme';
+import { LivePing } from './LivePing';
 import { PressableScale } from './PressableScale';
 
-const CARD_RADIUS = 22;
 /** Width ÷ height of event posters (1080 × 1350). */
 export const POSTER_ASPECT = 4 / 5;
 
@@ -27,94 +27,91 @@ interface EventCardProps {
   event: AppEvent;
   /** Fixed card width. Omit to fill the parent's width. */
   size?: number;
-  status?: 'live' | 'next';
-  /** Show the date before the time (lists that mix days). */
+  /** Show the date under the time (My events, the Events "All" view). */
   showDate?: boolean;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
 }
 
-const LIVE_TAG = { label: '● LIVE', tone: 'success' } as const;
+/** Label and colours for each status (the dot and the text). */
+export const EVENT_STATUS: Record<EventStatusKind, { label: string; dot: string; text: string }> = {
+  live: { label: 'Live now', dot: colors.success, text: colors.success },
+  registered: { label: 'Registered', dot: colors.accent, text: colors.accent },
+  open: { label: 'Registration open', dot: colors.success, text: colors.success },
+  soon: { label: 'Coming soon', dot: colors.textTertiary, text: colors.textSecondary },
+  closed: { label: 'Registration closed', dot: colors.textTertiary, text: colors.textSecondary },
+};
 
-/** The status tag under the event name (registration state, from server flags). */
-export function registrationTag(e: AppEvent): { label: string; tone: BadgeTone } {
-  if (e.isRegistered) return { label: 'Registered ✓', tone: 'success' };
-  if (e.dateTba) return { label: 'Coming soon', tone: 'neutral' };
-  if (e.registrationOpen) return { label: 'Registration open', tone: 'accent' };
-  return { label: 'Registration closed', tone: 'neutral' };
-}
-
-export function EventCard({ event, size, status, showDate = false, onPress, style }: EventCardProps) {
+/** Memoised: grids re-render on every search keystroke, and the cards' props rarely change. */
+export const EventCard = React.memo(function EventCard({ event, size, showDate = false, onPress, style }: EventCardProps) {
+  const now = useNow(60_000);
+  const kind = eventStatusKind(event, now);
+  const status = EVENT_STATUS[kind];
   const handlePress = onPress ?? (() => router.push(`/event/${encodeURIComponent(event.slug)}`));
-  const statusPrefix = status === 'live' ? 'Live now: ' : status === 'next' ? 'Up next: ' : '';
-  // "Up next" isn't shown on the card; live events say LIVE, the rest their registration state.
-  const tag = status === 'live' ? LIVE_TAG : registrationTag(event);
-  const when = event.dateTba || !event.startTime
-    ? 'Date to be announced'
-    : showDate && event.istDate
-      ? `${formatShortDate(event.istDate)} · ${event.startTime}`
-      : event.startTime;
+  const time = event.startTime ? clock12(event.startTime) : 'Time TBA';
+  const date = event.istDate && !event.dateTba ? weekdayShortDate(event.istDate) : 'Date to be announced';
 
   return (
     <PressableScale
       onPress={handlePress}
       accessibilityRole="button"
-      accessibilityLabel={`${statusPrefix}${event.name}. ${tag.label}. ${when} at ${event.venue}.`}
-      style={[styles.card, size ? { width: size } : styles.fill, style]}
+      accessibilityLabel={`${event.name}. ${status.label}. ${showDate ? `${date}, ` : ''}${time}, ${event.venue}.`}
+      style={[size ? { width: size } : styles.fill, style]}
     >
-      <View style={styles.poster}>
+      <View style={[styles.poster, !event.image && { backgroundColor: placeholderTone(event.slug) }]}>
         {event.image ? (
           <Image source={{ uri: event.image }} style={StyleSheet.absoluteFill} resizeMode="contain" />
         ) : (
-          <ImagePlaceholder />
+          <CalendarDays size={28} color={colors.accent} strokeWidth={iconStroke} style={styles.placeholderIcon} />
         )}
       </View>
 
-      <View style={styles.body}>
-        <Text style={styles.name} numberOfLines={2} ellipsizeMode="tail">
-          {event.name}
+      <Text style={styles.name} numberOfLines={2}>
+        {event.name}
+      </Text>
+
+      <View style={styles.status}>
+        {kind === 'live' ? <LivePing /> : <View style={[styles.dot, { backgroundColor: status.dot }]} />}
+        <Text style={[styles.statusText, { color: status.text }]} numberOfLines={1}>
+          {status.label}
         </Text>
-        <View style={styles.tagRow}>
-          <Badge label={tag.label} tone={tag.tone} />
-        </View>
-        <View style={styles.meta}>
-          <Clock size={12} color={colors.accent} strokeWidth={2} />
-          <Text style={styles.metaText} numberOfLines={1}>
-            {when}
-          </Text>
-        </View>
-        <View style={styles.meta}>
-          <MapPin size={12} color={colors.accent} strokeWidth={2} />
-          <Text style={styles.metaText} numberOfLines={1}>
-            {event.venue}
-          </Text>
-        </View>
       </View>
+
+      <View style={styles.when}>
+        <Text style={styles.time} numberOfLines={1}>
+          {time}
+        </Text>
+        <Text style={styles.venue} numberOfLines={1}>
+          {event.venue}
+        </Text>
+      </View>
+      {showDate ? (
+        <Text style={styles.date} numberOfLines={1}>
+          {date}
+        </Text>
+      ) : null}
     </PressableScale>
   );
-}
-
-const NAME_LINE = fontSize.base * 1.2;
+});
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.card,
-    borderColor: colors.cardBorder,
-    borderWidth: 1,
-    borderRadius: CARD_RADIUS,
-    overflow: 'hidden',
-  },
   fill: { width: '100%' },
-  /** The whole poster: same shape as the image, so nothing is cropped. */
-  poster: { width: '100%', aspectRatio: POSTER_ASPECT, backgroundColor: colors.secondary },
-  body: { paddingHorizontal: spacing['3'], paddingTop: spacing['2'], paddingBottom: spacing['3'], gap: 3 },
-  name: {
-    fontFamily: fontFamily.headingSemiBold,
-    fontSize: fontSize.base,
-    lineHeight: NAME_LINE,
-    color: colors.text,
+  poster: {
+    width: '100%',
+    aspectRatio: POSTER_ASPECT,
+    borderRadius: radius.list,
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  tagRow: { flexDirection: 'row', marginTop: 2, marginBottom: spacing['1'] },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: spacing['1'] },
-  metaText: { flex: 1, fontFamily: fontFamily.body, fontSize: fontSize.xxs, color: colors.textMuted },
+  placeholderIcon: { opacity: 0.35 },
+  name: { fontFamily: fontFamily.bodySemiBold, fontSize: 15, lineHeight: 20, color: colors.text, marginTop: 10 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+  dot: { width: 6, height: 6, borderRadius: 3, marginHorizontal: 4 },
+  statusText: { flexShrink: 1, fontFamily: fontFamily.bodySemiBold, fontSize: 12.5 },
+  when: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 4 },
+  time: { ...typography.cardTime, color: colors.accentText },
+  venue: { flex: 1, fontFamily: fontFamily.body, fontSize: 12.5, color: colors.textTertiary },
+  date: { fontFamily: fontFamily.bodyMedium, fontSize: 12.5, color: colors.textSecondary, marginTop: 2 },
 });

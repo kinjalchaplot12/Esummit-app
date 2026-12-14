@@ -18,15 +18,24 @@ interface TabScreenProps {
   header?: React.ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
+  /** No top safe area, no side padding, no built-in header (the screen draws its own). */
+  edgeToEdge?: boolean;
 }
 
-export function TabScreen({ children, contentStyle, header, refreshing = false, onRefresh }: TabScreenProps) {
+export function TabScreen({
+  children,
+  contentStyle,
+  header,
+  refreshing = false,
+  onRefresh,
+  edgeToEdge = false,
+}: TabScreenProps) {
   const clearance = useTabBarClearance();
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      {header ?? <Header />}
+    <SafeAreaView style={styles.safe} edges={edgeToEdge ? ['left', 'right'] : ['top', 'left', 'right']}>
+      {edgeToEdge ? null : (header ?? <Header />)}
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: clearance }, contentStyle]}
+        contentContainerStyle={[!edgeToEdge && styles.content, { paddingBottom: clearance }, contentStyle]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -35,10 +44,10 @@ export function TabScreen({ children, contentStyle, header, refreshing = false, 
               refreshing={refreshing}
               onRefresh={onRefresh}
               // iOS spinner
-              tintColor={colors.accent}
+              tintColor={colors.accentText}
               // Android spinner + disc
-              colors={[colors.primary]}
-              progressBackgroundColor={colors.card}
+              colors={[colors.accentText]}
+              progressBackgroundColor={colors.surface}
             />
           ) : undefined
         }
