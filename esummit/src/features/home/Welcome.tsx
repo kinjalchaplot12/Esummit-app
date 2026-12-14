@@ -122,6 +122,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap', // small phones: "Get pass" moves under the countdown instead of overlapping it
     gap: spacing['3'],
     backgroundColor: colors.inkVeil,
     borderWidth: StyleSheet.hairlineWidth,

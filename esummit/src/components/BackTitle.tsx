@@ -28,6 +28,8 @@ export function BackTitle({
         style={[styles.title, size ? { fontSize: size, lineHeight: size } : null]}
         accessibilityRole="header"
         numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.6}
       >
         {title}
       </Text>

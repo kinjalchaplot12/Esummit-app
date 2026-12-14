@@ -5,6 +5,7 @@
  *   fonts.ts    Big Shoulders (display, numbers) + Hanken Grotesk (body), type roles, icon strokes
  *   spacing.ts  4pt spacing scale, touch target, tab bar geometry
  *   radius.ts   radius hierarchy
+ *   responsive.ts  useScreen(): narrow / short screens, fitting fixed-size pieces
  *
  * Rules for every screen (ui-redesign-v2-spec.md):
  *   - Sentence case everywhere. No ALL-CAPS labels, no letterSpacing on labels.
@@ -48,3 +49,4 @@ export const shadow = {
   shadowRadius: 20,
   elevation: 10,
 } as const;
+export { useScreen, fitSize, NARROW_WIDTH, SHORT_HEIGHT } from './responsive';

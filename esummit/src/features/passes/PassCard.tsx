@@ -2,7 +2,7 @@
  * PassCard — the user's active pass as a ticket, shown at the gate (ui-redesign-v2-spec.md §5 "Passes").
  *   Top: ticket gradient (160deg) + jaali + a holographic sheen sweeping across
  *        (1.6s sweep, 2.9s pause; none with reduced motion), so a screenshot looks wrong.
- *        "E-Summit ’27, MNIT Jaipur" + Active pill, tier name, Holder / Pass code / Valid.
+ *        "E-Summit ’27, MNIT Jaipur" + Active pill, tier name, then Holder, Pass code and Valid one per line (label left, value right, wrapping).
  *   Perforation: two notches cut from the sides with a dashed line between them.
  *   Stub (white): since 1.19.0 the gate scans the account's entry QR, not the pass QR
  *        (`qrCodeData` is never shown), so the stub opens the entry QR (EntryQrSheet).
@@ -65,10 +65,11 @@ export function PassCard({ summitName, venue, tierName, holderName, passCode, va
         <Text maxFontSizeMultiplier={1.3} style={styles.tier} numberOfLines={2} accessibilityRole="header">
           {tierName}
         </Text>
-        <View style={styles.grid}>
-          <Field label="Holder" value={holderName} flex={1.15} />
-          <Field label="Pass code" value={passCode} flex={1.2} selectable />
-          <Field label="Valid" value={valid} flex={0.7} />
+        {/* One per line, so long names and codes show in full on any screen. */}
+        <View style={styles.fields}>
+          <Field label="Holder" value={holderName} />
+          <Field label="Pass code" value={passCode} selectable />
+          <Field label="Valid" value={valid} />
         </View>
       </LinearGradient>
 
@@ -84,11 +85,11 @@ export function PassCard({ summitName, venue, tierName, holderName, passCode, va
   );
 }
 
-function Field({ label, value, flex, selectable }: { label: string; value: string; flex: number; selectable?: boolean }) {
+function Field({ label, value, selectable }: { label: string; value: string; selectable?: boolean }) {
   return (
-    <View style={{ flex }}>
+    <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
-      <Text style={styles.fieldValue} numberOfLines={1} selectable={selectable}>
+      <Text style={styles.fieldValue} selectable={selectable}>
         {value}
       </Text>
     </View>
@@ -184,9 +185,10 @@ const styles = StyleSheet.create({
   },
   activeText: { fontFamily: fontFamily.bodyBold, fontSize: 12, color: colors.success },
   tier: { ...typography.ticketTier, color: colors.text, marginTop: 18 },
-  grid: { flexDirection: 'row', gap: 12, marginTop: 20 },
-  fieldLabel: { fontFamily: fontFamily.bodyMedium, fontSize: 11.5, color: ticket.label },
-  fieldValue: { fontFamily: fontFamily.bodyBold, fontSize: 14.5, color: colors.text, marginTop: 2 },
+  fields: { gap: 10, marginTop: 20 },
+  field: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
+  fieldLabel: { width: 72, fontFamily: fontFamily.bodyMedium, fontSize: 12, color: ticket.label },
+  fieldValue: { flex: 1, fontFamily: fontFamily.bodyBold, fontSize: 15, lineHeight: 20, color: colors.text },
 
   perforation: { height: NOTCH, backgroundColor: ticket.stub, justifyContent: 'center' },
   notch: {

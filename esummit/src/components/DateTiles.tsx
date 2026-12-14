@@ -85,7 +85,13 @@ export function DateTiles<T extends string | number>({
           />
         ) : null}
         {o.big ? (
-          <Text style={[styles.big, { color: fg }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+          <Text
+            style={[styles.big, { color: fg }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+            maxFontSizeMultiplier={1.3}
+          >
             {o.big}
           </Text>
         ) : null}
@@ -93,6 +99,8 @@ export function DateTiles<T extends string | number>({
           <Text
             style={[styles.small, o.icon && styles.iconLabel, { color: fg }]}
             numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
             maxFontSizeMultiplier={1.3}
           >
             {o.small}

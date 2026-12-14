@@ -9,7 +9,7 @@
  */
 
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -33,6 +33,7 @@ import {
   ticket,
   ticketGradient,
   typography,
+  useScreen,
 } from '../../src/theme';
 
 interface Slide {
@@ -64,13 +65,18 @@ const SLIDES: Slide[] = [
 ];
 
 const PAD = 24;
+/** The largest art (the circles) is 280; with the tilt and rise-in, 290 keeps it all in view. */
+const ART_BOX = 290;
 
 export default function OnboardingScreen(): React.JSX.Element {
-  const { width, height } = useWindowDimensions();
+  const { width, height, short } = useScreen();
   const listRef = useRef<FlatList<Slide>>(null);
   const [index, setIndex] = useState(0);
   const isLast = index === SLIDES.length - 1;
-  const artHeight = Math.round(height * 0.5);
+  // Small phones: less room for the art (scaled down to fit), more for the text, which
+  // also scrolls if it still doesn't fit (big font settings), so nothing is hidden.
+  const artHeight = Math.max(150, Math.round(height * (short ? 0.36 : 0.5)));
+  const artScale = Math.min(1, (artHeight - 16) / ART_BOX, (width - PAD * 2) / ART_BOX);
 
   const finish = async () => {
     await markIntroSeen();
@@ -111,18 +117,22 @@ export default function OnboardingScreen(): React.JSX.Element {
         onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         renderItem={({ item, index: i }) => (
-          <View style={{ width }}>
+          <View style={[styles.slide, { width }]}>
             <View style={[styles.artArea, { height: artHeight }]} importantForAccessibility="no-hide-descendants">
-              <RiseIn active={i === index}>
-                <item.Art />
-              </RiseIn>
+              <View style={{ transform: [{ scale: artScale }] }}>
+                <RiseIn active={i === index}>
+                  <item.Art />
+                </RiseIn>
+              </View>
             </View>
-            <View style={styles.text}>
-              <Text maxFontSizeMultiplier={1.3} style={styles.title} accessibilityRole="header">
+            <ScrollView style={styles.flex} contentContainerStyle={styles.text} showsVerticalScrollIndicator={false}>
+              <Text maxFontSizeMultiplier={1.3} style={[styles.title, short && styles.titleShort]} accessibilityRole="header">
                 {item.title}
               </Text>
-              <Text style={styles.subtitle}>{item.subtitle}</Text>
-            </View>
+              <Text maxFontSizeMultiplier={1.4} style={styles.subtitle}>
+                {item.subtitle}
+              </Text>
+            </ScrollView>
           </View>
         )}
       />
@@ -275,8 +285,11 @@ const styles = StyleSheet.create({
   skip: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
   skipText: { fontFamily: fontFamily.bodySemiBold, fontSize: 15, color: colors.textSecondary },
 
+  flex: { flex: 1 },
+  slide: { flex: 1 },
   artArea: { alignItems: 'center', justifyContent: 'center' },
-  text: { paddingHorizontal: PAD, gap: 12 },
+  text: { paddingHorizontal: PAD, paddingBottom: 8, gap: 12 },
+  titleShort: { fontSize: 34, lineHeight: 36 },
   title: { ...typography.onboardingTitle, color: colors.text },
   subtitle: { fontFamily: fontFamily.body, fontSize: 16, lineHeight: 24, color: colors.textSecondary },
   footer: { paddingHorizontal: PAD, paddingBottom: 16, paddingTop: 12 },

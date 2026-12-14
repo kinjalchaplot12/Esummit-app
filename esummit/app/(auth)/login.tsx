@@ -42,7 +42,7 @@ import ENV from '../../src/config/env';
 import { useAuthActions } from '../../src/features/auth/useAuthActions';
 import { AppApiError, errorMessage, fieldErrors } from '../../src/lib/errors';
 import { PASSWORD_RULES, isStrongPassword, type User as AppUser } from '../../src/lib/schemas';
-import { colors, fontFamily, googleColors, iconStroke, minTouchTarget, radius, spacing, ticket, typography } from '../../src/theme';
+import { colors, fontFamily, googleColors, iconStroke, minTouchTarget, radius, spacing, ticket, typography, useScreen } from '../../src/theme';
 
 type Mode = 'login' | 'signup' | 'forgot';
 type Field = 'name' | 'email' | 'password' | 'confirmPassword' | 'referralCode';
@@ -90,6 +90,9 @@ export default function LoginScreen(): React.JSX.Element {
   const auth = useAuthActions();
   const isSignup = mode === 'signup';
   const insets = useSafeAreaInsets();
+  // Short phones: a lower header so the form starts higher up.
+  const { short } = useScreen();
+  const heroHeight = short ? HERO_HEIGHT_SHORT : HERO_HEIGHT;
 
   const set = (field: Field) => (text: string) => {
     setValues((v) => ({ ...v, [field]: text }));
@@ -209,7 +212,7 @@ export default function LoginScreen(): React.JSX.Element {
   return (
     <KeyboardScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: insets.bottom + spacing['6'] }}>
         {/* ── Hero: stage, spotlight, jaali, logo (runs under the status bar) ── */}
-        <View style={[styles.hero, { height: HERO_HEIGHT + insets.top, paddingTop: insets.top }]}>
+        <View style={[styles.hero, { height: heroHeight + insets.top, paddingTop: insets.top }]}>
           <Spotlight />
           <Jaali opacity={0.08} fade />
           {canGoBack ? (
@@ -497,6 +500,7 @@ function GoogleG() {
 }
 
 const HERO_HEIGHT = 260 - 44; // 260 including a typical status bar
+const HERO_HEIGHT_SHORT = 150;
 const LOGO_HEIGHT = Math.round(190 / (1200 / 351)); // about 190 wide
 
 const styles = StyleSheet.create({

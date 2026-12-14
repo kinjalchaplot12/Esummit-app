@@ -643,3 +643,16 @@ export type EmergencyContact = z.infer<typeof EmergencyContactSchema>;
 export const EmergencyContactListSchema = z.object({
   contacts: z.array(EmergencyContactSchema).default([]),
 });
+
+// ─── Submissions (§5.3 upload, §5.4 link) ─────────────────────────────────────
+
+/** Step 1: a one-time Google Drive upload URL. Never log `uploadUrl`. */
+export const SubmissionInitSchema = z.object({
+  uploadUrl: z.string(),
+  uploadToken: z.string(),
+  mimeType: z.string(),
+});
+export type SubmissionInit = z.infer<typeof SubmissionInitSchema>;
+
+/** Step 3 (and link submissions): the new version number. */
+export const SubmissionVersionSchema = z.object({ version: z.number() });

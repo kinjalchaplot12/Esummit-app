@@ -10,9 +10,12 @@
  *     Influencer Summit box → signed out → profile incomplete → not eligible →
  *     registers on another page (1.20.0: closed, or "Register" opening registrationUrl) →
  *     team card → registered alone → closed → Register / Create team / Join with code
+ *   Submission card (SubmissionCard): the current round's PPT/PDF upload or Drive link, or the
+ *     event's single submission, like the website (§5.3, §5.4). Events with rounds have
+ *     requiresSubmission: false, so the round decides, not that flag.
  *   About (formatted description), your rounds, documents (open in the browser), rounds.
  * Every action calls the real endpoint, shows the server's message on failure,
- * and reloads participation + event lists afterwards. Uploads happen on the website for now.
+ * and reloads participation + event lists afterwards.
  * No sticky bottom dock: the page scrolls.
  */
 
@@ -57,10 +60,14 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { api } from '../../src/api/client';
+import { eventShareMessage } from '../../src/features/events/shareEvent';
+import { SubmissionCard } from '../../src/features/submissions/SubmissionCard';
+import { submissionSlot, visibleRounds } from '../../src/features/submissions/submissionModel';
 import {
   ErrorState,
   Glass,
   IconButton,
+  KeyboardScrollView,
   LivePing,
   PressableScale,
   SectionHeader,
@@ -168,12 +175,9 @@ export default function EventDetailScreen(): React.JSX.Element {
 
   const { event, documents } = eventQuery.data;
 
+  // Details + the event's page on the website, so whoever gets it can open the event.
   const share = () => {
-    const when = event.istDate ? `${formatShortDate(event.istDate)}, ${event.startTime}` : 'date to be announced';
-    Share.share({
-      title: event.name,
-      message: `${event.name} at E-Summit ’27 — ${when}, ${event.venue}`,
-    }).catch(() => undefined);
+    Share.share({ title: event.name, message: eventShareMessage(event) }).catch(() => undefined);
   };
 
   const who = eligibilityLabel(event.eligibleProfessions);
@@ -186,8 +190,9 @@ export default function EventDetailScreen(): React.JSX.Element {
 
   return (
     <View style={styles.safe}>
-      <ScrollView
-        ref={scrollRef}
+      <KeyboardScrollView
+        innerRef={scrollRef}
+        style={styles.flex}
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -327,7 +332,7 @@ export default function EventDetailScreen(): React.JSX.Element {
             </View>
           ) : null}
         </View>
-      </ScrollView>
+      </KeyboardScrollView>
     </View>
   );
 }
@@ -566,10 +571,10 @@ function ActionArea({
                 icon={KeyRound}
                 onPress={() => setSheet('join')}
                 disabled={busy}
-                style={styles.flex}
+                style={styles.half}
               />
               {mode === 'INDIVIDUAL_OR_TEAM' ? (
-                <SoftButton label="Register alone" icon={User} onPress={register} disabled={busy} style={styles.flex} />
+                <SoftButton label="Register alone" icon={User} onPress={register} disabled={busy} style={styles.half} />
               ) : null}
             </View>
           </>
@@ -578,29 +583,15 @@ function ActionArea({
     );
   }
 
-  const showSubmissions = p.event.requiresSubmission && (p.registered || p.team);
+  // The current round's upload / link (or the event's single submission), like the website.
+  const slot = p.event.registersElsewhere ? null : submissionSlot(p);
 
   return (
     <>
       <RegistrationCard status={status} detail={detail}>
         {body}
-        {showSubmissions ? (
-          <View style={styles.cardFooter}>
-            <Text style={styles.footerTitle}>Submissions</Text>
-            <Text style={styles.body}>
-              {p.event.submissionDeadline ? `Deadline: ${deadlineLabel(p.event.submissionDeadline)}. ` : ''}
-              Upload your work on the E-Summit website for now.
-            </Text>
-            <Pressable
-              onPress={() => Linking.openURL(ENV.WEBSITE_URL).catch(() => undefined)}
-              accessibilityRole="link"
-              style={styles.textButton}
-            >
-              <Text style={styles.linkText}>Open the website</Text>
-            </Pressable>
-          </View>
-        ) : null}
       </RegistrationCard>
+      {slot ? <SubmissionCard slug={slug} slot={slot} onSubmitted={reload} /> : null}
       {p.track && (p.registered || p.team) ? <RoundsTrack track={p.track} /> : null}
       <EntrySheet
         kind={sheet}
@@ -787,14 +778,14 @@ function RoundsTrack({ track }: { track: NonNullable<Participation['track']> }) 
       {/* Phases are never shown to users (1.13.0): only each round's dates. */}
       <SectionHeader title="Your rounds" />
       <View style={styles.list}>
-        {track.rounds.map((r, i) => {
+        {visibleRounds(track.rounds).map((r, i, shown) => {
           const { text, icon: Icon, tone } = roundState(r);
           return (
             <View
               key={r.number}
               style={[styles.listRow, r.state === 'LOCKED' && styles.dim]}
             >
-              {i < track.rounds.length - 1 ? <Inset left={NUMBER_INSET} /> : null}
+              {i < shown.length - 1 ? <Inset left={NUMBER_INSET} /> : null}
               <Text style={styles.roundNumber}>{r.number}</Text>
               <View style={styles.flex}>
                 <Text style={styles.rowMain}>{r.name}</Text>
@@ -823,7 +814,7 @@ function roundState(r: TrackRound): { text: string; icon?: LucideIcon; tone?: st
       return { text: r.opensAt ? `Opens ${at(r.opensAt)}` : 'Dates to be announced' };
     case 'OPEN':
       return {
-        text: `Open${r.closesAt ? ` until ${at(r.closesAt)}` : ''}${r.canSubmit ? '. Submit on the website.' : ''}`,
+        text: `Open${r.closesAt ? ` until ${at(r.closesAt)}` : ''}${r.submissionKind !== 'NONE' ? '. Submit above.' : ''}`,
         tone: colors.accent,
       };
     case 'SUBMITTED':
@@ -1027,7 +1018,9 @@ const styles = StyleSheet.create({
   statusText: { flexShrink: 1, fontFamily: fontFamily.bodyBold, fontSize: 15 },
   body: { fontFamily: fontFamily.body, fontSize: 14, lineHeight: 20, color: colors.textSecondary },
   cardDanger: { fontFamily: fontFamily.bodyMedium, fontSize: 14, lineHeight: 20, color: colors.danger },
-  halves: { flexDirection: 'row', gap: spacing['3'] },
+  // Side by side when there's room; stacked on narrow phones (each needs about 150).
+  halves: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing['3'] },
+  half: { flexGrow: 1, flexBasis: 150 },
   textButton: { minHeight: minTouchTarget, justifyContent: 'center', alignSelf: 'center' },
   dangerText: { fontFamily: fontFamily.bodySemiBold, fontSize: 14, color: colors.danger },
   linkText: { fontFamily: fontFamily.bodySemiBold, fontSize: 14, color: colors.accentText },

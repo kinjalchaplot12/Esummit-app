@@ -38,6 +38,8 @@ import {
   LeaveTeamResponseSchema,
   MessageResponseSchema,
   MyPassesSchema,
+  SubmissionInitSchema,
+  SubmissionVersionSchema,
   EmergencyContactListSchema,
   NotificationListSchema,
   NotificationsReadSchema,
@@ -327,6 +329,24 @@ export const api = {
     request(`${slugPath(slug)}/teams/remove-member`, RemoveMemberResponseSchema, {
       method: 'POST',
       body: { userId },
+    }),
+
+  // §5.3 — upload: init → PUT the bytes to Google Drive (uploadSubmission.ts) → complete.
+  initSubmission: (slug: string, fileName: string, sizeBytes: number) =>
+    request(`${slugPath(slug)}/submission/init`, SubmissionInitSchema, {
+      method: 'POST',
+      body: { fileName, sizeBytes },
+    }),
+  completeSubmission: (slug: string, uploadToken: string) =>
+    request(`${slugPath(slug)}/submission/complete`, SubmissionVersionSchema, {
+      method: 'POST',
+      body: { uploadToken },
+    }),
+  // §5.4 — a Google Drive link for LINK rounds.
+  submitLink: (slug: string, url: string) =>
+    request(`${slugPath(slug)}/submission/link`, SubmissionVersionSchema, {
+      method: 'POST',
+      body: { url },
     }),
 
   // §12.5 — pass catalog (public; the token fills `owned` and the right buyUrl).

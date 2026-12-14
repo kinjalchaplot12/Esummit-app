@@ -43,7 +43,7 @@ import { EntryQrTile } from '../../src/features/entryQr/EntryQrViews';
 import { summitDateRange } from '../../src/features/home/Welcome';
 import { usePullToRefresh } from '../../src/lib/usePullToRefresh';
 import { initials } from '../../src/lib/format';
-import type { Profession, Role } from '../../src/lib/schemas';
+import type { Profession } from '../../src/lib/schemas';
 import { selectUser, useAuthStore } from '../../src/store/authStore';
 import { useBookmarkStore } from '../../src/store/bookmarkStore';
 import {
@@ -54,12 +54,10 @@ import {
   palette,
   radius,
   spacing,
-  ticket,
   typography,
 } from '../../src/theme';
 
 
-const ROLE_LABEL: Record<Role, string> = { STUDENT: 'Attendee', EDITOR: 'Editor', ADMIN: 'Admin' };
 
 /** "I am a" on the pass card, as on the website's onboarding form (sentence case). */
 const PROFESSION_LABEL: Record<Profession, string> = {
@@ -170,7 +168,6 @@ function SignedIn() {
         >
           <Jaali opacity={0.1} />
           <View style={styles.slot} />
-          <Text style={styles.role}>{ROLE_LABEL[user.role]}</Text>
         </LinearGradient>
 
         <View style={styles.avatarRow}>
@@ -224,7 +221,7 @@ function Fact({ label, value, muted }: { label: string; value: string; muted?: b
   return (
     <View style={styles.fact}>
       <Text style={styles.factLabel}>{label}</Text>
-      <Text style={[styles.factValue, muted && styles.factMuted]} numberOfLines={1}>
+      <Text style={[styles.factValue, muted && styles.factMuted]} numberOfLines={2}>
         {value}
       </Text>
     </View>
@@ -308,14 +305,6 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: colors.background,
     opacity: 0.7,
-  },
-  role: {
-    position: 'absolute',
-    right: 16,
-    bottom: 10,
-    fontFamily: fontFamily.bodySemiBold,
-    fontSize: 12,
-    color: ticket.summit,
   },
   // The avatar sits half on the band; the button lines up with the band's bottom edge.
   avatarRow: {
