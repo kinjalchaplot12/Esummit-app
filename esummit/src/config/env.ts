@@ -8,6 +8,12 @@ export const API_SERVERS = {
   testing: 'https://dev.esummit.ecellmnit.org.in/api/v1',
 } as const;
 
+/** A Google client ID, or '' when missing or still the placeholder from eas.json. */
+function clientId(value: string | undefined): string {
+  const v = (value ?? '').trim();
+  return v && !v.includes('REPLACE_WITH') ? v : '';
+}
+
 const ENV = {
   // ─── API ──────────────────────────────────────────────────────────────
   /**
@@ -29,8 +35,9 @@ const ENV = {
 
   // ─── Google Sign-In — client IDs are PUBLIC by design ─────────────────
   /** E-Summit's web OAuth client ID (ask the organisers, §2.3). Empty = Google sign-in disabled. */
-  GOOGLE_WEB_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '',
-  GOOGLE_IOS_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '',
+  // A value still holding the eas.json placeholder ("REPLACE_WITH_…") counts as not set.
+  GOOGLE_WEB_CLIENT_ID: clientId(process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID),
+  GOOGLE_IOS_CLIENT_ID: clientId(process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID),
 
   // ─── Website ──────────────────────────────────────────────────────────
   /** Fixed links (mobile-app-guide.md §11). */

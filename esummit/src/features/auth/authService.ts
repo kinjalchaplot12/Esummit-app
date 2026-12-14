@@ -114,10 +114,11 @@ async function getGoogleIdToken(): Promise<string> {
     }
     if (!response.data.idToken) {
       // No ID token = webClientId is not a web OAuth client of the same Google project.
+      // (A different message from "not set up", so the two problems can be told apart.)
       throw new AppApiError(
         0,
-        'GOOGLE_NOT_CONFIGURED',
-        "Google sign-in isn't set up in this build yet. Please use your email and password.",
+        'GOOGLE_NO_ID_TOKEN',
+        "Google didn't send a sign-in token, so the app's Google setup isn't complete yet. Please use your email and password.",
       );
     }
     return response.data.idToken;

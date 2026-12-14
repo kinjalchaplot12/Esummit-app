@@ -18,7 +18,8 @@ const SERVERS = {
 };
 
 const [channel, ...words] = process.argv.slice(2);
-const message = words.join(' ').trim();
+// Characters the Windows shell treats specially are dropped, so the message stays one argument.
+const message = words.join(' ').replace(/["%^&|<>!`]/g, '').replace(/\s+/g, ' ').trim();
 
 if (!SERVERS[channel]) {
   console.error('Usage: node scripts/publish-update.mjs <preview|production> "What changed"');
@@ -36,9 +37,23 @@ const env = {
 };
 
 console.log(`Publishing to "${channel}" (API: ${SERVERS[channel]})…`);
-const result = spawnSync('npx', ['eas-cli', 'update', '--channel', channel, '--message', message], {
-  stdio: 'inherit',
-  env,
-  shell: process.platform === 'win32',
-});
+// On Windows npx is a .cmd file, which has to run through the shell; quote the message so a
+// message with spaces ("Google sign-in") stays one argument there.
+const win = process.platform === 'win32';
+// --clear-cache: Metro keeps compiled files and doesn't notice a changed EXPO_PUBLIC_* value,
+// so without it an update can ship old values (an empty Google client ID, or the wrong server).
+const args = [
+  'eas-cli',
+  'update',
+  '--channel',
+  channel,
+  '--message',
+  win ? `"${message}"` : message,
+  '--clear-cache',
+  // EAS environment = the channel's name (preview → preview, production → production), so
+  // eas doesn't stop to ask. No variables are stored on EAS; the values come from .env and above.
+  '--environment',
+  channel,
+];
+const result = spawnSync('npx', args, { stdio: 'inherit', env, shell: win });
 process.exit(result.status ?? 1);
