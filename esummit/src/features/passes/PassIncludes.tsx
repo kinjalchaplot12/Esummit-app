@@ -1,23 +1,24 @@
-/** "Your pass includes" — perks in a 2-column grid with Lavender check marks. */
+/** "Your pass includes": a section header and a surface list with bare lavender checks. */
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Check } from 'lucide-react-native';
-import { colors, fontFamily, fontSize, radius, spacing } from '../../theme';
+import { SectionHeader } from '../../components';
+import { colors, fontFamily, iconStroke, radius } from '../../theme';
+
+/** Row padding + icon + gap: dividers start under the text. */
+const INSET = 16 + 18 + 12;
 
 export function PassIncludes({ items }: { items: string[] }): React.JSX.Element | null {
   if (items.length === 0) return null;
   return (
-    <View style={styles.box}>
-      <Text style={styles.title} accessibilityRole="header">
-        Your pass includes
-      </Text>
-      <View style={styles.grid}>
-        {items.map((item) => (
-          <View key={item} style={styles.cell}>
-            <View style={styles.tick}>
-              <Check size={12} color={colors.onAccent} strokeWidth={3} />
-            </View>
+    <View>
+      <SectionHeader title="Your pass includes" />
+      <View style={styles.list}>
+        {items.map((item, i) => (
+          <View key={item} style={styles.row}>
+            {i < items.length - 1 ? <View pointerEvents="none" style={styles.divider} /> : null}
+            <Check size={18} color={colors.accent} strokeWidth={iconStroke} />
             <Text style={styles.text}>{item}</Text>
           </View>
         ))}
@@ -27,31 +28,8 @@ export function PassIncludes({ items }: { items: string[] }): React.JSX.Element 
 }
 
 const styles = StyleSheet.create({
-  box: {
-    backgroundColor: colors.card,
-    borderColor: colors.cardBorder,
-    borderWidth: 1,
-    borderRadius: radius.card,
-    padding: spacing['5'],
-    gap: spacing['4'],
-  },
-  title: { fontFamily: fontFamily.heading, fontSize: fontSize.lg, color: colors.text },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing['3'] },
-  // Two columns; the 4% left over is the gutter.
-  cell: {
-    width: '48%',
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing['2'],
-  },
-  tick: {
-    width: 18,
-    height: 18,
-    borderRadius: radius.pill,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  text: { flex: 1, fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.textMuted },
+  list: { backgroundColor: colors.surface, borderRadius: radius.list, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingVertical: 12, paddingHorizontal: 16 },
+  divider: { position: 'absolute', left: INSET, right: 0, bottom: 0, height: 1, backgroundColor: colors.divider },
+  text: { flex: 1, fontFamily: fontFamily.bodyMedium, fontSize: 14.5, lineHeight: 20, color: colors.text },
 });

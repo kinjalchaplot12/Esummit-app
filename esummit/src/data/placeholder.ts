@@ -23,6 +23,7 @@ import type {
 export const summit: SummitInfo = {
   name: 'E-Summit ’27',
   tagline: 'E-Cell MNIT Jaipur’s entrepreneurship summit.',
+  venue: 'MNIT Jaipur',
   startDate: '2027-01-16',
   endDate: '2027-01-17',
   days: [

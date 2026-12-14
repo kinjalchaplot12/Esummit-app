@@ -35,10 +35,13 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react-native';
-import { Badge, Button, IconButton, Screen } from '../src/components';
+import { Badge, Glass, IconButton, Screen, TactileButton } from '../src/components';
 import { selectHasScanner, useAuthStore } from '../src/store/authStore';
 import { validatePass, type ScanResult, type ScanStatus } from '../src/features/scanner/validatePass';
-import { colors, fontFamily, fontSize, radius, screenPadding, spacing } from '../src/theme';
+import { colors, fontFamily, iconStroke, iconStrokeActive, radius, screenPadding, spacing, typography } from '../src/theme';
+
+const CORNER = 28;
+const SHEET_OVERHANG = 40;
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/profile'));
 
@@ -134,7 +137,12 @@ function Scanner(): React.JSX.Element {
         <View style={styles.dim} />
         <View style={{ flexDirection: 'row', height: windowSize }}>
           <View style={styles.dim} />
-          <View style={[styles.window, { width: windowSize, height: windowSize }]} />
+          <View style={{ width: windowSize, height: windowSize }}>
+            <View style={[styles.corner, styles.cornerTL]} />
+            <View style={[styles.corner, styles.cornerTR]} />
+            <View style={[styles.corner, styles.cornerBL]} />
+            <View style={[styles.corner, styles.cornerBR]} />
+          </View>
           <View style={styles.dim} />
         </View>
         <View style={[styles.dim, styles.hintArea]}>
@@ -144,7 +152,7 @@ function Scanner(): React.JSX.Element {
 
       <View style={[styles.topBar, { paddingTop: insets.top + spacing['2'] }]}>
         <IconButton icon={X} onPress={close} accessibilityLabel="Close scanner" />
-        <Text style={styles.title} accessibilityRole="header">
+        <Text maxFontSizeMultiplier={1.3} style={styles.title} accessibilityRole="header">
           Check-in
         </Text>
         <IconButton
@@ -159,16 +167,20 @@ function Scanner(): React.JSX.Element {
         <Animated.View
           entering={SlideInDown.duration(250)}
           exiting={SlideOutDown.duration(200)}
-          style={[styles.sheet, { paddingBottom: insets.bottom + spacing['5'] }]}
+          style={styles.sheetWrap}
           accessibilityLiveRegion="polite"
         >
-          <SheetBody sheet={sheet} />
-          <Button
-            label="Scan next"
-            onPress={scanNext}
-            fullWidth
-            disabled={sheet.kind === 'checking'}
-          />
+          <Glass tint="tintSheet" radius={radius.sheet} style={[styles.sheet, { paddingBottom: insets.bottom + spacing['5'] + SHEET_OVERHANG }]}>
+            <View style={styles.grabber} />
+            <SheetBody sheet={sheet} />
+            <TactileButton
+              label="Scan next"
+              onPress={scanNext}
+              size="lg"
+              fullWidth
+              disabled={sheet.kind === 'checking'}
+            />
+          </Glass>
         </Animated.View>
       )}
     </View>
@@ -181,7 +193,7 @@ function SheetBody({ sheet }: { sheet: Sheet }): React.JSX.Element {
   if (sheet.kind === 'checking') {
     return (
       <View style={styles.statusRow}>
-        <ActivityIndicator color={colors.accent} />
+        <ActivityIndicator color={colors.accentText} />
         <Text style={[styles.status, { color: colors.text }]}>Checking pass…</Text>
       </View>
     );
@@ -203,10 +215,10 @@ function SheetBody({ sheet }: { sheet: Sheet }): React.JSX.Element {
       <StatusRow color={s.color} icon={s.icon} label={s.label} />
       {result.attendeeName ? (
         <>
-          <Text style={styles.name} numberOfLines={2}>
+          <Text maxFontSizeMultiplier={1.3} style={styles.name} numberOfLines={2}>
             {result.attendeeName}
           </Text>
-          {result.tierName && <Badge label={result.tierName} tone="primary" />}
+          {result.tierName && <Badge label={result.tierName} tone="accent" />}
           {result.checkedInAt && (
             <Text style={styles.meta}>Checked in {formatCheckInTime(result.checkedInAt)}</Text>
           )}
@@ -221,7 +233,7 @@ function SheetBody({ sheet }: { sheet: Sheet }): React.JSX.Element {
 function StatusRow({ color, icon: Icon, label }: { color: string; icon: LucideIcon; label: string }) {
   return (
     <View style={styles.statusRow}>
-      <Icon size={24} color={color} strokeWidth={2.25} />
+      <Icon size={24} color={color} strokeWidth={iconStrokeActive} />
       <Text style={[styles.status, { color }]}>{label}</Text>
     </View>
   );
@@ -249,10 +261,8 @@ function PermissionScreen({
         <IconButton icon={X} onPress={close} accessibilityLabel="Close scanner" />
       </View>
       <View style={styles.permissionBody}>
-        <View style={styles.permissionIcon}>
-          <Camera size={36} color={colors.accent} strokeWidth={1.75} />
-        </View>
-        <Text style={styles.permissionTitle} accessibilityRole="header">
+        <Camera size={36} color={colors.accent} strokeWidth={iconStroke} />
+        <Text maxFontSizeMultiplier={1.3} style={styles.permissionTitle} accessibilityRole="header">
           Camera access needed
         </Text>
         <Text style={styles.permissionText}>
@@ -265,7 +275,7 @@ function PermissionScreen({
           </Text>
         )}
       </View>
-      <Button label="Allow camera" onPress={onAllow} fullWidth />
+      <TactileButton label="Allow camera" onPress={onAllow} size="lg" fullWidth />
     </Screen>
   );
 }
@@ -277,11 +287,16 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
 
   dim: { flex: 1, backgroundColor: colors.scanOverlay },
-  window: { borderWidth: 2, borderColor: colors.accent, borderRadius: radius.md },
+  // Lavender corner brackets around the clear scan window.
+  corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: colors.accent },
+  cornerTL: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: radius.tile },
+  cornerTR: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: radius.tile },
+  cornerBL: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: radius.tile },
+  cornerBR: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: radius.tile },
   hintArea: { alignItems: 'center', paddingTop: spacing['6'], paddingHorizontal: screenPadding },
   hint: {
     fontFamily: fontFamily.bodyMedium,
-    fontSize: fontSize.sm,
+    fontSize: 14,
     color: colors.text,
     textAlign: 'center',
   },
@@ -296,53 +311,37 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: screenPadding,
   },
-  title: { fontFamily: fontFamily.heading, fontSize: fontSize.xl, color: colors.text },
+  title: { ...typography.sectionTitle, color: colors.text },
   torchOn: { backgroundColor: colors.primary },
 
-  sheet: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: colors.card,
-    borderTopLeftRadius: radius.cardLg,
-    borderTopRightRadius: radius.cardLg,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: colors.cardBorder,
-    paddingTop: spacing['6'],
-    paddingHorizontal: screenPadding,
-    gap: spacing['5'],
+  // The sheet runs past the bottom edge so only its top corners show rounded.
+  sheetWrap: { position: 'absolute', left: 0, right: 0, bottom: -SHEET_OVERHANG },
+  sheet: { paddingHorizontal: screenPadding, gap: spacing['5'] },
+  grabber: {
+    alignSelf: 'center',
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.accent,
+    opacity: 0.3,
+    marginTop: 10,
+    marginBottom: -spacing['1'],
   },
   sheetBody: { gap: spacing['3'] },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing['2'] },
-  status: { fontFamily: fontFamily.bodySemiBold, fontSize: fontSize.md },
-  name: { fontFamily: fontFamily.heading, fontSize: fontSize['2xl'], color: colors.text },
-  meta: { fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.textMuted },
+  status: { fontFamily: fontFamily.bodyBold, fontSize: 17 },
+  name: { fontFamily: fontFamily.display, fontSize: 30, lineHeight: 30, color: colors.text },
+  meta: { fontFamily: fontFamily.body, fontSize: 14, lineHeight: 20, color: colors.textSecondary },
 
   permission: { paddingHorizontal: screenPadding, paddingBottom: spacing['6'] },
   permissionTop: { paddingTop: spacing['2'], alignItems: 'flex-start' },
   permissionBody: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing['4'] },
-  permissionIcon: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: colors.accentTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing['2'],
-  },
-  permissionTitle: {
-    fontFamily: fontFamily.heading,
-    fontSize: fontSize['2xl'],
-    color: colors.text,
-    textAlign: 'center',
-  },
+  permissionTitle: { ...typography.sectionTitle, color: colors.text, textAlign: 'center' },
   permissionText: {
     fontFamily: fontFamily.body,
-    fontSize: fontSize.base,
+    fontSize: 15,
     lineHeight: 22,
-    color: colors.textMuted,
+    color: colors.textSecondary,
     textAlign: 'center',
   },
 });

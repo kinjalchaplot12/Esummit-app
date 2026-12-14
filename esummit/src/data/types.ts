@@ -120,6 +120,8 @@ export interface SummitDayInfo {
 export interface SummitInfo {
   name: string;
   tagline: string;
+  /** Where it happens, e.g. "MNIT Jaipur". */
+  venue: string;
   /** ISO dates, inclusive. */
   startDate: string;
   endDate: string;

@@ -1,6 +1,6 @@
 /**
- * StateView — centred icon + title + message (+ optional action) for lists
- * that have nothing to show.
+ * StateView — centred bare icon + title + one line (+ optional soft action) for
+ * screens and lists that have nothing to show.
  *   <EmptyState />  nothing matches / nothing saved yet
  *   <ErrorState />  loading failed; "Try again" calls `onRetry`
  */
@@ -8,8 +8,8 @@
 import React from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { CloudOff, type LucideIcon } from 'lucide-react-native';
-import { colors, fontFamily, fontSize, lineHeight, spacing } from '../theme';
-import { Button } from './Button';
+import { colors, fontFamily, iconStroke, spacing, typography } from '../theme';
+import { SoftButton } from './SoftButton';
 
 interface StateViewProps {
   icon: LucideIcon;
@@ -17,29 +17,20 @@ interface StateViewProps {
   message?: string;
   actionLabel?: string;
   onAction?: () => void;
-  tone?: 'neutral' | 'danger';
   style?: StyleProp<ViewStyle>;
 }
 
-function StateView({ icon: Icon, title, message, actionLabel, onAction, tone = 'neutral', style }: StateViewProps) {
+export function EmptyState({ icon: Icon, title, message, actionLabel, onAction, style }: StateViewProps) {
   return (
     <View style={[styles.wrap, style]} accessibilityLiveRegion="polite">
-      <View style={[styles.iconCircle, tone === 'danger' && styles.iconDanger]}>
-        <Icon size={28} color={tone === 'danger' ? colors.danger : colors.accent} strokeWidth={1.75} />
-      </View>
-      <Text style={styles.title} accessibilityRole="header">
+      <Icon size={36} color={colors.accent} strokeWidth={iconStroke} />
+      <Text maxFontSizeMultiplier={1.3} style={styles.title} accessibilityRole="header">
         {title}
       </Text>
       {message ? <Text style={styles.message}>{message}</Text> : null}
-      {actionLabel && onAction ? (
-        <Button label={actionLabel} onPress={onAction} variant="outline" size="sm" style={styles.action} />
-      ) : null}
+      {actionLabel && onAction ? <SoftButton label={actionLabel} onPress={onAction} style={styles.action} /> : null}
     </View>
   );
-}
-
-export function EmptyState(props: Omit<StateViewProps, 'tone'>) {
-  return <StateView {...props} />;
 }
 
 export function ErrorState({
@@ -53,47 +44,22 @@ export function ErrorState({
   onRetry: () => void;
   style?: StyleProp<ViewStyle>;
 }) {
-  return (
-    <StateView
-      icon={CloudOff}
-      tone="danger"
-      title={title}
-      message={message}
-      actionLabel="Try again"
-      onAction={onRetry}
-      style={style}
-    />
-  );
+  return <EmptyState icon={CloudOff} title={title} message={message} actionLabel="Try again" onAction={onRetry} style={style} />;
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    alignItems: 'center',
-    paddingVertical: spacing['10'],
-    paddingHorizontal: spacing['4'],
-    gap: spacing['2'],
-  },
-  iconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: colors.accentTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing['2'],
-  },
-  iconDanger: { backgroundColor: colors.dangerTint },
+  wrap: { alignItems: 'center', paddingVertical: spacing['10'], paddingHorizontal: spacing['4'], gap: spacing['2'] },
   title: {
-    fontFamily: fontFamily.headingSemiBold,
-    fontSize: fontSize.lg,
+    ...typography.sectionTitle,
     color: colors.text,
     textAlign: 'center',
+    marginTop: spacing['2'],
   },
   message: {
     fontFamily: fontFamily.body,
-    fontSize: fontSize.sm,
-    lineHeight: fontSize.sm * lineHeight.normal,
-    color: colors.textMuted,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textSecondary,
     textAlign: 'center',
     maxWidth: 300,
   },

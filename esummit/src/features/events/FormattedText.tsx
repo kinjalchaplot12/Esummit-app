@@ -9,7 +9,7 @@
 
 import React from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
-import { colors, fontFamily, fontSize, lineHeight, spacing } from '../../theme';
+import { colors, fontFamily, fontSize, spacing } from '../../theme';
 
 type Block =
   | { kind: 'heading'; level: 1 | 2 | 3; text: string }
@@ -160,14 +160,14 @@ const styles = StyleSheet.create({
   wrap: { gap: spacing['3'] },
   body: {
     fontFamily: fontFamily.body,
-    fontSize: fontSize.base,
-    lineHeight: fontSize.base * lineHeight.normal,
-    color: colors.textMuted,
+    fontSize: 15,
+    lineHeight: 23,
+    color: colors.textSecondary,
   },
   bold: { fontFamily: fontFamily.bodySemiBold, color: colors.text },
   italic: { fontStyle: 'italic' },
-  link: { fontFamily: fontFamily.bodySemiBold, color: colors.accent, textDecorationLine: 'underline' },
-  heading: { fontFamily: fontFamily.heading, color: colors.text },
+  link: { fontFamily: fontFamily.bodySemiBold, color: colors.accentText, textDecorationLine: 'underline' },
+  heading: { fontFamily: fontFamily.displayBold, color: colors.text },
   h1: { fontSize: fontSize.xl },
   h2: { fontSize: fontSize.lg },
   h3: { fontSize: fontSize.md },
@@ -175,8 +175,8 @@ const styles = StyleSheet.create({
   item: { flexDirection: 'row', gap: spacing['2'] },
   marker: {
     fontFamily: fontFamily.bodySemiBold,
-    fontSize: fontSize.base,
-    lineHeight: fontSize.base * lineHeight.normal,
+    fontSize: 15,
+    lineHeight: 23,
     color: colors.accent,
     minWidth: 16,
   },

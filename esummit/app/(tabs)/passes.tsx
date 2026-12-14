@@ -3,27 +3,39 @@
  *   Has an active pass (GET /users/me/passes): PassCard with the QR from `qrCodeData`
  *     + "Your pass includes".
  *   Otherwise the catalog (GET /passes):
- *     - no passes on the website yet → "Coming Soon" in the middle of the screen
- *     - passes → one card each (name, price, days, perks) with the §12.5 button:
+ *     - no passes on the website yet → "Passes go on sale soon" in the middle of the screen
+ *     - passes → one card each (name, days, price, perks) with the §12.5 button:
  *       "You have this pass" / "On sale soon" / "Buy on website" / "Sold out".
  *   Passes are never sold in the app: "Buy on website" opens the website.
+ *   The tier whose name mentions stay / accommodation is highlighted ("Includes stay").
  *   Pull-to-refresh reloads both.
  */
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useId } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
-import { Check, Ticket } from 'lucide-react-native';
-import { Button, ErrorState, Skeleton, TabScreen } from '../../src/components';
+import Svg, { Defs, Line, Path, Pattern } from 'react-native-svg';
+import { Check, ExternalLink } from 'lucide-react-native';
+import {
+  ErrorState,
+  JAALI_PATH,
+  JAALI_TILE,
+  Skeleton,
+  SoftButton,
+  TabScreen,
+  TactileButton,
+  TitleBar,
+} from '../../src/components';
 import { summit } from '../../src/data/placeholder';
 import { useMyPassesQuery, usePassCatalogQuery } from '../../src/data/queries';
 import { PassCard } from '../../src/features/passes/PassCard';
 import { PassIncludes } from '../../src/features/passes/PassIncludes';
 import { useMaxBrightness } from '../../src/features/passes/useMaxBrightness';
+import { dayCountLabel, validDaysLabel } from '../../src/features/passes/validDays';
 import { formatPrice } from '../../src/lib/format';
 import type { MyPass, PassCatalog, PassCatalogItem } from '../../src/lib/schemas';
 import { usePullToRefresh } from '../../src/lib/usePullToRefresh';
 import { selectUser, useAuthStore } from '../../src/store/authStore';
-import { colors, fontFamily, fontSize, radius, spacing } from '../../src/theme';
+import { colors, fontFamily, iconStroke, radius, registrationCard, spacing, typography } from '../../src/theme';
 
 export default function PassesScreen(): React.JSX.Element {
   const user = useAuthStore(selectUser);
@@ -49,9 +61,11 @@ export default function PassesScreen(): React.JSX.Element {
       <View key={p.id} style={styles.mine}>
         <PassCard
           summitName={summit.name}
+          venue={summit.venue}
           tierName={p.type.name}
           holderName={user?.name ?? ''}
           passCode={p.passCode}
+          valid={validDaysLabel(p.validDays) ?? dayCountLabel(summit.days.length)}
           qrValue={p.qrCodeData}
         />
         <PassIncludes items={p.type.features} />
@@ -60,8 +74,8 @@ export default function PassesScreen(): React.JSX.Element {
   } else if (catalog.isPending) {
     body = (
       <View style={styles.list} accessible accessibilityLabel="Loading passes" accessibilityRole="progressbar">
-        <Skeleton height={220} borderRadius={radius.card} />
-        <Skeleton height={220} borderRadius={radius.card} />
+        <Skeleton height={260} borderRadius={22} />
+        <Skeleton height={260} borderRadius={22} />
       </View>
     );
   } else if (catalog.isError) {
@@ -73,10 +87,12 @@ export default function PassesScreen(): React.JSX.Element {
   }
 
   return (
-    <TabScreen contentStyle={styles.content} refreshing={refreshing} onRefresh={onRefresh}>
-      <Text style={styles.title} accessibilityRole="header">
-        {active.length > 0 ? 'My Pass' : 'Passes'}
-      </Text>
+    <TabScreen
+      header={<TitleBar title={active.length > 0 ? 'My pass' : 'Passes'} />}
+      contentStyle={styles.content}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+    >
       {body}
     </TabScreen>
   );
@@ -84,36 +100,74 @@ export default function PassesScreen(): React.JSX.Element {
 
 // ─── Coming soon (no passes on the website yet) ───────────────────────────────
 
+const T_W = 200;
+const T_H = 124;
+const T_R = 18;
+const T_N = 14;
+/** Ticket outline with a half-circle notch cut into each side. */
+const TICKET_PATH = [
+  `M${T_R} 1 H${T_W - T_R}`,
+  `A${T_R - 1} ${T_R - 1} 0 0 1 ${T_W - 1} ${T_R}`,
+  `V${T_H / 2 - T_N}`,
+  `A${T_N} ${T_N} 0 0 0 ${T_W - 1} ${T_H / 2 + T_N}`,
+  `V${T_H - T_R}`,
+  `A${T_R - 1} ${T_R - 1} 0 0 1 ${T_W - T_R} ${T_H - 1}`,
+  `H${T_R}`,
+  `A${T_R - 1} ${T_R - 1} 0 0 1 1 ${T_H - T_R}`,
+  `V${T_H / 2 + T_N}`,
+  `A${T_N} ${T_N} 0 0 0 1 ${T_H / 2 - T_N}`,
+  `V${T_R}`,
+  `A${T_R - 1} ${T_R - 1} 0 0 1 ${T_R} 1 Z`,
+].join(' ');
+
 function ComingSoon() {
+  const id = useId().replace(/:/g, '');
   return (
-    <View style={styles.comingSoon} accessible accessibilityLabel="Passes coming soon">
-      <View style={styles.comingIcon}>
-        <Ticket size={32} color={colors.onPrimary} strokeWidth={2} />
-      </View>
-      <Text style={styles.comingTitle}>Coming Soon</Text>
-      <Text style={styles.comingText}>E-Summit ’27 passes will be available here soon.</Text>
+    <View style={styles.comingSoon} accessible accessibilityLabel="Passes go on sale soon">
+      <Svg width={T_W} height={T_H} style={styles.ticketArt}>
+        <Defs>
+          <Pattern id={`j${id}`} width={JAALI_TILE} height={JAALI_TILE} patternUnits="userSpaceOnUse">
+            <Path d={JAALI_PATH} stroke={colors.accent} strokeWidth={1} fill="none" opacity={0.12} />
+          </Pattern>
+        </Defs>
+        <Path d={TICKET_PATH} fill={`url(#j${id})`} />
+        <Path d={TICKET_PATH} fill="none" stroke={colors.accent} strokeOpacity={0.4} strokeWidth={1.5} />
+        <Line
+          x1={T_N + 6}
+          y1={T_H / 2}
+          x2={T_W - T_N - 6}
+          y2={T_H / 2}
+          stroke={colors.accent}
+          strokeOpacity={0.4}
+          strokeWidth={1}
+          strokeDasharray="5 5"
+        />
+      </Svg>
+      <Text maxFontSizeMultiplier={1.3} style={styles.comingTitle}>Passes go on sale soon</Text>
+      <Text style={styles.comingText}>We'll let you know when they're live on the website.</Text>
     </View>
   );
 }
 
 // ─── Catalog ──────────────────────────────────────────────────────────────────
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** India date "2027-01-16" → "Day 1 · 16 Jan" for summit days, else "16 Jan". */
-function dayLabel(date: string): string {
-  const short = `${Number(date.slice(8, 10))} ${MONTHS[Number(date.slice(5, 7)) - 1] ?? ''}`.trim();
-  const day = summit.days.find((d) => d.date === date);
-  return day ? `${day.label} · ${short}` : short;
-}
+/** The tier that includes accommodation gets the highlight (none if no name matches). */
+const isStayTier = (name: string) => /stay|accommodation/i.test(name);
 
 function Catalog({ catalog }: { catalog: PassCatalog }) {
+  const highlightId = catalog.passes.find((p) => isStayTier(p.name))?.id ?? null;
   return (
     <>
-      <Text style={styles.subtitle}>Passes are bought on the website and show up here right after.</Text>
+      <Text style={styles.intro}>Passes are bought on the website and show up here right after.</Text>
       <View style={styles.list}>
         {catalog.passes.map((p) => (
-          <PassTierCard key={p.id} pass={p} checkoutEnabled={catalog.checkoutEnabled} buyUrl={catalog.buyUrl} />
+          <PassTierCard
+            key={p.id}
+            pass={p}
+            highlighted={p.id === highlightId}
+            checkoutEnabled={catalog.checkoutEnabled}
+            buyUrl={catalog.buyUrl}
+          />
         ))}
       </View>
     </>
@@ -122,87 +176,118 @@ function Catalog({ catalog }: { catalog: PassCatalog }) {
 
 function PassTierCard({
   pass,
+  highlighted,
   checkoutEnabled,
   buyUrl,
 }: {
   pass: PassCatalogItem;
+  highlighted: boolean;
   checkoutEnabled: boolean;
   buyUrl: string;
 }) {
   const price = formatPrice(pass.priceInPaise / 100);
+  const per = pass.priceInPaise > 0 ? (pass.pricing === 'PER_TEAM' ? 'per team' : 'per person') : null;
+  const days = validDaysLabel(pass.validDays);
 
   // §12.5 button order.
-  let button: { label: string; onPress?: () => void };
-  if (pass.owned) button = { label: 'You have this pass' };
+  let button: { label: string; onPress?: () => void; owned?: boolean };
+  if (pass.owned) button = { label: 'You have this pass', owned: true };
   else if (!checkoutEnabled) button = { label: 'On sale soon' };
   else if (pass.available)
     button = { label: 'Buy on website', onPress: () => void Linking.openURL(buyUrl).catch(() => undefined) };
   else button = { label: pass.status === 'SOLD_OUT' ? 'Sold out' : 'Not available right now' };
 
+  const a11y = `${pass.name}, ${price}${per ? ` ${per}` : ''}. ${button.label}`;
+
   return (
-    <View style={styles.tier}>
-      <View style={styles.tierTop}>
+    <View style={[styles.tier, highlighted && styles.tierHighlighted]}>
+      <View style={styles.tierHead}>
         <Text style={styles.tierName}>{pass.name}</Text>
-        <Text style={styles.price}>
-          {price}
-          {pass.pricing === 'PER_TEAM' && pass.priceInPaise > 0 ? <Text style={styles.per}> / team</Text> : null}
-        </Text>
+        {highlighted ? (
+          <View style={styles.stayChip}>
+            <Text style={styles.stayChipText}>Includes stay</Text>
+          </View>
+        ) : null}
       </View>
-      {pass.validDays.length > 0 ? (
-        <Text style={styles.days}>{pass.validDays.map(dayLabel).join('  ·  ')}</Text>
+      {days ? (
+        <Text style={styles.secondary}>
+          {dayCountLabel(pass.validDays.length)}, {days}
+        </Text>
       ) : null}
-      {pass.description ? <Text style={styles.description}>{pass.description}</Text> : null}
-      {pass.features.map((line) => (
-        <View key={line} style={styles.include}>
-          <Check size={16} color={colors.accent} strokeWidth={2.5} />
-          <Text style={styles.includeText}>{line}</Text>
+      {pass.description ? <Text style={styles.secondary}>{pass.description}</Text> : null}
+
+      <View style={styles.priceRow}>
+        <Text maxFontSizeMultiplier={1.3} style={styles.price}>{price}</Text>
+        {per ? <Text style={styles.per}>{per}</Text> : null}
+      </View>
+
+      {pass.features.length > 0 ? (
+        <View style={styles.perks}>
+          {pass.features.map((line) => (
+            <View key={line} style={styles.perk}>
+              <Check size={18} color={colors.accent} strokeWidth={iconStroke} />
+              <Text style={styles.perkText}>{line}</Text>
+            </View>
+          ))}
         </View>
-      ))}
-      <Button
-        label={button.label}
-        accessibilityLabel={`${pass.name}, ${price}. ${button.label}`}
-        onPress={button.onPress ?? (() => undefined)}
-        disabled={!button.onPress}
-        fullWidth
-        style={styles.cta}
-      />
+      ) : null}
+
+      <View style={styles.cta}>
+        {button.owned ? (
+          <View style={styles.owned} accessible accessibilityLabel={a11y}>
+            <Check size={18} color={colors.accent} strokeWidth={iconStroke} />
+            <Text style={styles.ownedText}>{button.label}</Text>
+          </View>
+        ) : button.onPress && highlighted ? (
+          <TactileButton
+            label={button.label}
+            onPress={button.onPress}
+            size="lg"
+            fullWidth
+            accessibilityLabel={a11y}
+            rightIcon={<ExternalLink size={18} color={colors.text} strokeWidth={iconStroke} />}
+          />
+        ) : button.onPress ? (
+          <SoftButton
+            label={button.label}
+            onPress={button.onPress}
+            trailingIcon={ExternalLink}
+            fullWidth
+            accessibilityLabel={a11y}
+          />
+        ) : (
+          <SoftButton label={button.label} onPress={() => undefined} disabled fullWidth accessibilityLabel={a11y} />
+        )}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   content: { gap: spacing['4'], flexGrow: 1 },
-  title: { fontFamily: fontFamily.heading, fontSize: fontSize['3xl'], color: colors.text },
-  subtitle: { fontFamily: fontFamily.body, fontSize: fontSize.base, color: colors.textMuted, marginTop: -spacing['2'] },
+  intro: { fontFamily: fontFamily.body, fontSize: 14, lineHeight: 20, color: colors.textSecondary },
   list: { gap: spacing['4'] },
-  mine: { gap: spacing['4'] },
-  comingSoon: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing['3'], paddingBottom: spacing['10'] },
-  comingIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing['2'],
-  },
-  comingTitle: { fontFamily: fontFamily.heading, fontSize: fontSize['3xl'], color: colors.text },
-  comingText: { fontFamily: fontFamily.body, fontSize: fontSize.base, color: colors.textMuted, textAlign: 'center' },
-  tier: {
-    backgroundColor: colors.card,
-    borderColor: colors.cardBorder,
-    borderWidth: 1,
-    borderRadius: radius.card,
-    padding: spacing['5'],
-    gap: spacing['2'],
-  },
-  tierTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: spacing['1'] },
-  tierName: { flex: 1, fontFamily: fontFamily.heading, fontSize: fontSize.xl, color: colors.text },
-  price: { fontFamily: fontFamily.heading, fontSize: fontSize.xl, color: colors.accent },
-  per: { fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.textMuted },
-  days: { fontFamily: fontFamily.bodySemiBold, fontSize: fontSize.sm, color: colors.text },
-  description: { fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.textMuted },
-  include: { flexDirection: 'row', alignItems: 'center', gap: spacing['2'] },
-  includeText: { flex: 1, fontFamily: fontFamily.body, fontSize: fontSize.base, color: colors.textMuted },
+  mine: { gap: 28 },
+
+  comingSoon: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing['2'], paddingBottom: spacing['10'] },
+  ticketArt: { marginBottom: spacing['5'] },
+  comingTitle: { ...typography.sectionTitle, fontSize: 28, lineHeight: 30, color: colors.text, textAlign: 'center' },
+  comingText: { fontFamily: fontFamily.body, fontSize: 14, lineHeight: 20, color: colors.textSecondary, textAlign: 'center' },
+
+  tier: { backgroundColor: colors.surface, borderRadius: 22, padding: 18, gap: spacing['2'] },
+  tierHighlighted: { borderWidth: 1, borderColor: registrationCard.ring },
+  tierHead: { flexDirection: 'row', alignItems: 'center', gap: spacing['2'], flexWrap: 'wrap' },
+  tierName: { flexShrink: 1, fontFamily: fontFamily.bodyBold, fontSize: 17, color: colors.text },
+  stayChip: { borderRadius: radius.chip, backgroundColor: colors.surfaceRaised, paddingVertical: 3, paddingHorizontal: 8 },
+  stayChipText: { fontFamily: fontFamily.bodySemiBold, fontSize: 12, color: colors.accent },
+  secondary: { fontFamily: fontFamily.body, fontSize: 13.5, lineHeight: 19, color: colors.textSecondary },
+  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing['2'], marginTop: spacing['2'] },
+  price: { ...typography.price, color: colors.accentText },
+  per: { fontFamily: fontFamily.bodyMedium, fontSize: 13, color: colors.textTertiary },
+  perks: { gap: spacing['2'], marginTop: spacing['1'] },
+  perk: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  perkText: { flex: 1, fontFamily: fontFamily.body, fontSize: 14, lineHeight: 20, color: colors.textSecondary },
   cta: { marginTop: spacing['3'] },
+  owned: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing['2'], minHeight: 48 },
+  ownedText: { fontFamily: fontFamily.bodySemiBold, fontSize: 15, color: colors.accent },
 });
