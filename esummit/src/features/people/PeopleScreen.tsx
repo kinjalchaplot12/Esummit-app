@@ -71,7 +71,7 @@ export function PeopleScreen({ title, pastLabel, emptyIcon, emptyTitle, query }:
   } else if (query.isError) {
     body = <ErrorState title={`Could not load ${title.toLowerCase()}`} onRetry={() => void query.refetch()} />;
   } else if (all.length === 0) {
-    body = <EmptyState icon={emptyIcon} title={emptyTitle} message="They'll be announced soon." />;
+    body = <EmptyState icon={emptyIcon} title={emptyTitle} message="No profiles are available in the app right now." />;
   } else {
     body = (
       <>
@@ -84,7 +84,7 @@ export function PeopleScreen({ title, pastLabel, emptyIcon, emptyTitle, query }:
           <View style={styles.note}>
             <Info size={18} color={colors.accent} strokeWidth={iconStroke} />
             <Text style={styles.noteText}>
-              {pastLabel} from earlier E-Summits. This year's will be announced soon.
+              {pastLabel} from earlier E-Summits.
             </Text>
           </View>
         ) : null}

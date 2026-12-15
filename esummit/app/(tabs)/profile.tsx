@@ -14,8 +14,8 @@
  * Guests see a card asking them to log in instead.
  */
 
-import React, { useCallback, useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -30,10 +30,18 @@ import {
   ScanLine,
   User,
   UserPen,
+  CircleHelp,
+  Info,
+  ShieldCheck,
+  FileText,
+  Instagram,
+  Linkedin,
+  Youtube,
   type LucideIcon,
 } from 'lucide-react-native';
 import { Jaali, PressableScale, TabScreen, TactileButton, TitleBar } from '../../src/components';
 import { summit } from '../../src/data/placeholder';
+import ENV from '../../src/config/env';
 import {
   useEntryQrQuery,
   useEventsQuery,
@@ -125,10 +133,12 @@ function SignedIn() {
   const hydrateBookmarks = useBookmarkStore((s) => s.hydrate);
   const { data: events } = useEventsQuery();
   const registeredCount = (events ?? []).filter((e) => e.isRegistered).length;
+  const [photoFailed, setPhotoFailed] = useState(false);
 
   useEffect(() => {
     void hydrateBookmarks();
   }, [hydrateBookmarks]);
+  useEffect(() => setPhotoFailed(false), [user?.profilePhotoUrl]);
 
   if (!user) return null;
 
@@ -156,8 +166,11 @@ function SignedIn() {
   const more: MenuItem[] = [
     { icon: Bell, label: 'Notifications', onPress: () => router.push('/notifications'), count: unread },
     { icon: Siren, label: 'Emergency contacts', onPress: () => router.push('/help') },
-    { icon: LogOut, label: 'Log out', onPress: () => void onLogout(), danger: true },
-    { icon: Trash2, label: 'Delete account', onPress: () => router.push('/delete-account'), danger: true },
+  ];
+  const about: MenuItem[] = [
+    { icon: Info, label: 'About E-Cell MNIT Jaipur', onPress: () => openLink('https://ecellmnit.org.in/about') },
+    { icon: ShieldCheck, label: 'Privacy policy', onPress: () => openLink(ENV.PRIVACY_URL) },
+    { icon: FileText, label: 'Terms and conditions', onPress: () => openLink(ENV.TERMS_URL) },
   ];
 
   return (
@@ -176,7 +189,11 @@ function SignedIn() {
         <View style={styles.avatarRow}>
           <View style={styles.avatarRing}>
             <View style={styles.avatar}>
-              <Text maxFontSizeMultiplier={1.3} style={styles.avatarText}>{initials(user.name) || '?'}</Text>
+              {user.profilePhotoUrl && !photoFailed ? (
+                <Image source={{ uri: user.profilePhotoUrl }} style={styles.profilePhoto} resizeMode="cover" onError={() => setPhotoFailed(true)} />
+              ) : (
+                <Text maxFontSizeMultiplier={1.3} style={styles.avatarText}>{initials(user.name) || '?'}</Text>
+              )}
             </View>
           </View>
           <TactileButton
@@ -214,10 +231,86 @@ function SignedIn() {
         </View>
       </View>
 
-      <MenuList items={mine} />
-      <MenuList items={more} />
+      <View style={styles.group}>
+        <Text style={styles.groupTitle}>My activity</Text>
+        <MenuList items={mine} />
+      </View>
+      <View style={styles.group}>
+        <Text style={styles.groupTitle}>Help & notifications</Text>
+        <MenuList items={more} />
+      </View>
+      <FaqSection />
+      <FollowUs />
+      <View style={styles.group}>
+        <Text style={styles.groupTitle}>About</Text>
+        <MenuList items={about} />
+      </View>
+      <View style={styles.group}>
+        <Text style={styles.groupTitle}>Account</Text>
+        <MenuList items={[
+          { icon: LogOut, label: 'Log out', onPress: () => void onLogout(), danger: true },
+          { icon: Trash2, label: 'Delete account', onPress: () => router.push('/delete-account'), danger: true },
+        ]} />
+      </View>
     </>
   );
+}
+
+function openLink(url: string) {
+  void Linking.openURL(url).catch(() => undefined);
+}
+
+const PROFILE_FAQS: { question: string; answer?: string; url?: string }[] = [
+  { question: 'About E-Cell, MNIT Jaipur', url: 'https://ecellmnit.org.in/' },
+  { question: 'Where can I find my pass?', answer: 'Open the Passes tab or tap “Show my pass” above.' },
+  { question: 'Where can I get help during the event?', answer: 'Open Emergency contacts above for on-campus assistance.' },
+];
+
+function FaqSection() {
+  const [open, setOpen] = useState<number | null>(null);
+  return <View style={styles.group}>
+    <Text style={styles.groupTitle}>FAQs</Text>
+    <View style={styles.list}>
+      {PROFILE_FAQS.map((item, index) => <Pressable
+        key={item.question}
+        onPress={() => item.url ? openLink(item.url) : setOpen(open === index ? null : index)}
+        accessibilityRole={item.url ? 'link' : 'button'}
+        accessibilityState={item.url ? undefined : { expanded: open === index }}
+        style={[styles.faqRow, index > 0 && styles.faqDivider]}
+      >
+        <CircleHelp size={20} color={colors.accent} strokeWidth={iconStroke} />
+        <View style={styles.faqText}>
+          <Text style={styles.rowLabel}>{item.question}</Text>
+          {open === index && item.answer ? <Text style={styles.faqAnswer}>{item.answer}</Text> : null}
+        </View>
+        <ChevronRight size={18} color={colors.chevron} strokeWidth={iconStroke} style={open === index && styles.faqOpen} />
+      </Pressable>)}
+    </View>
+  </View>;
+}
+
+const SOCIALS = [
+  { label: 'LinkedIn', icon: Linkedin, url: 'https://www.linkedin.com/company/e-cell-mnit-jaipur' },
+  { label: 'Instagram', icon: Instagram, url: 'https://www.instagram.com/e_cell_mnit/' },
+  { label: 'YouTube', icon: Youtube, url: 'https://www.youtube.com/@ECellMNITJaipur' },
+];
+
+function FollowUs() {
+  return <View style={styles.group}>
+    <Text style={styles.groupTitle}>Follow us</Text>
+    <View style={styles.socialRow}>
+      {SOCIALS.map(({ label, icon: Icon, url }) => <PressableScale
+        key={label}
+        onPress={() => openLink(url)}
+        accessibilityRole="link"
+        accessibilityLabel={`Open ${label}`}
+        style={styles.socialLink}
+      >
+        <Icon size={22} color={colors.accent} strokeWidth={iconStroke} />
+        <Text style={styles.socialLabel}>{label}</Text>
+      </PressableScale>)}
+    </View>
+  </View>;
 }
 
 function Fact({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
@@ -299,7 +392,7 @@ const styles = StyleSheet.create({
   content: { gap: spacing['4'] },
 
   // Badge
-  badge: { backgroundColor: colors.surface, borderRadius: radius.cardLg, overflow: 'hidden' },
+  badge: { backgroundColor: colors.profileSurface, borderRadius: radius.cardLg, borderWidth: 1, borderColor: colors.profileBorder, overflow: 'hidden' },
   band: { height: BAND, alignItems: 'center', overflow: 'hidden' },
   slot: {
     marginTop: 12,
@@ -321,7 +414,7 @@ const styles = StyleSheet.create({
   },
   /** 48px button centred on the band's bottom edge. */
   passButton: { marginTop: AVATAR / 2 + RING - 24 },
-  avatarRing: { padding: RING, borderRadius: 24 + RING, backgroundColor: colors.surface },
+  avatarRing: { padding: RING, borderRadius: 24 + RING, backgroundColor: colors.profileSurface },
   avatar: {
     width: AVATAR,
     height: AVATAR,
@@ -329,7 +422,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
+  profilePhoto: { width: '100%', height: '100%' },
   avatarText: { fontFamily: fontFamily.display, fontSize: 30, color: colors.onAccent },
   identity: { paddingHorizontal: 20, paddingTop: spacing['3'], gap: 2 },
   name: { ...typography.screenTitle, fontSize: 30, lineHeight: 30, color: colors.text },
@@ -353,7 +448,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
     paddingVertical: spacing['2'],
     borderTopWidth: 1,
-    borderTopColor: colors.divider,
+    borderTopColor: colors.profileBorder,
   },
   stat: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 6, minHeight: minTouchTarget, paddingTop: 10 },
   statDivider: { width: 1, height: 24, backgroundColor: colors.divider, marginRight: 16 },
@@ -362,9 +457,9 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
 
   // Lists
-  list: { backgroundColor: colors.surface, borderRadius: radius.list, overflow: 'hidden' },
+  list: { backgroundColor: colors.profileSurface, borderRadius: radius.list, borderWidth: 1, borderColor: colors.profileBorder, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, paddingHorizontal: 16 },
-  divider: { position: 'absolute', left: INSET, right: 0, bottom: 0, height: 1, backgroundColor: colors.divider },
+  divider: { position: 'absolute', left: INSET, right: 0, bottom: 0, height: 1, backgroundColor: colors.profileBorder },
   rowLabel: { flex: 1, fontFamily: fontFamily.bodySemiBold, fontSize: 15, color: colors.text },
   rowValue: { fontFamily: fontFamily.body, fontSize: 14, color: colors.textSecondary },
   countPill: {
@@ -378,9 +473,19 @@ const styles = StyleSheet.create({
   },
   countText: { fontFamily: fontFamily.bodyBold, fontSize: 12.5, color: colors.background },
   danger: { color: colors.danger },
+  group: { gap: spacing['2'] },
+  groupTitle: { fontFamily: fontFamily.displayBold, fontSize: 21, color: colors.text, marginLeft: 4 },
+  faqRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, padding: 16 },
+  faqDivider: { borderTopWidth: 1, borderTopColor: colors.profileBorder },
+  faqText: { flex: 1, gap: 6 },
+  faqAnswer: { fontFamily: fontFamily.body, fontSize: 14, lineHeight: 20, color: colors.textSecondary },
+  faqOpen: { transform: [{ rotate: '90deg' }] },
+  socialRow: { flexDirection: 'row', gap: spacing['2'] },
+  socialLink: { flex: 1, minHeight: 76, alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: colors.profileSurface, borderRadius: radius.list, borderWidth: 1, borderColor: colors.profileBorder },
+  socialLabel: { fontFamily: fontFamily.bodySemiBold, fontSize: 12, color: colors.text },
 
   // Guest
-  guestCard: { backgroundColor: colors.surface, borderRadius: radius.cardLg, padding: 20, gap: spacing['2'] },
+  guestCard: { backgroundColor: colors.profileSurface, borderRadius: radius.cardLg, borderWidth: 1, borderColor: colors.profileBorder, padding: 20, gap: spacing['2'] },
   guestTitle: { ...typography.sectionTitle, color: colors.text, marginTop: spacing['2'] },
   guestCta: { marginTop: spacing['3'] },
   textLink: { minHeight: minTouchTarget, alignItems: 'center', justifyContent: 'center' },

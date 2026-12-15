@@ -16,7 +16,7 @@ export default function InvestorsScreen(): React.JSX.Element {
       title="Investors"
       pastLabel="Past investors"
       emptyIcon={BadgeIndianRupee}
-      emptyTitle="No investors yet"
+      emptyTitle="No investors available"
       query={query}
     />
   );

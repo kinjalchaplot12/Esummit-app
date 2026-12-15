@@ -3,7 +3,7 @@
  *   Investors (first): "Investors 2027" (only once this year's are published),
  *             then "Past investors" (See all → the Past tab).
  *   Speakers: the same two rows.
- *   Sponsors: one row of square white logo tiles: this year's, else past, else hidden.
+ *   Sponsors: current and past rows appear independently when returned by the API.
  * Rows slide sideways on their own (Marquee), like the website: holding stops
  * them, swiping scrolls by hand, and they slide again after you let go.
  * Each block hides itself while loading, on error, and when empty.
@@ -131,13 +131,22 @@ export function SponsorsShowcase(): React.JSX.Element | null {
   const { data } = useSponsorsQuery();
   if (!data || data.length === 0) return null;
   const current = data.filter((s) => !s.isPast);
-  const list: Sponsor[] = current.length > 0 ? current : data.filter((s) => s.isPast);
+  const past = data.filter((s) => s.isPast);
 
   return (
+    <View style={styles.block}>
+      {current.length > 0 ? <SponsorRow title="Sponsors" sponsors={current} /> : null}
+      {past.length > 0 ? <SponsorRow title="Past partners" sponsors={past} /> : null}
+    </View>
+  );
+}
+
+function SponsorRow({ title, sponsors }: { title: string; sponsors: Sponsor[] }) {
+  return (
     <View>
-      <Header title="Sponsors" href="/sponsors" />
+      <Header title={title} href="/sponsors" />
       <Marquee speed={40} gap={GAP} style={styles.marquee}>
-        {list.map((s) => (
+        {sponsors.map((s) => (
           <PressableScale
             key={s.id}
             disabled={!s.websiteUrl}

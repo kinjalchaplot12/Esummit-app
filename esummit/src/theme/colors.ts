@@ -22,6 +22,9 @@ export const colors = {
   background: palette.ink,
   stage: palette.night,
   surface: palette.plum,
+  /** Quiet neutral cards for the Profile screen. */
+  profileSurface: '#1A1A1A',
+  profileBorder: '#2A2A2A',
   /** A step darker than surface: long lists that sit on the page (Campus places). */
   surfaceDim: '#120C1E',
   surfaceRaised: palette.aubergine,

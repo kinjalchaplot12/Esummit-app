@@ -47,7 +47,7 @@ export default function SponsorsScreen(): React.JSX.Element {
   } else if (isError) {
     body = <ErrorState title="Could not load sponsors" onRetry={() => void refetch()} />;
   } else if (data.length === 0) {
-    body = <EmptyState icon={Handshake} title="No sponsors yet" message="Our partners will be announced soon." />;
+    body = <EmptyState icon={Handshake} title="No sponsors available" message="No partners are visible in the app right now." />;
   } else {
     const groups = [
       ...byTier(data.filter((s) => !s.isPast)),

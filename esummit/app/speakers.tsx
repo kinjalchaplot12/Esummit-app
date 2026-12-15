@@ -16,7 +16,7 @@ export default function SpeakersScreen(): React.JSX.Element {
       title="Speakers"
       pastLabel="Past speakers"
       emptyIcon={Mic}
-      emptyTitle="No speakers yet"
+      emptyTitle="No speakers available"
       query={query}
     />
   );

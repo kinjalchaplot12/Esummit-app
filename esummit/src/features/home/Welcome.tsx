@@ -9,17 +9,18 @@
  * re-render every second.
  */
 
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Header, Jaali, RollingNumber, Spotlight, TactileButton } from '../../components';
+import { Header, Jaali, RollingNumber, SoftButton, Spotlight, TactileButton, PressableScale } from '../../components';
 import { summit } from '../../data/placeholder';
 import { useEventsQuery } from '../../data/queries';
 import { countdownTo } from '../../lib/schedule';
 import { useNow } from '../../lib/useNow';
 import { colors, fontFamily, glass, radius, screenPadding, spacing, typography } from '../../theme';
-import { istInstant } from '../events/model';
+import type { AppEvent } from '../events/model';
+import { countdownNow, stageForMode, summitStart, type StageMode } from './eventLifecycle';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -33,12 +34,10 @@ export function summitDateRange(start: string, end: string): string {
   return `${sd} ${MONTHS[sm - 1]}${sy === ey ? '' : ` ${sy}`} – ${ed} ${MONTHS[em - 1]} ${ey}`;
 }
 
-/** Midnight India time on day 1, wherever the phone is. */
-const start = istInstant(summit.startDate);
-
 export function Welcome(): React.JSX.Element {
   const insets = useSafeAreaInsets();
   const { data: events, isError } = useEventsQuery();
+  const [preview, setPreview] = useState<{ mode: StageMode; selectedAt: Date }>({ mode: 'auto', selectedAt: new Date() });
 
   return (
     <View style={[styles.stage, { paddingTop: insets.top }]}>
@@ -59,7 +58,8 @@ export function Welcome(): React.JSX.Element {
           </Text>
         ) : null}
       </View>
-      <CountdownBar />
+      <EventStatus events={events ?? []} preview={preview} />
+      {__DEV__ ? <StagePreview mode={preview.mode} onSelect={(mode) => setPreview({ mode, selectedAt: new Date() })} /> : null}
     </View>
   );
 }
@@ -71,10 +71,39 @@ const UNITS = [
   { key: 'secs', unit: 's', label: 'seconds' },
 ] as const;
 
-/** Hidden once the summit has started. */
-function CountdownBar(): React.JSX.Element | null {
-  const c = countdownTo(start, useNow(1000));
-  if (c.done) return null;
+function EventStatus({ events, preview }: { events: AppEvent[]; preview: { mode: StageMode; selectedAt: Date } }): React.JSX.Element {
+  const now = useNow(1000);
+  const stage = stageForMode(now, preview.mode);
+  const c = countdownTo(summitStart, countdownNow(now, preview.mode, preview.selectedAt));
+
+  if (stage === 'during') {
+    const live = events.find((e) => e.startsAt && e.startsAt <= now && e.endsAt && now < e.endsAt);
+    return (
+      <View style={styles.bar}>
+        <View style={styles.statusCopy}>
+          <Text style={styles.liveLabel}>● LIVE NOW</Text>
+          <Text style={styles.statusTitle}>E-Summit is live!</Text>
+          <Text style={styles.statusDetail}>{live ? `${live.name} · ${live.venue}` : `${summit.venue} · ${summitDateRange(summit.startDate, summit.endDate)}`}</Text>
+        </View>
+        <View style={styles.actions}>
+          <TactileButton label="My Pass" onPress={() => router.push('/(tabs)/passes')} />
+          <SoftButton label="Live Schedule" onPress={() => router.push('/(tabs)/events')} />
+        </View>
+      </View>
+    );
+  }
+
+  if (stage === 'after') {
+    return (
+      <View style={styles.bar}>
+        <View style={styles.statusCopy}>
+          <Text style={styles.statusTitle}>Thank you for being part of E-Summit ’27!</Text>
+          <Text style={styles.statusDetail}>Explore more moments from E-Cell, MNIT Jaipur.</Text>
+        </View>
+        <SoftButton label="Highlights" onPress={() => void Linking.openURL('https://ecellmnit.org.in/gallery').catch(() => undefined)} />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.bar}>
@@ -101,6 +130,30 @@ function CountdownBar(): React.JSX.Element | null {
       <TactileButton label="Get pass" onPress={() => router.push('/(tabs)/passes')} />
     </View>
   );
+}
+
+const PREVIEW_MODES: { mode: StageMode; label: string }[] = [
+  { mode: 'auto', label: 'AUTO / REAL DATE' },
+  { mode: 'before', label: 'BEFORE EVENT' },
+  { mode: 'during', label: 'DURING EVENT' },
+  { mode: 'after', label: 'AFTER EVENT' },
+];
+
+function StagePreview({ mode, onSelect }: { mode: StageMode; onSelect: (mode: StageMode) => void }) {
+  return <View style={styles.preview}>
+    <Text style={styles.previewTitle}>DEV ONLY · EVENT STAGE</Text>
+    <View style={styles.previewOptions}>
+      {PREVIEW_MODES.map((option) => <PressableScale
+        key={option.mode}
+        onPress={() => onSelect(option.mode)}
+        accessibilityRole="button"
+        accessibilityState={{ selected: mode === option.mode }}
+        style={[styles.previewOption, mode === option.mode && styles.previewSelected]}
+      >
+        <Text style={styles.previewText}>{option.label}</Text>
+      </PressableScale>)}
+    </View>
+  </View>;
 }
 
 const styles = StyleSheet.create({
@@ -136,4 +189,15 @@ const styles = StyleSheet.create({
   groups: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   group: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   unit: { fontFamily: fontFamily.bodyMedium, fontSize: 11, lineHeight: 14, color: colors.textSecondary, marginBottom: 2 },
+  statusCopy: { flex: 1, minWidth: 180, gap: 4 },
+  liveLabel: { fontFamily: fontFamily.bodyBold, fontSize: 12, color: colors.accentText },
+  statusTitle: { fontFamily: fontFamily.displayBold, fontSize: 25, lineHeight: 29, color: colors.text },
+  statusDetail: { fontFamily: fontFamily.body, fontSize: 13, color: colors.textSecondary },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing['2'] },
+  preview: { marginHorizontal: screenPadding, marginTop: spacing['3'], gap: spacing['2'] },
+  previewTitle: { fontFamily: fontFamily.bodyBold, fontSize: 11, color: colors.textTertiary },
+  previewOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing['2'] },
+  previewOption: { paddingHorizontal: 10, paddingVertical: 9, borderRadius: radius.chip, borderWidth: 1, borderColor: colors.divider },
+  previewSelected: { backgroundColor: colors.surfaceRaised, borderColor: colors.accentText },
+  previewText: { fontFamily: fontFamily.bodyMedium, fontSize: 10, color: colors.text },
 });
