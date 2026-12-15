@@ -407,6 +407,33 @@ function route(method: string, path: string, body: Record<string, unknown> | und
   if (key === 'POST /users/me/notifications/read') return needMe() ?? ok({ marked: 0 });
   // Requested app-only table; the mock has no contacts ("Contacts coming soon").
   if (key === 'GET /emergency-contacts') return ok({ contacts: [] });
+  // §4.4 Delete account (mock: nothing is really deleted; the session ends)
+  if (key === 'GET /users/me/delete') {
+    return (
+      needMe() ??
+      ok({
+        canDelete: true,
+        blockers: [],
+        keepsLogin: false,
+        registrations: 0,
+        teams: [],
+        filesDeleted: 0,
+        isAmbassador: false,
+        isInfluencer: false,
+        influencerVotes: 0,
+        needsPassword: true,
+        hasApple: false,
+      })
+    );
+  }
+  if (key === 'POST /users/me/delete') {
+    const denied = needMe();
+    if (denied) return denied;
+    if (body?.confirm !== 'DELETE') return validation('confirm', 'Type DELETE to confirm.');
+    if (!body?.password) return fail(400, 'WRONG_PASSWORD', 'Wrong password.');
+    for (const [t, id] of sessions) if (id === me!.id) sessions.delete(t);
+    return ok({ deleted: true, loginDeleted: true, message: 'Your account has been deleted.' });
+  }
 
   // §3 Events
   if (key === 'GET /events') {

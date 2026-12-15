@@ -8,10 +8,12 @@
  *
  *   Header        close, "Scanner", who's scanning
  *   Scanning for  the gate or an event (remembered on the device) + the count line
- *   Camera        back camera, QR only, square with lavender corners; Start / Stop camera,
- *                 torch. Each QR is checked once while in view (scanGate.ts); one request
+ *   Camera        back or front (selfie) camera, switched with the flip button and remembered
+ *                 on the device (cameraFacing.ts); QR only, square with lavender corners;
+ *                 Start / Stop camera, torch (back camera only). Each QR is checked once while in view (scanGate.ts); one request
  *                 at a time; paused while a reason box is open. No offline scanning.
- *   Result        big green "Allowed" / red "Not allowed", one buzz / two, Undo this entry
+ *   Result        big green "Allowed" / red "Not allowed", one buzz / two, plus a sound each
+ *                 (scanSounds.ts: "ding-ding" / low buzz, also on silent), Undo this entry
  *   Find person   search + Mark present (with a reason)
  *   Recent        the last 10 entries, each with Undo. Refreshed after every scan, mark, undo.
  *
@@ -26,12 +28,14 @@ import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'ex
 import * as Haptics from 'expo-haptics';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Camera, CameraOff, Flashlight, FlashlightOff, X } from 'lucide-react-native';
+import { Camera, CameraOff, Flashlight, FlashlightOff, SwitchCamera, X } from 'lucide-react-native';
 import { api, type ScanTarget } from '../src/api/client';
 import { IconButton, KeyboardScrollView, SoftButton, TactileButton } from '../src/components';
 import { queryKeys, useScannerAccessQuery } from '../src/data/queries';
 import { createScanGate, forgetLastCode, shouldCheck, type ScanState } from '../src/features/scanner/scanGate';
 import { loadSavedMode, modeKey, pickMode, saveMode, toTarget } from '../src/features/scanner/scannerMode';
+import { loadSavedFacing, saveFacing, type CameraFacing } from '../src/features/scanner/cameraFacing';
+import { useScanSounds } from '../src/features/scanner/scanSounds';
 import {
   ModePicker,
   PeopleSearch,
@@ -98,6 +102,25 @@ function Scanner({ modes, initial }: { modes: ScannerModeOption[]; initial: Scan
   const [permission, requestPermission] = useCameraPermissions();
   const [cameraOn, setCameraOn] = useState(true);
   const [torch, setTorch] = useState(false);
+  const playScanSound = useScanSounds();
+  const [facing, setFacing] = useState<CameraFacing>('back');
+  useEffect(() => {
+    let alive = true;
+    void loadSavedFacing().then((f) => {
+      if (alive) setFacing(f);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const flipCamera = useCallback(() => {
+    setTorch(false); // the front camera has no flashlight
+    setFacing((f) => {
+      const next: CameraFacing = f === 'back' ? 'front' : 'back';
+      void saveFacing(next);
+      return next;
+    });
+  }, []);
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<ResultView | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -166,17 +189,19 @@ function Scanner({ modes, initial }: { modes: ScannerModeOption[]; initial: Scan
           pass: r.pass,
           team: r.team,
         });
+        playScanSound(allowed);
         void buzz(allowed);
         afterChange();
       } catch (err) {
         setResult(null);
         setNotice(handleError(err));
+        playScanSound(false); // not checked = don't let them in yet
         void buzz(false);
       } finally {
         setChecking(false);
       }
     },
-    [target, afterChange, handleError],
+    [target, afterChange, handleError, playScanSound],
   );
 
   const submitReason = async (reason: string) => {
@@ -270,8 +295,8 @@ function Scanner({ modes, initial }: { modes: ScannerModeOption[]; initial: Scan
             <>
               <CameraView
                 style={StyleSheet.absoluteFill}
-                facing="back"
-                enableTorch={torch}
+                facing={facing}
+                enableTorch={facing === 'back' && torch}
                 barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
                 onBarcodeScanned={onScanned}
               />
@@ -304,10 +329,17 @@ function Scanner({ modes, initial }: { modes: ScannerModeOption[]; initial: Scan
               {cameraOn ? (
                 <>
                   <IconButton
-                    icon={torch ? FlashlightOff : Flashlight}
-                    onPress={() => setTorch((t) => !t)}
-                    accessibilityLabel={torch ? 'Turn flashlight off' : 'Turn flashlight on'}
+                    icon={SwitchCamera}
+                    onPress={flipCamera}
+                    accessibilityLabel={facing === 'back' ? 'Use the front camera' : 'Use the back camera'}
                   />
+                  {facing === 'back' ? (
+                    <IconButton
+                      icon={torch ? FlashlightOff : Flashlight}
+                      onPress={() => setTorch((t) => !t)}
+                      accessibilityLabel={torch ? 'Turn flashlight off' : 'Turn flashlight on'}
+                    />
+                  ) : null}
                   <SoftButton
                     label="Stop camera"
                     onPress={() => {

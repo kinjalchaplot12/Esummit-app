@@ -136,6 +136,7 @@ function RootLayoutInner(): React.JSX.Element | null {
         <Stack.Screen name="sponsors" />
         <Stack.Screen name="help" />
         <Stack.Screen name="notifications" />
+        <Stack.Screen name="delete-account" />
         <Stack.Screen name="my-events" />
         <Stack.Screen name="complete-profile" />
         <Stack.Screen name="scanner"        options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />

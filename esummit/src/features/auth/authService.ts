@@ -82,6 +82,20 @@ async function sessionFrom(pending: ReturnType<typeof api.login>): Promise<AuthS
   return { user, tokens: { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken } };
 }
 
+/**
+ * Signs out of Google inside the app (not from the phone), so the next "Continue with
+ * Google" shows the account picker instead of reusing the last account. Best effort: a
+ * build without the Google module, or no Google session, is fine.
+ */
+export async function forgetGoogleAccount(): Promise<void> {
+  try {
+    const mod: typeof import('@react-native-google-signin/google-signin') = require('@react-native-google-signin/google-signin');
+    await mod.GoogleSignin.signOut();
+  } catch {
+    // Nothing to forget.
+  }
+}
+
 /** Native Google Sign-In → ID token. Loaded lazily: the native module is absent in Expo Go. */
 async function getGoogleIdToken(): Promise<string> {
   if (!ENV.GOOGLE_WEB_CLIENT_ID) {
@@ -108,6 +122,9 @@ async function getGoogleIdToken(): Promise<string> {
       iosClientId: ENV.GOOGLE_IOS_CLIENT_ID || undefined,
     });
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    // Forget the Google account used last time, so Google always asks which account to use
+    // (also after a session expired, when logout() didn't run).
+    await GoogleSignin.signOut().catch(() => undefined);
     const response = await GoogleSignin.signIn();
     if (!isSuccessResponse(response)) {
       throw new AppApiError(0, 'CANCELLED', 'Google sign-in was cancelled.');
@@ -200,6 +217,7 @@ export const authService = {
     if (await getAccessToken()) {
       await api.logout(refreshToken).catch(() => undefined);
     }
+    await forgetGoogleAccount();
     await cacheUserSummary(null);
   },
 };
