@@ -8,7 +8,7 @@
 
 import { create } from 'zustand';
 import { api, onUnauthorized } from '../api/client';
-import { authService, cacheUserSummary } from '../features/auth/authService';
+import { authService, cacheUserSummary, forgetGoogleAccount } from '../features/auth/authService';
 import { clearEntryQr } from '../features/entryQr/entryQrCache';
 import type { User } from '../lib/schemas';
 import { clearTokens, saveTokens, type TokenPair } from '../lib/secureStorage';
@@ -24,6 +24,8 @@ interface AuthState {
   /** Reload GET /users/me (after onboarding or a profile edit). */
   refreshUser: () => Promise<User | null>;
   logout: () => Promise<void>;
+  /** Clears this device only, without telling the server (after the account was deleted, §4.4). */
+  forgetSession: () => Promise<void>;
   setLoading: (v: boolean) => void;
 }
 
@@ -60,6 +62,14 @@ export const useAuthStore = create<AuthState>((set, get) => {
       await authService.logout(); // needs the tokens, so it runs before clearing them
       await clearTokens();
       await clearEntryQr(); // §18.1: delete the saved entry QR on sign-out
+      set({ user: null });
+    },
+
+    forgetSession: async () => {
+      await clearTokens();
+      await clearEntryQr();
+      await cacheUserSummary(null);
+      await forgetGoogleAccount();
       set({ user: null });
     },
 

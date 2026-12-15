@@ -10,7 +10,12 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "org.ecellmnit.esummit",
-      "associatedDomains": ["applinks:esummit.ecellmnit.org.in"]
+      "associatedDomains": [
+        "applinks:esummit.ecellmnit.org.in"
+      ],
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "org.ecellmnit.esummit",
@@ -24,10 +29,21 @@
           "action": "VIEW",
           "autoVerify": true,
           "data": [
-            { "scheme": "https", "host": "esummit.ecellmnit.org.in", "pathPrefix": "/events/" },
-            { "scheme": "https", "host": "esummit.ecellmnit.org.in", "pathPrefix": "/schools/events/" }
+            {
+              "scheme": "https",
+              "host": "esummit.ecellmnit.org.in",
+              "pathPrefix": "/events/"
+            },
+            {
+              "scheme": "https",
+              "host": "esummit.ecellmnit.org.in",
+              "pathPrefix": "/schools/events/"
+            }
           ],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         }
       ],
       "blockedPermissions": [
@@ -45,7 +61,7 @@
       [
         "@react-native-google-signin/google-signin",
         {
-          "iosUrlScheme": "com.googleusercontent.apps.REPLACE_WITH_IOS_CLIENT_ID_REVERSED"
+          "iosUrlScheme": "com.googleusercontent.apps.128108467118-o1ct57a2226k4uu69lud7824pb81u6m2"
         }
       ],
       [

@@ -28,6 +28,8 @@ import {
   AuthTokensSchema,
   CancelRegistrationResponseSchema,
   CreateTeamResponseSchema,
+  DeleteAccountResultSchema,
+  DeletePreviewSchema,
   EntryQrSchema,
   EventDetailSchema,
   EventListResponseSchema,
@@ -269,6 +271,11 @@ export const api = {
   getMe: (token?: string) => request('/users/me', UserSchema, { token }),
 
   getOnboarding: () => request('/users/me/onboarding', OnboardingFormDataSchema),
+
+  // §4.4 — delete the account: preview (changes nothing), then delete.
+  getDeletePreview: () => request('/users/me/delete', DeletePreviewSchema),
+  deleteAccount: (body: { confirm: 'DELETE'; password?: string }) =>
+    request('/users/me/delete', DeleteAccountResultSchema, { method: 'POST', body }),
 
   saveOnboarding: (body: OnboardingInput) =>
     request('/users/me/onboarding', OnboardingSaveResponseSchema, { method: 'POST', body }),

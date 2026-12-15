@@ -8,7 +8,8 @@
  *   List 1: Edit profile, My registered events, Saved events, + Open scanner (only when
  *     GET /scanner/access says canScan)
  *   Pull to refresh reloads the profile data, the entry QR and scanner access.
- *   List 2: Notifications (with the unread count), Emergency contacts, Log out (clears the auth store → Login)
+ *   List 2: Notifications (with the unread count), Emergency contacts, Log out (clears the auth store → Login),
+ *     Delete account (/delete-account, §4.1)
  *
  * Guests see a card asking them to log in instead.
  */
@@ -24,6 +25,7 @@ import {
   ChevronRight,
   Siren,
   LogOut,
+  Trash2,
   QrCode,
   ScanLine,
   User,
@@ -155,6 +157,7 @@ function SignedIn() {
     { icon: Bell, label: 'Notifications', onPress: () => router.push('/notifications'), count: unread },
     { icon: Siren, label: 'Emergency contacts', onPress: () => router.push('/help') },
     { icon: LogOut, label: 'Log out', onPress: () => void onLogout(), danger: true },
+    { icon: Trash2, label: 'Delete account', onPress: () => router.push('/delete-account'), danger: true },
   ];
 
   return (

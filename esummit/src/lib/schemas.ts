@@ -656,3 +656,39 @@ export type SubmissionInit = z.infer<typeof SubmissionInitSchema>;
 
 /** Step 3 (and link submissions): the new version number. */
 export const SubmissionVersionSchema = z.object({ version: z.number() });
+
+// ─── Delete account (§4.4) ───────────────────────────────────────────────────
+
+/** A team the person is in, and what deleting does to it. */
+export const DeleteTeamSchema = z.object({
+  event: z.string(),
+  team: z.string(),
+  /** LEAVE: removed from the team. HAND_OVER: they lead it, `newLeader` takes over. DELETE_TEAM: nobody else in it. */
+  outcome: z.enum(['LEAVE', 'HAND_OVER', 'DELETE_TEAM']).or(z.string()),
+  newLeader: z.string().nullish(),
+});
+export type DeleteTeam = z.infer<typeof DeleteTeamSchema>;
+
+/** GET /users/me/delete: what deleting would do. Changes nothing. */
+export const DeletePreviewSchema = z.object({
+  canDelete: z.boolean(),
+  blockers: z.array(z.object({ code: z.string(), message: z.string() })).default([]),
+  keepsLogin: z.boolean().default(false),
+  registrations: z.number().default(0),
+  teams: z.array(DeleteTeamSchema).default([]),
+  filesDeleted: z.number().default(0),
+  isAmbassador: z.boolean().default(false),
+  isInfluencer: z.boolean().default(false),
+  influencerVotes: z.number().default(0),
+  needsPassword: z.boolean().default(false),
+  hasApple: z.boolean().default(false),
+});
+export type DeletePreview = z.infer<typeof DeletePreviewSchema>;
+
+/** POST /users/me/delete. */
+export const DeleteAccountResultSchema = z.object({
+  deleted: z.boolean(),
+  loginDeleted: z.boolean().optional(),
+  message: z.string(),
+});
+export type DeleteAccountResult = z.infer<typeof DeleteAccountResultSchema>;
