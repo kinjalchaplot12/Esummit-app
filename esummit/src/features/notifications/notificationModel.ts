@@ -2,13 +2,15 @@
  * Notifications (mobile-api-v1.md §13, mobile-app-guide.md §8): where a tap goes, and
  * how old each one is.
  *
- * Tapping: `/events/{slug}` or `/schools/events/{slug}` → that event in the app; anything
- * else (including `/ca…`: the app has no Campus Ambassador section yet) → `url` in the
- * browser; nothing to open → stay.
+ * Tapping: `/events/{slug}` or `/schools/events/{slug}` → that event in the app; `/ca…` →
+ * the Campus Ambassador section; `/vote` and `/vote/{category}` → the in-app vote; anything else
+ * → `url` in the browser; nothing to open → stay.
  */
 
 export type NotificationTarget =
   | { kind: 'event'; slug: string }
+  | { kind: 'ambassador' }
+  | { kind: 'vote'; category: string | null }
   | { kind: 'browser'; url: string }
   | { kind: 'none' };
 
@@ -17,6 +19,9 @@ const EVENT_LINK = /^\/(?:schools\/)?events\/([^/?#]+)\/?(?:[?#].*)?$/;
 export function notificationTarget(link?: string | null, url?: string | null): NotificationTarget {
   const m = link ? EVENT_LINK.exec(link.trim()) : null;
   if (m) return { kind: 'event', slug: decodeURIComponent(m[1]) };
+  if (link && /^\/ca(?:[/?#]|$)/.test(link.trim())) return { kind: 'ambassador' };
+  const vote = link ? /^\/vote(?:\/([^/?#]+))?\/?(?:[?#].*)?$/.exec(link.trim()) : null;
+  if (vote) return { kind: 'vote', category: vote[1] ? decodeURIComponent(vote[1]) : null };
   if (url && /^https:\/\//i.test(url)) return { kind: 'browser', url };
   return { kind: 'none' };
 }

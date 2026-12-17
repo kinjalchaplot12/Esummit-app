@@ -184,6 +184,8 @@ export const EventSchema = z.object({
   submissionDeadline: z.string().nullish(),
   eligibleProfessions: z.array(ProfessionSchema.catch('OTHER')).default([]),
   track: ContentTrackSchema.catch('MAIN'),
+  category: z.string().nullish(),
+  speakerSessionType: z.string().nullish(),
   feature: EventFeatureSchema.default('NONE'),
   /** Since 1.20.0: registration happens on another page (Register ↗ opens participation's registrationUrl). */
   registersElsewhere: z.boolean().default(false),
@@ -259,6 +261,22 @@ export const TeamSchema = z.object({
 });
 export type Team = z.infer<typeof TeamSchema>;
 
+export const EventQuestionsSchema = z.object({
+  items: z.array(z.object({
+    id: z.string(),
+    prompt: z.string(),
+    kind: z.enum(['TEXT', 'SINGLE_CHOICE', 'MULTI_CHOICE']),
+    options: z.array(z.string()),
+    required: z.boolean(),
+    answer: z.object({ text: z.string().nullish(), options: z.array(z.string()).default([]) }).nullish(),
+  })),
+  complete: z.boolean(),
+  canAnswer: z.boolean(),
+});
+export type EventQuestions = z.infer<typeof EventQuestionsSchema>;
+export const SaveAnswersResponseSchema = z.object({ questions: EventQuestionsSchema });
+export type AnswerInput = { questionId: string; text: string } | { questionId: string; options: string[] };
+
 export const ParticipationSchema = z.object({
   signedIn: z.boolean().default(false),
   onboardingCompleted: z.boolean().nullish(),
@@ -297,6 +315,7 @@ export const ParticipationSchema = z.object({
   startup: z
     .object({ companyName: z.string(), startupName: z.string(), cin: z.string() })
     .nullish(),
+  questions: EventQuestionsSchema.nullish(),
   track: z
     .object({
       phase: z.object({ number: z.number(), name: z.string() }).nullish(),
@@ -319,8 +338,8 @@ export const ParticipationSchema = z.object({
         .default([]),
     })
     .nullish(),
-  /** Only on the Influencer Summit event; the app links to the website for it for now. */
-  influencerSummit: z.unknown().nullish(),
+  /** Only on the Influencer Summit event (§16.6): creator status + the vote box. */
+  influencerSummit: z.lazy(() => InfluencerSummitBoxSchema).nullish(),
 });
 export type Participation = z.infer<typeof ParticipationSchema>;
 
@@ -534,6 +553,8 @@ export type ScannerModeOption = z.infer<typeof ScannerModeOptionSchema>;
 
 export const ScannerAccessSchema = z.object({
   canScan: z.boolean().default(false),
+  /** §18.8 (since 1.21.0): may give passes at the desk. */
+  canIssuePasses: z.boolean().default(false),
   modes: z.array(ScannerModeOptionSchema).default([]),
 });
 export type ScannerAccess = z.infer<typeof ScannerAccessSchema>;
@@ -692,3 +713,428 @@ export const DeleteAccountResultSchema = z.object({
   message: z.string(),
 });
 export type DeleteAccountResult = z.infer<typeof DeleteAccountResultSchema>;
+
+// ─── Password while signed in (§2.11) ────────────────────────────────────────
+
+/** POST /users/me/password. `changed: false` = a first password was set. */
+export const PasswordChangeResultSchema = z.object({
+  changed: z.boolean(),
+  hasPassword: z.boolean(),
+  message: z.string(),
+});
+export type PasswordChangeResult = z.infer<typeof PasswordChangeResultSchema>;
+
+// ─── Contact us (§17) ────────────────────────────────────────────────────────
+
+export const ContactPersonSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  roleTitle: z.string().nullish(),
+  photoUrl: z.string().nullish(),
+  email: z.string().nullish(),
+  phone: z.string().nullish(),
+  linkedinUrl: z.string().nullish(),
+  /** Heading the person sits under (since 1.17.0); null → "Our team". */
+  category: z.string().nullish(),
+  /** HEAD (full card) or MANAGER (smaller card) since 1.22.0. */
+  level: z.string().nullish(),
+});
+export type ContactPerson = z.infer<typeof ContactPersonSchema>;
+
+/** GET /contact: topics for the picker and the people visitors can reach. */
+export const ContactInfoSchema = z.object({
+  topics: z.array(z.object({ key: z.string(), label: z.string() })).default([]),
+  people: z.array(ContactPersonSchema).default([]),
+});
+export type ContactInfo = z.infer<typeof ContactInfoSchema>;
+
+/** POST /contact → 201. */
+export const ContactSentSchema = z.object({ sent: z.boolean(), replyTo: z.string().nullish() });
+export type ContactSent = z.infer<typeof ContactSentSchema>;
+
+// ─── Site content: gallery, testimonials (§6.3–6.4), startups, team (§12.3–12.4) ─
+
+export const GalleryItemSchema = z.object({
+  id: z.string(),
+  title: z.string().nullish(),
+  mediaUrl: z.string(),
+  /** IMAGE or VIDEO; anything else is opened in the browser. */
+  mediaType: z.string(),
+  createdAt: z.string().nullish(),
+  event: z.object({ slug: z.string(), title: z.string() }).nullish(),
+});
+export type GalleryItem = z.infer<typeof GalleryItemSchema>;
+
+export const GalleryPageSchema = z.object({
+  items: z.array(GalleryItemSchema),
+  pagination: z
+    .object({ page: z.number(), hasNextPage: z.boolean() })
+    .passthrough()
+    .default({ page: 1, hasNextPage: false }),
+});
+export type GalleryPage = z.infer<typeof GalleryPageSchema>;
+
+export const TestimonialSchema = z.object({
+  id: z.string(),
+  quote: z.string(),
+  name: z.string(),
+  role: z.string().nullish(),
+});
+export type Testimonial = z.infer<typeof TestimonialSchema>;
+export const TestimonialListSchema = z.object({ testimonials: z.array(TestimonialSchema) });
+
+export const StartupSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string().nullish(),
+  description: z.string().nullish(),
+  founderNames: z.array(z.string()).default([]),
+  logoUrl: z.string().nullish(),
+  websiteUrl: z.string().nullish(),
+});
+export type Startup = z.infer<typeof StartupSchema>;
+export const StartupListSchema = z.object({ startups: z.array(StartupSchema) });
+
+export const OrgTeamMemberSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  roleTitle: z.string().nullish(),
+  photoUrl: z.string().nullish(),
+  linkedinUrl: z.string().nullish(),
+  bio: z.string().nullish(),
+  batchYear: z.number().nullish(),
+});
+export type OrgTeamMember = z.infer<typeof OrgTeamMemberSchema>;
+export const TeamSectionsSchema = z.object({
+  sections: z.array(z.object({ id: z.string(), name: z.string(), members: z.array(OrgTeamMemberSchema) })),
+});
+export type TeamSections = z.infer<typeof TeamSectionsSchema>;
+
+// ─── Hostel bed (§12.7) ──────────────────────────────────────────────────────
+
+export const AccommodationSchema = z.object({
+  booking: z
+    .object({
+      bookingReference: z.string(),
+      status: z.string(),
+      block: z.object({
+        name: z.string(),
+        location: z.string().nullish(),
+        checkInDate: z.string().nullish(),
+        checkOutDate: z.string().nullish(),
+      }),
+      /** null until the organisers assign it ("Room to be assigned"). */
+      roomNumber: z.string().nullish(),
+      /** PENDING, CHECKED_IN, CHECKED_OUT. */
+      checkInStatus: z.string().nullish(),
+    })
+    .nullable(),
+});
+export type Accommodation = z.infer<typeof AccommodationSchema>;
+
+// ─── Campus Ambassadors (§14) ────────────────────────────────────────────────
+
+const TitleTextSchema = z.object({ title: z.string(), text: z.string().nullish() });
+export type TitleText = z.infer<typeof TitleTextSchema>;
+
+export const AmbassadorOverviewSchema = z.object({
+  /** NONE, PENDING, APPROVED, REJECTED, REMOVED. */
+  status: z.string(),
+  applicationsOpen: z.boolean().default(false),
+  missing: z.array(z.string()).default([]),
+  application: z
+    .object({
+      college: z.string(),
+      yearOfStudy: z.string().nullish(),
+      city: z.string(),
+      phone: z.string().nullish(),
+      instagram: z.string().nullish(),
+      linkedin: z.string().nullish(),
+      motivation: z.string().nullish(),
+      appliedAt: z.string().nullish(),
+      reviewedAt: z.string().nullish(),
+    })
+    .nullish(),
+  program: z
+    .object({
+      tagline: z.string().nullish(),
+      topCount: z.number().default(5),
+      topRewards: z.array(TitleTextSchema).default([]),
+      responsibilities: z.array(TitleTextSchema).default([]),
+      steps: z.array(TitleTextSchema).default([]),
+      storySteps: z.array(z.string()).default([]),
+      faq: z.array(z.object({ q: z.string(), a: z.string() })).default([]),
+    })
+    .default({ topCount: 5, topRewards: [], responsibilities: [], steps: [], storySteps: [], faq: [] }),
+  links: z.object({ leaderboardUrl: z.string().nullish(), dashboardUrl: z.string().nullish() }).passthrough().nullish(),
+  ambassador: z
+    .object({
+      code: z.string(),
+      link: z.string(),
+      shareMessage: z.string(),
+      whatsappMessage: z.string(),
+      stats: z.object({ signups: z.number(), passPeople: z.number(), registrations: z.number() }),
+      rank: z.number().nullable(),
+      totalAmbassadors: z.number(),
+      inTopCount: z.boolean(),
+      placesToTopCount: z.number(),
+      tiers: z
+        .array(
+          z.object({
+            id: z.string(),
+            name: z.string(),
+            reward: z.string().nullish(),
+            minPasses: z.number().nullish(),
+            minRegistrations: z.number().nullish(),
+          }),
+        )
+        .default([]),
+      currentTier: z.object({ id: z.string(), name: z.string() }).nullish(),
+      nextTier: z
+        .object({
+          id: z.string(),
+          name: z.string(),
+          reward: z.string().nullish(),
+          passesNeeded: z.number().nullish(),
+          registrationsNeeded: z.number().nullish(),
+        })
+        .nullish(),
+      people: z
+        .array(
+          z.object({
+            name: z.string(),
+            joinedAt: z.string().nullish(),
+            events: z.number().default(0),
+            hasPass: z.boolean().default(false),
+            pending: z.boolean().default(false),
+            removed: z.boolean().default(false),
+          }),
+        )
+        .default([]),
+    })
+    .nullish(),
+});
+export type AmbassadorOverview = z.infer<typeof AmbassadorOverviewSchema>;
+
+export interface AmbassadorApplication {
+  college: string;
+  yearOfStudy?: string;
+  city: string;
+  phone: string;
+  instagram: string;
+  linkedin?: string;
+  motivation: string;
+}
+
+export const LeaderboardSchema = z.object({
+  topCount: z.number().default(5),
+  rows: z.array(
+    z.object({
+      rank: z.number(),
+      name: z.string(),
+      college: z.string().nullish(),
+      tier: z.string().nullish(),
+      isMe: z.boolean().default(false),
+      inTopCount: z.boolean().default(false),
+    }),
+  ),
+});
+export type Leaderboard = z.infer<typeof LeaderboardSchema>;
+
+// ─── Influencer Summit (§16) ─────────────────────────────────────────────────
+
+export const InfluencerPlatformSchema = z.object({
+  platform: z.string(),
+  name: z.string().nullish(),
+  handle: z.string().nullish(),
+  url: z.string().nullish(),
+  followers: z.string().nullish(),
+  label: z.string().nullish(),
+  audience: z.string().nullish(),
+});
+export type InfluencerPlatform = z.infer<typeof InfluencerPlatformSchema>;
+
+export const CreatorSchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  displayName: z.string(),
+  bio: z.string().nullish(),
+  photoUrl: z.string().nullish(),
+  platforms: z.array(InfluencerPlatformSchema).default([]),
+  shareUrl: z.string().nullish(),
+  votes: z.number().nullish(),
+  rank: z.number().nullish(),
+});
+export type Creator = z.infer<typeof CreatorSchema>;
+
+export const InfluencerProgramSchema = z.object({
+  applicationsOpen: z.boolean().default(false),
+  /** OPEN, SOON, CLOSED. */
+  voting: z.string(),
+  votingOpensAt: z.string().nullish(),
+  votingClosesAt: z.string().nullish(),
+  resultsPublished: z.boolean().default(false),
+  event: z.object({ slug: z.string(), title: z.string() }).passthrough().nullish(),
+  tagline: z.string().nullish(),
+  rules: z.array(z.string()).default([]),
+});
+export type InfluencerProgram = z.infer<typeof InfluencerProgramSchema>;
+
+export const InfluencerMeSchema = z.object({
+  signedIn: z.boolean().default(false),
+  canVote: z.boolean().default(false),
+  /** null, VOTING_CLOSED, SIGN_IN, EMAIL_NOT_VERIFIED, ONBOARDING, INFLUENCER. */
+  block: z.string().nullish(),
+  blockMessage: z.string().nullish(),
+  votedCount: z.number().default(0),
+  categoryCount: z.number().default(0),
+});
+export type InfluencerMe = z.infer<typeof InfluencerMeSchema>;
+
+const ResultRowSchema = z.object({
+  rank: z.number(),
+  votes: z.number(),
+  influencer: z.object({ id: z.string(), slug: z.string().nullish(), displayName: z.string(), photoUrl: z.string().nullish() }),
+});
+
+export const VoteCategoriesSchema = z.object({
+  program: InfluencerProgramSchema,
+  me: InfluencerMeSchema,
+  categories: z.array(
+    z.object({
+      id: z.string(),
+      slug: z.string(),
+      name: z.string(),
+      description: z.string().nullish(),
+      influencerCount: z.number().default(0),
+      preview: z.array(z.object({ displayName: z.string(), photoUrl: z.string().nullish() })).default([]),
+      myVote: z.object({ influencerId: z.string(), displayName: z.string() }).nullish(),
+      results: z.array(ResultRowSchema).nullish(),
+    }),
+  ),
+});
+export type VoteCategories = z.infer<typeof VoteCategoriesSchema>;
+
+export const VoteCategorySchema = z.object({
+  program: InfluencerProgramSchema,
+  me: InfluencerMeSchema,
+  category: z.object({ id: z.string(), slug: z.string(), name: z.string(), description: z.string().nullish() }),
+  myVote: z.string().nullish(),
+  influencers: z.array(CreatorSchema),
+  categories: z.array(z.object({ slug: z.string(), name: z.string(), voted: z.boolean().default(false) })).default([]),
+});
+export type VoteCategory = z.infer<typeof VoteCategorySchema>;
+
+export const VoteResultSchema = z.object({
+  category: z.object({ slug: z.string(), name: z.string() }),
+  myVote: z.object({ influencerId: z.string(), displayName: z.string() }).nullish(),
+});
+
+const CategoryOptionSchema = z.object({
+  id: z.string(),
+  slug: z.string().nullish(),
+  name: z.string(),
+  description: z.string().nullish(),
+});
+export type CategoryOption = z.infer<typeof CategoryOptionSchema>;
+
+const ApprovedInfluencerSchema = z.object({
+  slug: z.string().nullish(),
+  category: z.object({ slug: z.string().nullish(), name: z.string() }).nullish(),
+  shareUrl: z.string(),
+  shareMessage: z.string().nullish(),
+  storyText: z.string().nullish(),
+});
+
+/** participation.influencerSummit (§16.6). */
+export const InfluencerSummitBoxSchema = z.object({
+  /** NONE, PENDING, APPROVED, REJECTED, REMOVED. */
+  status: z.string(),
+  influencer: ApprovedInfluencerSchema.nullish(),
+  categories: z.array(CategoryOptionSchema).default([]),
+  vote: z
+    .object({
+      state: z.string(),
+      opensAt: z.string().nullish(),
+      closesAt: z.string().nullish(),
+      resultsPublished: z.boolean().default(false),
+      votedCount: z.number().default(0),
+      categoryCount: z.number().default(0),
+    })
+    .nullish(),
+});
+export type InfluencerSummitBox = z.infer<typeof InfluencerSummitBoxSchema>;
+
+/** GET /users/me/influencer (§16.5). */
+export const MyInfluencerSchema = z.object({
+  status: z.string(),
+  applicationsOpen: z.boolean().default(false),
+  event: z.object({ slug: z.string(), title: z.string() }).passthrough().nullish(),
+});
+export type MyInfluencer = z.infer<typeof MyInfluencerSchema>;
+
+/** POST /events/{slug}/register body for the Influencer Summit (§16.6). */
+export interface InfluencerApplicationInput {
+  displayName: string;
+  bio: string;
+  preferredCategoryId?: string;
+  platforms: { platform: string; value: string; followers?: string; name?: string }[];
+}
+
+// ─── Give a pass at the scanner (§18.8) ──────────────────────────────────────
+
+export const IssuablePassSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** Rupees. */
+  price: z.number(),
+  perTeam: z.boolean().default(false),
+  event: z.object({ id: z.string(), title: z.string() }).nullish(),
+  days: z.array(z.string()).default([]),
+  status: z.string(),
+  hidden: z.boolean().default(false),
+  /** Stock left: null = no limit, 0 = sold out. */
+  left: z.number().nullable().default(null),
+});
+export type IssuablePass = z.infer<typeof IssuablePassSchema>;
+
+export const IssuablePassesSchema = z.object({
+  canIssue: z.boolean().default(false),
+  canTakeBackAny: z.boolean().default(false),
+  passTypes: z.array(IssuablePassSchema).default([]),
+});
+
+export const PersonPassesSchema = z.object({
+  passes: z
+    .array(
+      z.object({
+        name: z.string(),
+        days: z.array(z.string()).default([]),
+        orderNumber: z.string(),
+        byHand: z.boolean().default(false),
+        canTakeBack: z.boolean().default(false),
+      }),
+    )
+    .default([]),
+});
+export type PersonPass = z.infer<typeof PersonPassesSchema>['passes'][number];
+
+export const PassQuoteSchema = z.object({
+  pass: z.object({ id: z.string(), name: z.string(), price: z.number(), perTeam: z.boolean().default(false) }).passthrough(),
+  team: z.object({ name: z.string(), members: z.number() }).nullish(),
+  holders: z.array(z.string()).default([]),
+  code: z.object({ code: z.string(), label: z.string().nullish(), ambassador: z.boolean().default(false) }).nullish(),
+  discount: z.number().default(0),
+  amount: z.number(),
+});
+export type PassQuote = z.infer<typeof PassQuoteSchema>;
+
+export const PassGivenSchema = z.object({
+  orderNumber: z.string(),
+  pass: z.object({ name: z.string(), event: z.string().nullish() }).passthrough(),
+  team: z.object({ name: z.string() }).nullish(),
+  holders: z.array(z.object({ id: z.string(), name: z.string() })).default([]),
+  amount: z.number().nullish(),
+  discount: z.number().nullish(),
+});
+export type PassGiven = z.infer<typeof PassGivenSchema>;

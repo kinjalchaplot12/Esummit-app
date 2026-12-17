@@ -29,6 +29,7 @@ import type {
 } from '../../lib/schemas';
 import { colors, fontFamily, iconStroke, radius, spacing, tints, typography } from '../../theme';
 import { validDaysLabel } from '../passes/validDays';
+import { GIVE_PASS_REASONS } from './givePassModel';
 import { modeKey, modeLabel } from './scannerMode';
 
 export const REASON_MIN = 3;
@@ -54,6 +55,8 @@ export interface ResultView {
   entry: ScanEntry | null;
   pass?: { name: string; days: string[] } | null;
   team?: { name: string; membersIn: number; membersTotal: number } | null;
+  /** §18.3 refusal reason (null when allowed). */
+  reason?: string | null;
 }
 
 const TONE = {
@@ -62,7 +65,16 @@ const TONE = {
   denied: { title: 'Not allowed', color: colors.danger, bg: tints.danger, icon: CircleX },
 } as const;
 
-export function ResultCard({ view, onUndo }: { view: ResultView; onUndo?: () => void }): React.JSX.Element {
+export function ResultCard({
+  view,
+  onUndo,
+  onGivePass,
+}: {
+  view: ResultView;
+  onUndo?: () => void;
+  /** §18.8: only passed when the scanner may give passes. */
+  onGivePass?: () => void;
+}): React.JSX.Element {
   const t = TONE[view.tone];
   const Icon = t.icon;
   const days = view.pass ? validDaysLabel(view.pass.days) : null;
@@ -95,6 +107,9 @@ export function ResultCard({ view, onUndo }: { view: ResultView; onUndo?: () => 
           </Text>
         ) : null}
         {view.entry && onUndo ? <TextAction label="Undo this entry" onPress={onUndo} danger /> : null}
+        {onGivePass && view.tone === 'denied' && view.person && view.reason && GIVE_PASS_REASONS.has(view.reason) ? (
+          <SoftButton label="Give a pass" onPress={onGivePass} accessibilityLabel={`Give ${view.person.name} a pass`} />
+        ) : null}
       </View>
     </View>
   );
@@ -299,6 +314,8 @@ const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
   NOT_REGISTERED: { label: 'Not registered', tone: 'danger' },
   NOT_QUALIFIED: { label: 'Not qualified', tone: 'warning' },
   TEAM_DISQUALIFIED: { label: 'Team disqualified', tone: 'danger' },
+  NO_EVENT_PASS: { label: 'No event pass', tone: 'danger' },
+  EVENT_PASS_ONLY: { label: 'Only another event pass', tone: 'warning' },
 };
 
 /** Waits for typing to pause before searching. */
@@ -315,11 +332,14 @@ export function PeopleSearch({
   target,
   targetKey,
   onMark,
+  onGivePass,
   refreshToken,
 }: {
   target: ScanTarget;
   targetKey: string;
   onMark: (person: ScanPerson) => void;
+  /** §18.8: only passed when the scanner may give passes. */
+  onGivePass?: (person: ScanPerson) => void;
   /** Changes after a mark / undo, to reload the statuses. */
   refreshToken: number;
 }): React.JSX.Element {
@@ -376,7 +396,13 @@ export function PeopleSearch({
           ) : (
             <View style={styles.list}>
               {people.data.people.map((p, i) => (
-                <PersonMatchRow key={p.person.id} match={p} first={i === 0} onMark={() => onMark(p.person)} />
+                <PersonMatchRow
+                  key={p.person.id}
+                  match={p}
+                  first={i === 0}
+                  onMark={() => onMark(p.person)}
+                  onGivePass={onGivePass ? () => onGivePass(p.person) : undefined}
+                />
               ))}
             </View>
           )}
@@ -386,7 +412,17 @@ export function PeopleSearch({
   );
 }
 
-function PersonMatchRow({ match, first, onMark }: { match: ScannerPersonMatch; first: boolean; onMark: () => void }) {
+function PersonMatchRow({
+  match,
+  first,
+  onMark,
+  onGivePass,
+}: {
+  match: ScannerPersonMatch;
+  first: boolean;
+  onMark: () => void;
+  onGivePass?: () => void;
+}) {
   const status = STATUS[match.status] ?? { label: match.status, tone: 'neutral' as BadgeTone };
   return (
     <View style={[styles.row, !first && styles.rowDivider]}>
@@ -399,6 +435,13 @@ function PersonMatchRow({ match, first, onMark }: { match: ScannerPersonMatch; f
           <SoftButton label="Mark present" onPress={onMark} accessibilityLabel={`Mark ${match.person.name} present`} />
         )}
       </View>
+      {onGivePass ? (
+        <SoftButton
+          label={GIVE_PASS_REASONS.has(match.status) ? 'Give a pass' : 'Passes'}
+          onPress={onGivePass}
+          accessibilityLabel={`${GIVE_PASS_REASONS.has(match.status) ? 'Give a pass to' : 'Passes of'} ${match.person.name}`}
+        />
+      ) : null}
     </View>
   );
 }

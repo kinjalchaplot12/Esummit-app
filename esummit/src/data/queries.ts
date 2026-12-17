@@ -23,6 +23,7 @@ export const queryKeys = {
   event: (who: string, slug: string) => ['event', who, slug] as const,
   participation: (who: string, slug: string) => ['participation', who, slug] as const,
   myPasses: (who: string) => ['myPasses', who] as const,
+  accommodation: (who: string) => ['accommodation', who] as const,
   passCatalog: (who: string, track: EventTrack) => ['passCatalog', who, track] as const,
   influencerOverview: (who: string) => ['influencerOverview', who] as const,
   speakers: (track: EventTrack) => ['speakers', track] as const,
@@ -90,6 +91,36 @@ export function useMyPassesQuery() {
 }
 
 /** Passes tab: the catalog from GET /passes (§12.5). Empty until organisers add passes. */
+/** §12.7: the user's hostel bed, or null (then the section is hidden). */
+export function useAccommodationQuery() {
+  const user = useAuthStore(selectUser);
+  return useQuery({
+    queryKey: queryKeys.accommodation(user?.id ?? 'guest'),
+    queryFn: async () => (await api.getAccommodation()).booking,
+    enabled: !!user,
+  });
+}
+
+/** §16.5: the user's Influencer Summit creator status (Profile row when not NONE). */
+export function useMyInfluencerQuery() {
+  const user = useAuthStore(selectUser);
+  return useQuery({
+    queryKey: ['myInfluencer', user?.id ?? 'guest'],
+    queryFn: () => api.getMyInfluencer(),
+    enabled: !!user,
+  });
+}
+
+/** §14.1: the Campus Ambassador section (works for every signed-in user). */
+export function useAmbassadorQuery() {
+  const user = useAuthStore(selectUser);
+  return useQuery({
+    queryKey: ['ambassador', user?.id ?? 'guest'],
+    queryFn: () => api.getAmbassador(),
+    enabled: !!user,
+  });
+}
+
 export function usePassCatalogQuery() {
   const who = useWho();
   const track = useEventTrack();

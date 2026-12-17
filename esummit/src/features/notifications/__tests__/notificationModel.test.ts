@@ -9,11 +9,21 @@ describe('notificationTarget', () => {
     expect(notificationTarget('/schools/events/pitch-it/', null)).toEqual({ kind: 'event', slug: 'pitch-it' });
   });
 
-  it('opens other links (including Campus Ambassador ones) in the browser', () => {
-    expect(notificationTarget('/ca', 'https://esummit.ecellmnit.org.in/ca')).toEqual({
+  it('opens Campus Ambassador links in the CA section', () => {
+    expect(notificationTarget('/ca', 'https://esummit.ecellmnit.org.in/ca')).toEqual({ kind: 'ambassador' });
+    expect(notificationTarget('/ca/dashboard', null)).toEqual({ kind: 'ambassador' });
+    expect(notificationTarget('/careers', 'https://esummit.ecellmnit.org.in/careers')).toEqual({
       kind: 'browser',
-      url: 'https://esummit.ecellmnit.org.in/ca',
+      url: 'https://esummit.ecellmnit.org.in/careers',
     });
+  });
+
+  it('opens vote links in the app', () => {
+    expect(notificationTarget('/vote', 'https://esummit.ecellmnit.org.in/vote')).toEqual({ kind: 'vote', category: null });
+    expect(notificationTarget('/vote/tech', null)).toEqual({ kind: 'vote', category: 'tech' });
+  });
+
+  it('opens other links in the browser', () => {
     expect(notificationTarget('/events', 'https://esummit.ecellmnit.org.in/events')).toEqual({
       kind: 'browser',
       url: 'https://esummit.ecellmnit.org.in/events',

@@ -73,6 +73,21 @@ describe('sign-in (§2)', () => {
   });
 });
 
+describe('profile photo (§4)', () => {
+  it('saves and removes the photo through the authenticated API', async () => {
+    await signIn('photo@test.dev');
+    expect((await api.getMe()).profilePhotoUrl).toBeNull();
+    const saved = await api.saveProfilePhoto(new ArrayBuffer(4));
+    expect(saved.profilePhotoUrl).toContain('data:image/png;base64,');
+    expect((await api.getMe()).profilePhotoUrl).toBe(saved.profilePhotoUrl);
+    const replaced = await api.saveProfilePhoto(new ArrayBuffer(4));
+    expect(replaced.profilePhotoUrl).not.toBe(saved.profilePhotoUrl);
+    expect((await api.getMe()).profilePhotoUrl).toBe(replaced.profilePhotoUrl);
+    expect((await api.removeProfilePhoto()).profilePhotoUrl).toBeNull();
+    expect((await api.getMe()).profilePhotoUrl).toBeNull();
+  });
+});
+
 describe('profile completion (§4)', () => {
   it('blocks registration until the profile is complete', async () => {
     const user = await signIn('fresh@test.dev');
@@ -93,6 +108,44 @@ describe('profile completion (§4)', () => {
     });
     expect((await api.getMe()).onboardingCompleted).toBe(true);
     await expect(api.registerForEvent('bplan-workshop')).resolves.toBeDefined();
+  });
+});
+
+describe('Founders questions (§5)', () => {
+  it('returns all question kinds and saves the complete answer set', async () => {
+    await signIn('questions@test.dev');
+    await api.registerForEvent('founders-10', { companyName: 'Sample Co', startupName: 'Sample', cin: 'U72900RJ2024PTC012345', privateLimited: true });
+    const before = (await api.getParticipation('founders-10')).questions;
+    expect(before?.items.map((item) => item.kind)).toEqual(['TEXT', 'SINGLE_CHOICE', 'MULTI_CHOICE']);
+    expect(before?.complete).toBe(false);
+    expect(await codeOf(api.saveAnswers('founders-10', [{ questionId: 'mock-q1', text: 'A startup' }]))).toBe('VALIDATION_ERROR');
+    const saved = await api.saveAnswers('founders-10', [
+      { questionId: 'mock-q1', text: 'A startup' },
+      { questionId: 'mock-q2', options: ['Idea'] },
+      { questionId: 'mock-q3', options: ['Product', 'Service'] },
+    ]);
+    expect(saved.questions.complete).toBe(true);
+    expect((await api.getParticipation('founders-10')).questions?.items[2].answer?.options).toEqual(['Product', 'Service']);
+    const edited = await api.saveAnswers('founders-10', [
+      { questionId: 'mock-q1', text: 'An updated startup description' },
+      { questionId: 'mock-q2', options: ['Operating'] },
+      { questionId: 'mock-q3', options: [] },
+    ]);
+    expect(edited.questions.complete).toBe(true);
+    expect(edited.questions.items[2].answer?.options).toEqual([]);
+  });
+
+  it('lets a team member view answers but not save them', async () => {
+    await signIn('leader@test.dev');
+    const { team } = await api.createTeam('founders-10', 'Founders Team', {
+      companyName: 'Sample Co', startupName: 'Sample', cin: 'U72900RJ2024PTC012345', privateLimited: true,
+    });
+    await signIn('member@test.dev');
+    await api.joinTeam('founders-10', team.joinCode);
+    expect((await api.getParticipation('founders-10')).questions?.canAnswer).toBe(false);
+    expect(await codeOf(api.saveAnswers('founders-10', [
+      { questionId: 'mock-q1', text: 'Test' }, { questionId: 'mock-q2', options: ['Idea'] },
+    ]))).toBe('NOT_TEAM_LEADER');
   });
 });
 

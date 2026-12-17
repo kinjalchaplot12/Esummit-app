@@ -1,9 +1,11 @@
 # E-Summit ’27 — Mobile API v1: Developer Guide
 
 **For:** the React Native + Expo app team
-**Version:** `1.25.0` (December 15, 2026)
+**Version:** `1.27.0` (December 15, 2026)
 **Read with:** [`mobile-app-guide.md`](./mobile-app-guide.md), which describes every screen and flow of the app (what to build); this file is the API contract (how to call it).
 **Machine-readable spec:** [`openapi-v1.yaml`](./openapi-v1.yaml) (same contract as this guide)
+
+> **New in 1.27.0 (pending deployment):** `GET /events` and `GET /events/{slug}` add `category` (`FLAGSHIP`, `SPEAKER_SESSION`, `FUN`, or `null`) and `speakerSessionType` (`PANELISTS`, `SPEAKER`, or `null`). Both session types remain in the Speaker Sessions section. Organisers set these in the website event editor.
 
 > [!IMPORTANT]
 > **New in 1.25.0 (pending deployment)** — Organisers can show different groups of speakers, sponsors and investors in the app and on the website. Keep using the same endpoints and fields (§6).
@@ -299,6 +301,8 @@ Errors: `INVALID_TOKEN` (401: couldn't verify, or Apple didn't share an email fo
   "submissionDeadline": null,
   "eligibleProfessions": [],
   "track": "SCHOOLS",
+  "category": null,
+  "speakerSessionType": null,
   "feature": "NONE",
   "registersElsewhere": false
 }
@@ -313,6 +317,8 @@ Errors: `INVALID_TOKEN` (401: couldn't verify, or Apple didn't share an email fo
   - Never render it as HTML. A Markdown renderer limited to these marks is fine (e.g. `react-native-markdown-display` with images and HTML turned off). For one-line previews (cards, notifications), strip the marks.
 - `bannerImageUrl`: the wide image for the event page; `cardImageUrl`: the image for list cards. Either can be `null` (use the other, then a plain colour).
 - `feature` (since 1.9.0): a special behaviour the organisers switched on: `NONE`, `FOUNDERS10_STARTUP_DETAILS` (Founders' 10: startup details on registration, §3.4) `GENISYS_TEAM_PASS` (Genisys: teams that reach the on-campus round get the per-team Genisys pass, §12.5) or `INFLUENCER_SUMMIT` (since 1.11.0: registering = applying as a creator, plus a Vote button, §16.6). Use it instead of matching slugs or titles. At most one event is `INFLUENCER_SUMMIT`, and it is always individual-only.
+- `category` (since 1.27.0): `FLAGSHIP`, `SPEAKER_SESSION`, `FUN`, or `null` (other events). Group the Events screen into Flagship events, Speaker Sessions, Fun events and Other events. Keep the API order within each group.
+- `speakerSessionType` (since 1.27.0): `PANELISTS`, `SPEAKER`, or `null`. Use it only inside Speaker Sessions for an optional panelist/speaker label or subgroup; `null` means the organiser has not tagged it yet.
 - `date` is when the event starts; `endsAt` is when it ends, or `null` if organisers haven't set it. Build the schedule (agenda) from `GET /events`, grouped by day of `date`.
 - **`dateTba: true` means the date isn't announced yet.** Show "Coming soon" (or "Date to be announced") and **ignore `date` and `endsAt`**: `date` then holds a placeholder far in the future (so these events sort last) and `endsAt` is `null`. Leave such events out of the schedule.
 - **Use `registrationOpen` to decide whether to show the register or team buttons.** The server already combines `registrationEnabled`, `registrationStatus` and the open/close dates into it.
@@ -1236,6 +1242,7 @@ Errors: `VALIDATION_ERROR`, `NOT_AMBASSADOR` (404), `RATE_LIMIT_EXCEEDED`.
 
 ### 14.4 Leaderboard — `GET /ambassadors/leaderboard`
 Bearer token required; **approved CAs only** (others get `403 NOT_AMBASSADOR`).
+Since 1.27.0, organisers can exclude approved tracking-only CA accounts from the leaderboard. Their code still works and their own dashboard retains its real counts, but they have no rank and are absent from `rows`. The response fields are unchanged.
 ```json
 {
   "topCount": 5,
@@ -1746,3 +1753,17 @@ Only when `canIssuePasses` (§18.2). For someone who paid at the desk (cash, UPI
 - **1.2.0 (2026-10-31):** Added site content endpoints: speakers, sponsors, gallery and testimonials (§6). Base URLs are now `esummit.ecellmnit.org.in` (production) and `dev.esummit.ecellmnit.org.in` (testing). The admin endpoint moved to §7 (unchanged).
 - **1.1.0 (2026-10-30):** Implemented. Added onboarding (§4.2–4.3), the Schools Track and team endpoints (§5), and new error codes. Event objects gained `registrationOpen`, `registrationMode`, `minTeamSize`, `maxTeamSize`, `submissionDeadline`. The admin endpoint now uses E-Summit admin access and includes `team`. Base URL changed to `esummit.mnit.org.in`.
 - **1.0.0-proposed (2026-10-24):** Initial proposed contract.
+
+
+## Profile photos (API 1.26.0, pending deployment)
+
+The onboarding profile response also includes `profilePhotoUrl` (`string` or `null`). On the website, the photo appears beside the name on the summit pass card, while upload and removal controls are in Edit My Details.
+
+PUT /api/v1/users/me/photo accepts the user's Bearer token and raw JPEG bytes with Content-Type image/jpeg, at most 1 MiB. Crop on the device first, preferably to 512 by 512 pixels. Decoded images are limited to 16777216 pixels. The server validates, strips metadata and stores a 512 by 512 JPEG. The usual success envelope contains data.profilePhotoUrl (string).
+
+DELETE /api/v1/users/me/photo removes the photo and returns data.profilePhotoUrl = null. Both operations allow 20 changes per hour per user. Errors include 400 (invalid image/type), 401 (authentication required), 413 (body too large), 429 (rate limit), and 503 (storage unavailable). Keep the previous image until saving succeeds. GET /api/v1/users/me returns the current URL. Session photo claims can be older, so use the profile response after editing.
+
+The website accepts JPG, PNG and WebP source files up to 5 MB and crops them before encoding JPEG. Mobile should offer a picker, crop/zoom preview, Save, Cancel and Remove. Show initials when the URL is null. This photo belongs to the shared E-Cell/E-Summit account.
+
+
+See [app-update-1.27.md](./app-update-1.27.md) for the consolidated app handover covering event categories, Panelists/Speaker tags, profile photo editing and Founders' 10 questions. The mobile question flow keeps drafts locally on Next and submits all required answers together on the final step.

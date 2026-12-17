@@ -7,26 +7,8 @@
  */
 
 import type { AppEvent } from '../events/model';
-import type { Person } from '../../lib/schemas';
-
-/** Words in an event name that mark it as a speaker session. Edit here. */
-export const SPEAKER_SESSION_KEYWORDS = [
-  'keynote',
-  'talk',
-  'fireside',
-  'panel',
-  'in conversation',
-  'speaker session',
-  'masterclass',
-] as const;
-
-const KEYWORD_RE = new RegExp(`\\b(${SPEAKER_SESSION_KEYWORDS.join('|')})\\b`, 'i');
-const norm = (s: string) => s.trim().toLowerCase();
-
-export function isSpeakerSession(event: Pick<AppEvent, 'name'>, speakers: readonly Person[]): boolean {
-  const name = norm(event.name);
-  const byTalk = speakers.some((s) => !s.isPast && s.talkTitle != null && norm(s.talkTitle) === name);
-  return byTalk || KEYWORD_RE.test(event.name);
+export function isSpeakerSession(event: Pick<AppEvent, 'category'>): boolean {
+  return event.category === 'SPEAKER_SESSION';
 }
 
 export interface UpNextRow {
@@ -39,7 +21,6 @@ export const UP_NEXT_LIMIT = 3;
 
 export function pickUpNext(
   events: readonly AppEvent[],
-  speakers: readonly Person[],
   now: Date,
   signedIn: boolean,
 ): UpNextRow[] {
@@ -51,7 +32,7 @@ export function pickUpNext(
     const end = (e.endsAt ?? e.startsAt).getTime();
     if (end <= t) continue;
     const registered = signedIn && e.isRegistered;
-    const speaker = isSpeakerSession(e, speakers);
+    const speaker = isSpeakerSession(e);
     if (!registered && !speaker) continue;
     rows.push({
       event: e,

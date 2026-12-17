@@ -14,7 +14,7 @@
  * "or use your email", floating-label inputs, tactile main button, mode switch link at the bottom.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -39,6 +39,7 @@ import {
   TactileButton,
 } from '../../src/components';
 import ENV from '../../src/config/env';
+import { appleAvailable, appleTurnedOff } from '../../src/features/auth/appleSignIn';
 import { useAuthActions } from '../../src/features/auth/useAuthActions';
 import { AppApiError, errorMessage, fieldErrors } from '../../src/lib/errors';
 import { PASSWORD_RULES, isStrongPassword, type User as AppUser } from '../../src/lib/schemas';
@@ -86,7 +87,17 @@ export default function LoginScreen(): React.JSX.Element {
   /** Set after sign-up / reset / resend: shows the "check your email" panel. */
   const [sent, setSent] = useState<{ title: string; message: string } | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-  const [busy, setBusy] = useState<'form' | 'google' | 'resend' | null>(null);
+  const [busy, setBusy] = useState<'form' | 'google' | 'apple' | 'resend' | null>(null);
+  const [showApple, setShowApple] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void appleAvailable().then((ok) => {
+      if (alive) setShowApple(ok);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const auth = useAuthActions();
   const isSignup = mode === 'signup';
   const insets = useSafeAreaInsets();
@@ -114,7 +125,7 @@ export default function LoginScreen(): React.JSX.Element {
     if (!Object.keys(byField).length) setFormError(errorMessage(err));
   };
 
-  const signIn = async (kind: 'form' | 'google', action: () => Promise<AppUser>) => {
+  const signIn = async (kind: 'form' | 'google' | 'apple', action: () => Promise<AppUser>) => {
     setFormError(null);
     setNotVerified(false);
     setBusy(kind);
@@ -123,6 +134,7 @@ export default function LoginScreen(): React.JSX.Element {
       router.replace(nextRoute(user, params.next));
     } catch (err) {
       if (!(err instanceof AppApiError && err.code === 'CANCELLED')) showError(err);
+      if (kind === 'apple' && appleTurnedOff()) setShowApple(false);
       setBusy(null);
     }
   };
@@ -264,6 +276,13 @@ export default function LoginScreen(): React.JSX.Element {
                     loading={busy === 'google'}
                     disabled={busy !== null}
                   />
+                  {showApple ? (
+                    <AppleButton
+                      signup={isSignup}
+                      onPress={() => signIn('apple', auth.loginWithApple)}
+                      disabled={busy !== null}
+                    />
+                  ) : null}
                   <View style={styles.dividerRow}>
                     <View style={styles.dividerLine} />
                     <Text style={styles.dividerLabel}>or use your email</Text>
@@ -430,10 +449,35 @@ export default function LoginScreen(): React.JSX.Element {
                   <Text style={styles.link}>{mode === 'login' ? 'Create an account' : 'Log in'}</Text>
                 </Text>
               </Pressable>
+
+              <Pressable onPress={() => router.push('/contact')} accessibilityRole="link" style={styles.switch}>
+                <Text style={styles.switchText}>
+                  Need help? <Text style={styles.link}>Contact us</Text>
+                </Text>
+              </Pressable>
             </>
           )}
         </SlideSwitch>
     </KeyboardScrollView>
+  );
+}
+
+/**
+ * Apple's official button (Apple reviews this), same width as the Google button, white on
+ * the dark screen. iPhone only (appleSignIn.ts).
+ */
+function AppleButton({ signup, onPress, disabled }: { signup: boolean; onPress: () => void; disabled: boolean }) {
+  const Apple = require('expo-apple-authentication') as typeof import('expo-apple-authentication');
+  return (
+    <View pointerEvents={disabled ? 'none' : 'auto'} style={[styles.appleWrap, disabled && styles.appleDim]}>
+      <Apple.AppleAuthenticationButton
+        buttonType={signup ? Apple.AppleAuthenticationButtonType.SIGN_UP : Apple.AppleAuthenticationButtonType.SIGN_IN}
+        buttonStyle={Apple.AppleAuthenticationButtonStyle.WHITE}
+        cornerRadius={26}
+        style={styles.appleButton}
+        onPress={onPress}
+      />
+    </View>
   );
 }
 
@@ -531,6 +575,9 @@ const styles = StyleSheet.create({
     gap: spacing['3'],
   },
   googleLabel: { fontFamily: fontFamily.bodyBold, fontSize: 15, color: ticket.ink },
+  appleWrap: { marginTop: spacing['3'] },
+  appleDim: { opacity: 0.5 },
+  appleButton: { width: '100%', height: 52 },
   dividerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing['3'], marginVertical: spacing['5'] },
   dividerLine: { flex: 1, height: 1, backgroundColor: colors.divider },
   dividerLabel: { fontFamily: fontFamily.bodyMedium, fontSize: 13, color: colors.textTertiary },

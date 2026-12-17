@@ -27,6 +27,7 @@ export function useAuthActions() {
     () => ({
       login: (input: LoginInput) => start(authService.login(input)),
       loginWithGoogle: () => start(authService.loginWithGoogle()),
+      loginWithApple: () => start(authService.loginWithApple()),
       /** Creates the account; no session until the email is verified. */
       register: (input: RegisterInput) => authService.register(input),
       resendVerification: authService.resendVerification,

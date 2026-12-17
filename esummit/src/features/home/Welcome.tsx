@@ -15,11 +15,12 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Header, Jaali, RollingNumber, SoftButton, Spotlight, TactileButton, PressableScale } from '../../components';
 import { summit } from '../../data/placeholder';
-import { useEventsQuery } from '../../data/queries';
+import { useEventsQuery, useMyPassesQuery } from '../../data/queries';
 import { countdownTo } from '../../lib/schedule';
 import { useNow } from '../../lib/useNow';
+import { EntryQrSheet } from '../entryQr/EntryQrViews';
+import { selectIsLoggedIn, useAuthStore } from '../../store/authStore';
 import { colors, fontFamily, glass, radius, screenPadding, spacing, typography } from '../../theme';
-import type { AppEvent } from '../events/model';
 import { countdownNow, stageForMode, summitStart, type StageMode } from './eventLifecycle';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -58,7 +59,7 @@ export function Welcome(): React.JSX.Element {
           </Text>
         ) : null}
       </View>
-      <EventStatus events={events ?? []} preview={preview} />
+      <EventStatus preview={preview} />
       {__DEV__ ? <StagePreview mode={preview.mode} onSelect={(mode) => setPreview({ mode, selectedAt: new Date() })} /> : null}
     </View>
   );
@@ -71,25 +72,33 @@ const UNITS = [
   { key: 'secs', unit: 's', label: 'seconds' },
 ] as const;
 
-function EventStatus({ events, preview }: { events: AppEvent[]; preview: { mode: StageMode; selectedAt: Date } }): React.JSX.Element {
+function EventStatus({ preview }: { preview: { mode: StageMode; selectedAt: Date } }): React.JSX.Element {
   const now = useNow(1000);
+  const signedIn = useAuthStore(selectIsLoggedIn);
+  const hasPass = useMyPassesQuery().data?.hasActivePass === true;
+  const [qrOpen, setQrOpen] = useState(false);
   const stage = stageForMode(now, preview.mode);
   const c = countdownTo(summitStart, countdownNow(now, preview.mode, preview.selectedAt));
 
   if (stage === 'during') {
-    const live = events.find((e) => e.startsAt && e.startsAt <= now && e.endsAt && now < e.endsAt);
     return (
-      <View style={styles.bar}>
-        <View style={styles.statusCopy}>
-          <Text style={styles.liveLabel}>● LIVE NOW</Text>
-          <Text style={styles.statusTitle}>E-Summit is live!</Text>
-          <Text style={styles.statusDetail}>{live ? `${live.name} · ${live.venue}` : `${summit.venue} · ${summitDateRange(summit.startDate, summit.endDate)}`}</Text>
+      <>
+        <View style={[styles.bar, styles.liveBar]}>
+          <View style={styles.liveIndicator}>
+            <View style={styles.liveDot} />
+            <Text style={styles.liveLabel}>LIVE NOW</Text>
+          </View>
+          <View style={styles.liveActions}>
+            <SoftButton label="Live Schedule" onPress={() => router.push('/(tabs)/events')} style={styles.liveButton} />
+            <TactileButton
+              label="Your QR"
+              onPress={() => signedIn ? setQrOpen(true) : router.push('/(auth)/login')}
+              style={styles.liveButton}
+            />
+          </View>
         </View>
-        <View style={styles.actions}>
-          <TactileButton label="My Pass" onPress={() => router.push('/(tabs)/passes')} />
-          <SoftButton label="Live Schedule" onPress={() => router.push('/(tabs)/events')} />
-        </View>
-      </View>
+        <EntryQrSheet visible={qrOpen} onClose={() => setQrOpen(false)} />
+      </>
     );
   }
 
@@ -127,7 +136,7 @@ function EventStatus({ events, preview }: { events: AppEvent[]; preview: { mode:
           ))}
         </View>
       </View>
-      <TactileButton label="Get pass" onPress={() => router.push('/(tabs)/passes')} />
+      <TactileButton label={hasPass ? 'My pass' : 'Get pass'} onPress={() => router.push('/(tabs)/passes')} />
     </View>
   );
 }
@@ -190,10 +199,14 @@ const styles = StyleSheet.create({
   group: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   unit: { fontFamily: fontFamily.bodyMedium, fontSize: 11, lineHeight: 14, color: colors.textSecondary, marginBottom: 2 },
   statusCopy: { flex: 1, minWidth: 180, gap: 4 },
+  liveBar: { flexDirection: 'column', alignItems: 'stretch', paddingVertical: 14, gap: spacing['3'] },
+  liveIndicator: { flexDirection: 'row', alignItems: 'center', gap: spacing['2'] },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accentText },
   liveLabel: { fontFamily: fontFamily.bodyBold, fontSize: 12, color: colors.accentText },
+  liveActions: { flexDirection: 'row', gap: spacing['2'] },
+  liveButton: { flex: 1, paddingHorizontal: 12 },
   statusTitle: { fontFamily: fontFamily.displayBold, fontSize: 25, lineHeight: 29, color: colors.text },
   statusDetail: { fontFamily: fontFamily.body, fontSize: 13, color: colors.textSecondary },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing['2'] },
   preview: { marginHorizontal: screenPadding, marginTop: spacing['3'], gap: spacing['2'] },
   previewTitle: { fontFamily: fontFamily.bodyBold, fontSize: 11, color: colors.textTertiary },
   previewOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing['2'] },

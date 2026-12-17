@@ -32,6 +32,8 @@ export interface AppEvent {
   /** 1–3 when the event falls on a summit day, else null. */
   day: SummitDay | null;
   venue: string;
+  category: string | null;
+  speakerSessionType: string | null;
   registrationOpen: boolean;
   registrationMode: RegistrationMode;
   isRegistered: boolean;
@@ -97,6 +99,8 @@ export function toAppEvent(e: ApiEvent): AppEvent {
     endTime: endsAt ? istParts(endsAt).time : null,
     day: summitDayOf(start?.date ?? null),
     venue: e.location?.trim() || 'Venue to be announced',
+    category: e.category ?? null,
+    speakerSessionType: e.category === 'SPEAKER_SESSION' ? e.speakerSessionType ?? null : null,
     registrationOpen: e.registrationOpen,
     registrationMode: e.registrationMode,
     isRegistered: e.isRegistered,

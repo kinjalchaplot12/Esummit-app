@@ -15,11 +15,12 @@
  *     calling /auth/logout (tokens, cached data, entry QR, Google account), the server's
  *     message is shown and the app goes to sign-in.
  *
- * hasApple: the app has no Sign in with Apple yet; deletion works without the Apple code.
+ * hasApple: on iPhone, Apple's sheet asks once more and its fresh authorization code is sent
+ *   (Apple's rule, §4.4); cancelling stops the delete. Elsewhere deletion goes without it.
  */
 
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -27,6 +28,7 @@ import { CircleAlert, Eye, EyeOff, Trash2 } from 'lucide-react-native';
 import { api } from '../src/api/client';
 import { BackTitle, ErrorState, Input, KeyboardScrollView, Skeleton, TactileButton } from '../src/components';
 import { canConfirmDelete, deleteConsequences } from '../src/features/account/deleteModel';
+import { appleAuthorizationCode } from '../src/features/auth/appleSignIn';
 import { AppApiError } from '../src/lib/errors';
 import type { DeletePreview } from '../src/lib/schemas';
 import { selectUser, useAuthStore } from '../src/store/authStore';
@@ -101,9 +103,23 @@ function DeleteForm({ preview, onLocked }: { preview: DeletePreview; onLocked: (
     setError(null);
     setPasswordError(undefined);
     try {
+      // Apple-linked account on iPhone: confirm with Apple so the server can revoke the link.
+      let appleCode: string | undefined;
+      if (preview.hasApple && Platform.OS === 'ios') {
+        try {
+          appleCode = await appleAuthorizationCode();
+        } catch (err) {
+          if (err instanceof AppApiError && err.code === 'CANCELLED') {
+            setBusy(false);
+            return;
+          }
+          // Apple unavailable: deletion still works without the code.
+        }
+      }
       const res = await api.deleteAccount({
         confirm: 'DELETE',
         ...(preview.needsPassword ? { password } : {}),
+        ...(appleCode ? { appleAuthorizationCode: appleCode } : {}),
       });
       await finish(res.message);
     } catch (err) {
@@ -170,6 +186,9 @@ function DeleteForm({ preview, onLocked }: { preview: DeletePreview; onLocked: (
           ))}
         </View>
         <Text style={styles.small}>You'll get a confirmation email.</Text>
+        {preview.hasApple && Platform.OS === 'ios' ? (
+          <Text style={styles.small}>Apple will ask you to confirm once more.</Text>
+        ) : null}
       </View>
 
       {preview.needsPassword ? (

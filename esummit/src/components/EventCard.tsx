@@ -70,6 +70,10 @@ export const EventCard = React.memo(function EventCard({ event, size, showDate =
         {event.name}
       </Text>
 
+      {event.category === 'SPEAKER_SESSION' && (event.speakerSessionType === 'PANELISTS' || event.speakerSessionType === 'SPEAKER') ? (
+        <Text style={styles.sessionTag}>{event.speakerSessionType === 'PANELISTS' ? 'Panelists' : 'Speaker'}</Text>
+      ) : null}
+
       <View style={styles.status}>
         {kind === 'live' ? <LivePing /> : <View style={[styles.dot, { backgroundColor: status.dot }]} />}
         <Text style={[styles.statusText, { color: status.text }]} numberOfLines={1}>
@@ -107,6 +111,7 @@ const styles = StyleSheet.create({
   },
   placeholderIcon: { opacity: 0.35 },
   name: { fontFamily: fontFamily.bodySemiBold, fontSize: 15, lineHeight: 20, color: colors.text, marginTop: 10 },
+  sessionTag: { fontFamily: fontFamily.bodySemiBold, fontSize: 12, color: colors.accentText, marginTop: 4 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, marginHorizontal: 4 },
   statusText: { flexShrink: 1, fontFamily: fontFamily.bodySemiBold, fontSize: 12.5 },

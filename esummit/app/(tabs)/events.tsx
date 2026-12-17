@@ -9,7 +9,7 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CalendarX2, Search, SearchX, X } from 'lucide-react-native';
 import {
   DateTiles,
@@ -27,6 +27,7 @@ import {
 } from '../../src/components';
 import { summit } from '../../src/data/placeholder';
 import { useEventsQuery } from '../../src/data/queries';
+import { eventGroup, type EventGroup } from '../../src/features/events/groups';
 import type { AppEvent } from '../../src/features/events/model';
 import { errorMessage } from '../../src/lib/errors';
 import { formatDayMonth } from '../../src/lib/format';
@@ -48,15 +49,28 @@ function matchesWhen(e: AppEvent, when: When): boolean {
 
 export default function EventsScreen(): React.JSX.Element {
   const [when, setWhen] = useState<When>('all');
+  const [group, setGroup] = useState<EventGroup>('flagship');
   const [show, setShow] = useState<Show>('all');
   const [query, setQuery] = useState('');
   const signedIn = useAuthStore(selectIsLoggedIn);
   const { data: events, isPending, isError, error, refetch } = useEventsQuery();
   const { refreshing, onRefresh } = usePullToRefresh(refetch);
+  const groupLabels: { value: EventGroup; label: string }[] = [
+    { value: 'flagship', label: 'Flagship events' },
+    { value: 'speaker', label: 'Speaker Sessions' },
+    { value: 'fun', label: 'Fun events' },
+    { value: 'other', label: 'Other events' },
+  ];
+  const availableGroups = groupLabels.filter(({ value }) => (events ?? []).some((event) => eventGroup(event) === value));
+  const activeGroup = availableGroups.some(({ value }) => value === group) ? group : availableGroups[0]?.value ?? group;
+  const groupedEvents = useMemo(
+    () => (events ?? []).filter((event) => eventGroup(event) === activeGroup),
+    [events, activeGroup],
+  );
 
   // Same options as before, drawn as date tiles: the day numbers come from the summit days.
   const whenOptions = useMemo(() => {
-    const list = events ?? [];
+    const list = groupedEvents;
     const opts: DateTileOption<When>[] = [
       {
         value: 'all',
@@ -80,7 +94,7 @@ export default function EventsScreen(): React.JSX.Element {
       opts.push({ value: 'tba', big: 'Soon', small: 'to open', accessibilityLabel: 'Coming soon' });
     }
     return opts;
-  }, [events]);
+  }, [events, groupedEvents]);
 
   const showOptions: UnderlineTabOption<Show>[] = signedIn
     ? [
@@ -96,11 +110,11 @@ export default function EventsScreen(): React.JSX.Element {
   const trimmed = query.trim();
   const list = useMemo(() => {
     const q = trimmed.toLowerCase();
-    return (events ?? [])
+    return groupedEvents
       .filter((e) => matchesWhen(e, when))
       .filter((e) => (show === 'registered' ? e.isRegistered : show === 'open' ? e.registrationOpen : true))
       .filter((e) => !q || e.name.toLowerCase().includes(q) || e.venue.toLowerCase().includes(q));
-  }, [events, when, show, trimmed]);
+  }, [groupedEvents, when, show, trimmed]);
 
   // Filter changes slide the grid in; loading → loaded fades it in (search typing doesn't animate).
   const loadState = isPending ? 'loading' : isError ? 'error' : 'ready';
@@ -132,7 +146,7 @@ export default function EventsScreen(): React.JSX.Element {
           show === 'registered'
             ? 'Events you register for show up here.'
             : events?.length
-              ? 'Try another day or filter.'
+              ? 'Try another section, day or filter.'
               : 'Events will appear here once they are announced.'
         }
       />
@@ -180,6 +194,18 @@ export default function EventsScreen(): React.JSX.Element {
         }
       />
 
+      {availableGroups.length > 0 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupTabs} accessibilityRole="tablist">
+        {availableGroups.map(({ value, label }) => <Pressable
+          key={value}
+          onPress={() => { setGroup(value); setWhen('all'); }}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: activeGroup === value }}
+          style={[styles.groupTab, activeGroup === value && styles.groupTabSelected]}
+        >
+          <Text style={[styles.groupTabText, activeGroup === value && styles.groupTabTextSelected]}>{label}</Text>
+        </Pressable>)}
+      </ScrollView> : null}
+
       <DateTiles options={whenOptions} value={when} onChange={setWhen} />
 
       <View style={styles.countRow}>
@@ -194,8 +220,8 @@ export default function EventsScreen(): React.JSX.Element {
       </View>
 
       <SlideSwitch
-        switchKey={`${loadState}:${when}:${show}`}
-        index={whenOptions.findIndex((o) => o.value === when) * 10 + showOptions.findIndex((o) => o.value === show)}
+        switchKey={`${loadState}:${activeGroup}:${when}:${show}`}
+        index={['flagship', 'speaker', 'fun', 'other'].indexOf(activeGroup) * 100 + whenOptions.findIndex((o) => o.value === when) * 10 + showOptions.findIndex((o) => o.value === show)}
       >
         {body}
       </SlideSwitch>
@@ -205,6 +231,11 @@ export default function EventsScreen(): React.JSX.Element {
 
 const styles = StyleSheet.create({
   content: { gap: spacing['2'] },
+  groupTabs: { gap: spacing['2'], paddingVertical: spacing['2'] },
+  groupTab: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing['4'], borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.divider },
+  groupTabSelected: { backgroundColor: colors.surfaceRaised, borderColor: colors.accentText },
+  groupTabText: { fontFamily: fontFamily.bodySemiBold, fontSize: 13, color: colors.textSecondary },
+  groupTabTextSelected: { color: colors.text },
   countRow: {
     flexDirection: 'row',
     alignItems: 'center',

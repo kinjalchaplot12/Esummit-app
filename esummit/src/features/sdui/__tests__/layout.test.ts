@@ -144,7 +144,7 @@ describe('buildHomeLayout (from API data)', () => {
     expect(open.sections.map((s) => s.id)).not.toContain('buy-pass');
   });
 
-  it('shows the vote card only while voting is open, and drops unsafe links', () => {
+  it('shows the vote card only while voting is open, opening the in-app vote', () => {
     const influencer = (voting: 'OPEN' | 'CLOSED', voteUrl = 'https://esummit.ecellmnit.org.in/vote') => ({
       program: { voting, voteUrl, tagline: null },
       categories: [{ slug: 'tech' }],
@@ -153,9 +153,13 @@ describe('buildHomeLayout (from API data)', () => {
     expect(ids({ signedIn: false, onboardingCompleted: null, influencer: influencer('CLOSED') })).not.toContain(
       'vote-creators',
     );
-    expect(
-      ids({ signedIn: false, onboardingCompleted: null, influencer: influencer('OPEN', 'javascript:alert(1)') }),
-    ).not.toContain('vote-creators');
+    // The server's voteUrl is never used: the card opens the app's own Vote screen.
+    const card = buildHomeLayout({
+      signedIn: false,
+      onboardingCompleted: null,
+      influencer: influencer('OPEN', 'javascript:alert(1)'),
+    }).sections.find((s) => s.id === 'vote-creators');
+    expect(card && 'action' in card ? card.action?.url : null).toBe('/vote');
   });
 
   it('hides the countdown bar once the summit starts (15 Jan 2027, India time), keeping the stage', () => {

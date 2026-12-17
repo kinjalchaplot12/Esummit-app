@@ -10,6 +10,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "org.ecellmnit.esummit",
+      "usesAppleSignIn": true,
       "associatedDomains": [
         "applinks:esummit.ecellmnit.org.in"
       ],
@@ -58,6 +59,7 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      "expo-apple-authentication",
       [
         "@react-native-google-signin/google-signin",
         {

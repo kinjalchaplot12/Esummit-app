@@ -8,6 +8,7 @@
 import React from 'react';
 import { Redirect, Tabs } from 'expo-router';
 import { TabBar } from '../../src/components';
+import { MissingDetailSheet } from '../../src/features/ambassador/MissingDetailSheet';
 import { useEntryQrQuery, useNotificationsQuery, useScannerAccessQuery } from '../../src/data/queries';
 import { selectIsLoggedIn, useAuthStore } from '../../src/store/authStore';
 import { colors } from '../../src/theme';
@@ -24,33 +25,36 @@ export default function TabsLayout(): React.JSX.Element {
   if (!signedIn) return <Redirect href="/(auth)/login" />;
 
   return (
-    <Tabs
-      tabBar={(props) => <TabBar {...props} />}
-      screenOptions={{
-        headerShown: false,
-        sceneStyle: { backgroundColor: colors.background },
-        // Cross-fade between tabs instead of a hard cut.
-        animation: 'fade',
-      }}
-    >
-      <Tabs.Screen name="index" options={{ title: 'Home', tabBarAccessibilityLabel: 'Home tab' }} />
-      <Tabs.Screen
-        name="events"
-        options={{ title: 'Events', tabBarAccessibilityLabel: 'Events tab' }}
-      />
-      <Tabs.Screen name="map" options={{ title: 'Map', tabBarAccessibilityLabel: 'Map tab' }} />
-      <Tabs.Screen
-        name="passes"
-        options={{ title: 'Passes', tabBarAccessibilityLabel: 'Passes tab' }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarAccessibilityLabel: 'Profile tab',
-          tabBarBadge: unread > 0 ? unread : undefined,
+    <>
+      <Tabs
+        tabBar={(props) => <TabBar {...props} />}
+        screenOptions={{
+          headerShown: false,
+          sceneStyle: { backgroundColor: colors.background },
+          // Cross-fade between tabs instead of a hard cut.
+          animation: 'fade',
         }}
-      />
-    </Tabs>
+      >
+        <Tabs.Screen name="index" options={{ title: 'Home', tabBarAccessibilityLabel: 'Home tab' }} />
+        <Tabs.Screen
+          name="events"
+          options={{ title: 'Events', tabBarAccessibilityLabel: 'Events tab' }}
+        />
+        <Tabs.Screen name="map" options={{ title: 'Map', tabBarAccessibilityLabel: 'Map tab' }} />
+        <Tabs.Screen
+          name="passes"
+          options={{ title: 'Passes', tabBarAccessibilityLabel: 'Passes tab' }}
+        />
+        <Tabs.Screen
+          name="profile"
+          options={{
+            title: 'Profile',
+            tabBarAccessibilityLabel: 'Profile tab',
+            tabBarBadge: unread > 0 ? unread : undefined,
+          }}
+        />
+      </Tabs>
+      <MissingDetailSheet />
+    </>
   );
 }

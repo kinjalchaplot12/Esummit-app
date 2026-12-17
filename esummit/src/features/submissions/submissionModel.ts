@@ -29,6 +29,7 @@ export const FILE_MIME_TYPES = [
 export type Blocked =
   | { reason: 'not-leader'; leaderName: string | null }
   | { reason: 'team-not-ready'; minTeamSize: number; members: number }
+  | { reason: 'questions-required' }
   | { reason: 'closed' };
 
 export interface SubmissionSlot {
@@ -106,7 +107,9 @@ function blockedReason(p: Participation, open: boolean): Blocked | null {
       return { reason: 'team-not-ready', minTeamSize: p.event.minTeamSize, members: team.members.length };
     }
   }
-  return open ? null : { reason: 'closed' };
+  if (!open) return { reason: 'closed' };
+  if (p.questions && !p.questions.complete) return { reason: 'questions-required' };
+  return null;
 }
 
 /** The message under the slot when the user can't hand in. */
@@ -122,6 +125,8 @@ export function blockedMessage(b: Blocked): string {
         ? `Your team needs ${more} more ${more === 1 ? 'member' : 'members'} before you can submit. Share your team code.`
         : 'Your team isn’t complete yet, so you can’t submit.';
     }
+    case 'questions-required':
+      return 'Answer the event questions before submitting.';
     case 'closed':
       return 'Submissions for this round are closed.';
   }

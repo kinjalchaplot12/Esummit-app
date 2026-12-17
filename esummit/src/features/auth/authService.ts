@@ -23,6 +23,7 @@ import ENV from '../../config/env';
 import { AppApiError } from '../../lib/errors';
 import type { RegisterResponse, User } from '../../lib/schemas';
 import { getAccessToken, getRefreshToken, type TokenPair } from '../../lib/secureStorage';
+import { getAppleCredential, markAppleTurnedOff } from './appleSignIn';
 
 export interface LoginInput {
   email: string;
@@ -191,6 +192,17 @@ export const authService = {
   resendVerification: (email: string) => api.resendVerification(email.trim().toLowerCase()),
 
   forgotPassword: (email: string) => api.forgotPassword(email.trim().toLowerCase()),
+
+  loginWithApple: async (): Promise<AuthSession> => {
+    const cred = await getAppleCredential();
+    try {
+      return await sessionFrom(api.loginWithApple(cred));
+    } catch (err) {
+      // Apple isn't switched on on this server yet: hide the button (§2.12).
+      if (err instanceof AppApiError && err.code === 'SERVICE_UNAVAILABLE') markAppleTurnedOff();
+      throw err;
+    }
+  },
 
   loginWithGoogle: async (): Promise<AuthSession> => {
     // Mock mode answers without the native SDK so the flow can be tried in Expo Go.

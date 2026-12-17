@@ -14,7 +14,8 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CircleAlert, LogOut } from 'lucide-react-native';
 import { api } from '../src/api/client';
-import { Checkbox, Chip, ErrorState, IconButton, Input, Screen, TactileButton } from '../src/components';
+import { Checkbox, Chip, ErrorState, IconButton, Input, Screen, SoftButton, TactileButton } from '../src/components';
+import { ProfilePhotoEditor } from '../src/features/account/ProfilePhotoEditor';
 import { errorMessage, fieldErrors } from '../src/lib/errors';
 import { PHONE_RE, type OnboardingInput, type Profession } from '../src/lib/schemas';
 import { useAuthStore } from '../src/store/authStore';
@@ -59,6 +60,7 @@ function validate(v: Values): Errors {
 }
 
 export default function CompleteProfileScreen(): React.JSX.Element {
+  const [photoEditorOpen, setPhotoEditorOpen] = useState(false);
   const { next } = useLocalSearchParams<{ next?: string }>();
   const setUser = useAuthStore((s) => s.setUser);
   const logout = useAuthStore((s) => s.logout);
@@ -190,6 +192,8 @@ export default function CompleteProfileScreen(): React.JSX.Element {
           ? 'These details are shared with the E-Summit website.'
           : 'Needed once before you register for events.'}
       </Text>
+      {editing ? <SoftButton label="Choose or change profile photo" onPress={() => setPhotoEditorOpen(true)} /> : null}
+      <ProfilePhotoEditor visible={photoEditorOpen} onClose={() => setPhotoEditorOpen(false)} />
 
       <View style={styles.form}>
         <View style={styles.row}>

@@ -15,11 +15,19 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { AppState, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
+  Award,
   Bell,
+  Images,
+  KeyRound,
+  Mail,
+  Quote,
+  Rocket,
+  Users,
+  Vote,
   Bookmark,
   CalendarCheck,
   ChevronRight,
@@ -37,6 +45,7 @@ import {
   Instagram,
   Linkedin,
   Youtube,
+  Camera,
   type LucideIcon,
 } from 'lucide-react-native';
 import { Jaali, PressableScale, TabScreen, TactileButton, TitleBar } from '../../src/components';
@@ -47,9 +56,11 @@ import {
   useEventsQuery,
   useMyPassesQuery,
   useNotificationsQuery,
+  useMyInfluencerQuery,
   useScannerAccessQuery,
 } from '../../src/data/queries';
 import { EntryQrTile } from '../../src/features/entryQr/EntryQrViews';
+import { ProfilePhotoEditor } from '../../src/features/account/ProfilePhotoEditor';
 import { summitDateRange } from '../../src/features/home/Welcome';
 import { usePullToRefresh } from '../../src/lib/usePullToRefresh';
 import { initials } from '../../src/lib/format';
@@ -91,10 +102,18 @@ export default function ProfileScreen(): React.JSX.Element {
   const { refetch: refetchQr } = useEntryQrQuery();
   const { refetch: refetchAccess } = useScannerAccessQuery();
   const { refetch: refetchNotifications } = useNotificationsQuery();
+  const refreshUser = useAuthStore((s) => s.refreshUser);
   const refetch = useCallback(
-    () => Promise.all([refetchPasses(), refetchEvents(), refetchQr(), refetchAccess(), refetchNotifications()]),
-    [refetchPasses, refetchEvents, refetchQr, refetchAccess, refetchNotifications],
+    () => Promise.all([refreshUser(), refetchPasses(), refetchEvents(), refetchQr(), refetchAccess(), refetchNotifications()]),
+    [refreshUser, refetchPasses, refetchEvents, refetchQr, refetchAccess, refetchNotifications],
   );
+  useFocusEffect(useCallback(() => {
+    if (user) void refreshUser().catch(() => undefined);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && user) void refreshUser().catch(() => undefined);
+    });
+    return () => subscription.remove();
+  }, [user?.id, refreshUser]));
   const { refreshing, onRefresh } = usePullToRefresh(refetch);
 
   return (
@@ -122,6 +141,7 @@ interface MenuItem {
 function SignedIn() {
   const user = useAuthStore(selectUser);
   const { data: scannerAccess } = useScannerAccessQuery();
+  const { data: creator } = useMyInfluencerQuery();
   const hasScanner = scannerAccess?.canScan === true;
   const unread = useNotificationsQuery().data?.unreadCount ?? 0;
   const logout = useAuthStore((s) => s.logout);
@@ -134,6 +154,7 @@ function SignedIn() {
   const { data: events } = useEventsQuery();
   const registeredCount = (events ?? []).filter((e) => e.isRegistered).length;
   const [photoFailed, setPhotoFailed] = useState(false);
+  const [photoEditorOpen, setPhotoEditorOpen] = useState(false);
 
   useEffect(() => {
     void hydrateBookmarks();
@@ -166,6 +187,23 @@ function SignedIn() {
   const more: MenuItem[] = [
     { icon: Bell, label: 'Notifications', onPress: () => router.push('/notifications'), count: unread },
     { icon: Siren, label: 'Emergency contacts', onPress: () => router.push('/help') },
+    { icon: Mail, label: 'Contact us', onPress: () => router.push('/contact') },
+  ];
+  const explore: MenuItem[] = [
+    { icon: Award, label: 'Campus Ambassador', onPress: () => router.push('/ambassador') },
+    ...(creator && creator.status !== 'NONE' && creator.event?.slug
+      ? [
+          {
+            icon: Vote,
+            label: 'Influencer Summit',
+            onPress: () => router.push({ pathname: '/event/[id]', params: { id: creator.event!.slug } }),
+          },
+        ]
+      : []),
+    { icon: Images, label: 'Gallery', onPress: () => router.push('/gallery') },
+    { icon: Quote, label: 'Testimonials', onPress: () => router.push('/testimonials') },
+    { icon: Rocket, label: 'Startups', onPress: () => router.push('/startups') },
+    { icon: Users, label: 'Organising team', onPress: () => router.push('/team') },
   ];
   const about: MenuItem[] = [
     { icon: Info, label: 'About E-Cell MNIT Jaipur', onPress: () => openLink('https://ecellmnit.org.in/about') },
@@ -187,31 +225,28 @@ function SignedIn() {
         </LinearGradient>
 
         <View style={styles.avatarRow}>
-          <View style={styles.avatarRing}>
+          <PressableScale onPress={() => setPhotoEditorOpen(true)} accessibilityRole="button" accessibilityLabel="Edit profile photo" style={styles.avatarRing}>
             <View style={styles.avatar}>
               {user.profilePhotoUrl && !photoFailed ? (
-                <Image source={{ uri: user.profilePhotoUrl }} style={styles.profilePhoto} resizeMode="cover" onError={() => setPhotoFailed(true)} />
+                <Image key={user.profilePhotoUrl} source={{ uri: user.profilePhotoUrl }} style={styles.profilePhoto} resizeMode="cover" onError={() => setPhotoFailed(true)} />
               ) : (
                 <Text maxFontSizeMultiplier={1.3} style={styles.avatarText}>{initials(user.name) || '?'}</Text>
               )}
             </View>
+            <View style={styles.photoEditIcon}><Camera size={14} color={colors.text} strokeWidth={iconStroke} /></View>
+          </PressableScale>
+          <View style={styles.identity}>
+            <Text maxFontSizeMultiplier={1.3} style={styles.name} numberOfLines={2}>{user.name}</Text>
+            <Text style={styles.institute} numberOfLines={1}>{subline}</Text>
           </View>
+        </View>
+        <View style={styles.passButtonRow}>
           <TactileButton
             label="Show my pass"
             onPress={() => router.push('/(tabs)/passes')}
             leftIcon={<QrCode size={18} color={colors.text} strokeWidth={iconStroke} />}
             accessibilityLabel={pass ? 'Show my pass' : 'Get a pass'}
-            style={styles.passButton}
           />
-        </View>
-
-        <View style={styles.identity}>
-          <Text maxFontSizeMultiplier={1.3} style={styles.name} numberOfLines={2}>
-            {user.name}
-          </Text>
-          <Text style={styles.institute} numberOfLines={1}>
-            {subline}
-          </Text>
         </View>
 
         {/* Pass card details, with the small entry QR in the bottom corner. */}
@@ -230,10 +265,15 @@ function SignedIn() {
           <Stat value={savedCount} label="saved" onPress={openSaved} />
         </View>
       </View>
+      <ProfilePhotoEditor visible={photoEditorOpen} onClose={() => setPhotoEditorOpen(false)} />
 
       <View style={styles.group}>
         <Text style={styles.groupTitle}>My activity</Text>
         <MenuList items={mine} />
+      </View>
+      <View style={styles.group}>
+        <Text style={styles.groupTitle}>Explore</Text>
+        <MenuList items={explore} />
       </View>
       <View style={styles.group}>
         <Text style={styles.groupTitle}>Help & notifications</Text>
@@ -248,6 +288,11 @@ function SignedIn() {
       <View style={styles.group}>
         <Text style={styles.groupTitle}>Account</Text>
         <MenuList items={[
+          {
+            icon: KeyRound,
+            label: user.hasPassword === false ? 'Set a password' : 'Change password',
+            onPress: () => router.push('/password'),
+          },
           { icon: LogOut, label: 'Log out', onPress: () => void onLogout(), danger: true },
           { icon: Trash2, label: 'Delete account', onPress: () => router.push('/delete-account'), danger: true },
         ]} />
@@ -402,19 +447,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     opacity: 0.7,
   },
-  // The avatar sits half on the band; the button lines up with the band's bottom edge.
+  // The photo and name share a row below the badge band.
   avatarRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    gap: spacing['3'],
     paddingHorizontal: 20 - RING,
     paddingRight: 16,
     marginTop: -(AVATAR / 2 + RING),
     zIndex: 1,
   },
-  /** 48px button centred on the band's bottom edge. */
-  passButton: { marginTop: AVATAR / 2 + RING - 24 },
+  passButtonRow: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 20, marginTop: spacing['2'] },
   avatarRing: { padding: RING, borderRadius: 24 + RING, backgroundColor: colors.profileSurface },
+  photoEditIcon: { position: 'absolute', right: -2, bottom: -2, width: 28, height: 28, borderRadius: 14, backgroundColor: colors.primary, borderWidth: 2, borderColor: colors.profileSurface, alignItems: 'center', justifyContent: 'center' },
   avatar: {
     width: AVATAR,
     height: AVATAR,
@@ -426,7 +471,7 @@ const styles = StyleSheet.create({
   },
   profilePhoto: { width: '100%', height: '100%' },
   avatarText: { fontFamily: fontFamily.display, fontSize: 30, color: colors.onAccent },
-  identity: { paddingHorizontal: 20, paddingTop: spacing['3'], gap: 2 },
+  identity: { flex: 1, paddingBottom: spacing['1'], gap: 2 },
   name: { ...typography.screenTitle, fontSize: 30, lineHeight: 30, color: colors.text },
   institute: { fontFamily: fontFamily.body, fontSize: 14, lineHeight: 20, color: colors.textSecondary },
   cardFoot: {

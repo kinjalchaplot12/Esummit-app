@@ -104,7 +104,8 @@ function RootLayoutInner(): React.JSX.Element | null {
       // No guest mode: every screen except the intro and sign-in needs an account.
       // Opened from a shared event link: come back to that event after signing in.
       if (at === 'event') router.replace({ pathname: '/(auth)/login', params: { next: pathname } });
-      else if (at !== 'onboarding' && at !== '(auth)') router.replace('/(auth)/login');
+      // Contact us is open to everyone (guide §9B: also on the sign-in screen).
+      else if (at !== 'onboarding' && at !== '(auth)' && at !== 'contact') router.replace('/(auth)/login');
     } else if (!user.onboardingCompleted && at !== 'complete-profile' && at !== '(auth)') {
       // Signed in but the profile form isn't done yet (§4.2): finish it first.
       // (The login screen sends new users there itself, keeping their `next`.)
@@ -137,6 +138,17 @@ function RootLayoutInner(): React.JSX.Element | null {
         <Stack.Screen name="help" />
         <Stack.Screen name="notifications" />
         <Stack.Screen name="delete-account" />
+        <Stack.Screen name="password" />
+        <Stack.Screen name="contact" />
+        <Stack.Screen name="ambassador" />
+        <Stack.Screen name="ambassador-apply" />
+        <Stack.Screen name="leaderboard" />
+        <Stack.Screen name="vote/index" />
+        <Stack.Screen name="vote/[slug]" />
+        <Stack.Screen name="gallery" />
+        <Stack.Screen name="testimonials" />
+        <Stack.Screen name="startups" />
+        <Stack.Screen name="team" />
         <Stack.Screen name="my-events" />
         <Stack.Screen name="complete-profile" />
         <Stack.Screen name="scanner"        options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />

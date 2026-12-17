@@ -12,6 +12,9 @@
  *                 on the device (cameraFacing.ts); QR only, square with lavender corners;
  *                 Start / Stop camera, torch (back camera only). Each QR is checked once while in view (scanGate.ts); one request
  *                 at a time; paused while a reason box is open. No offline scanning.
+ *   Give a pass   (§18.8, canIssuePasses) on red NO_PASS / PASS_NOT_TODAY / NO_EVENT_PASS /
+ *                 EVENT_PASS_ONLY results and on search rows; camera paused while open; from a
+ *                 scan, the QR is checked again right after the pass is given.
  *   Result        big green "Allowed" / red "Not allowed", one buzz / two, plus a sound each
  *                 (scanSounds.ts: "ding-ding" / low buzz, also on silent), Undo this entry
  *   Find person   search + Mark present (with a reason)
@@ -29,12 +32,14 @@ import * as Haptics from 'expo-haptics';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Camera, CameraOff, Flashlight, FlashlightOff, SwitchCamera, X } from 'lucide-react-native';
-import { api, type ScanTarget } from '../src/api/client';
+import { api, scannerPasses, type ScanTarget } from '../src/api/client';
 import { IconButton, KeyboardScrollView, SoftButton, TactileButton } from '../src/components';
 import { queryKeys, useScannerAccessQuery } from '../src/data/queries';
 import { createScanGate, forgetLastCode, shouldCheck, type ScanState } from '../src/features/scanner/scanGate';
 import { loadSavedMode, modeKey, pickMode, saveMode, toTarget } from '../src/features/scanner/scannerMode';
 import { loadSavedFacing, saveFacing, type CameraFacing } from '../src/features/scanner/cameraFacing';
+import { GivePassSheet } from '../src/features/scanner/GivePassSheet';
+import { givenLine } from '../src/features/scanner/givePassModel';
 import { useScanSounds } from '../src/features/scanner/scanSounds';
 import {
   ModePicker,
@@ -45,7 +50,7 @@ import {
   type ResultView,
 } from '../src/features/scanner/ScannerViews';
 import { AppApiError } from '../src/lib/errors';
-import type { ScanEntry, ScannerModeOption, ScanPerson } from '../src/lib/schemas';
+import type { PassGiven, ScanEntry, ScannerModeOption, ScanPerson } from '../src/lib/schemas';
 import { selectUser, useAuthStore } from '../src/store/authStore';
 import { colors, fontFamily, iconStroke, radius, screenPadding, spacing, typography } from '../src/theme';
 
@@ -79,7 +84,7 @@ export default function ScannerScreen(): React.JSX.Element {
   }
   const first = pickMode(access.data.modes, saved);
   if (!access.data.canScan || !first) return <Redirect href="/(tabs)/profile" />;
-  return <Scanner modes={access.data.modes} initial={first} />;
+  return <Scanner modes={access.data.modes} initial={first} canIssuePasses={access.data.canIssuePasses} />;
 }
 
 // ─── Scanner ──────────────────────────────────────────────────────────────────
@@ -88,7 +93,15 @@ type Pending =
   | { kind: 'undo'; entry: Pick<ScanEntry, 'id' | 'kind'>; name: string | null }
   | { kind: 'mark'; person: ScanPerson };
 
-function Scanner({ modes, initial }: { modes: ScannerModeOption[]; initial: ScannerModeOption }): React.JSX.Element {
+function Scanner({
+  modes,
+  initial,
+  canIssuePasses,
+}: {
+  modes: ScannerModeOption[];
+  initial: ScannerModeOption;
+  canIssuePasses: boolean;
+}): React.JSX.Element {
   const user = useAuthStore(selectUser);
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
@@ -126,10 +139,20 @@ function Scanner({ modes, initial }: { modes: ScannerModeOption[]; initial: Scan
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [refreshToken, setRefreshToken] = useState(0);
+  // §18.8 Give a pass: the person, and the QR to scan again afterwards when opened from a scan.
+  const [giving, setGiving] = useState<{ person: ScanPerson; code: string | null } | null>(null);
+  const lastCode = useRef<string | null>(null);
+  const issuable = useQuery({
+    queryKey: ['scannerPasses'],
+    queryFn: () => scannerPasses.list(),
+    enabled: canIssuePasses,
+    retry: false,
+  });
+  const giveEnabled = canIssuePasses && (issuable.data?.canIssue ?? false);
 
   const gate = useRef(createScanGate());
   const scanState = useRef<ScanState>('ready');
-  scanState.current = pending ? 'paused' : checking ? 'busy' : 'ready';
+  scanState.current = pending || giving ? 'paused' : checking ? 'busy' : 'ready';
 
   const entries = useQuery({
     queryKey: ['scannerEntries', targetKey],
@@ -179,9 +202,11 @@ function Scanner({ modes, initial }: { modes: ScannerModeOption[]; initial: Scan
       setChecking(true);
       setNotice(null);
       try {
+        lastCode.current = data;
         const r = await api.scan(target, data);
         const allowed = r.result === 'ALLOWED';
         setResult({
+          reason: r.reason ?? null,
           tone: allowed ? 'allowed' : 'denied',
           message: r.message,
           person: r.person ?? null,
@@ -203,6 +228,36 @@ function Scanner({ modes, initial }: { modes: ScannerModeOption[]; initial: Scan
     },
     [target, afterChange, handleError, playScanSound],
   );
+
+  /** After a pass is given: show what was given; from a scan, check that QR again at once (§18.8). */
+  const onPassGiven = async (given: PassGiven) => {
+    const g = giving;
+    setGiving(null);
+    setNotice(givenLine(given, g?.person.name ?? ''));
+    afterChange();
+    if (!g?.code) return;
+    setChecking(true);
+    try {
+      const r = await api.scan(target, g.code);
+      const allowed = r.result === 'ALLOWED';
+      setResult({
+        reason: r.reason ?? null,
+        tone: allowed ? 'allowed' : 'denied',
+        message: r.message,
+        person: r.person ?? null,
+        entry: r.entry ?? null,
+        pass: r.pass,
+        team: r.team,
+      });
+      playScanSound(allowed);
+      void buzz(allowed);
+      afterChange();
+    } catch (err) {
+      setNotice(handleError(err));
+    } finally {
+      setChecking(false);
+    }
+  };
 
   const submitReason = async (reason: string) => {
     if (!pending) return;
@@ -364,6 +419,11 @@ function Scanner({ modes, initial }: { modes: ScannerModeOption[]; initial: Scan
         {result ? (
           <ResultCard
             view={result}
+            onGivePass={
+              giveEnabled && result.person
+                ? () => setGiving({ person: result.person!, code: lastCode.current })
+                : undefined
+            }
             onUndo={
               result.entry
                 ? () =>
@@ -383,6 +443,7 @@ function Scanner({ modes, initial }: { modes: ScannerModeOption[]; initial: Scan
           targetKey={targetKey}
           refreshToken={refreshToken}
           onMark={(person) => setPending({ kind: 'mark', person })}
+          onGivePass={giveEnabled ? (person) => setGiving({ person, code: null }) : undefined}
         />
 
         <RecentList
@@ -391,6 +452,14 @@ function Scanner({ modes, initial }: { modes: ScannerModeOption[]; initial: Scan
           onUndo={(e) => setPending({ kind: 'undo', entry: e, name: e.person.name })}
         />
       </KeyboardScrollView>
+
+      <GivePassSheet
+        person={giving?.person ?? null}
+        target={target}
+        passTypes={issuable.data?.passTypes ?? []}
+        onClose={() => setGiving(null)}
+        onGiven={(given) => void onPassGiven(given)}
+      />
 
       <ReasonSheet
         visible={pending !== null}

@@ -59,6 +59,8 @@ const base: Omit<ApiEvent, 'id' | 'title' | 'slug' | 'date' | 'endsAt'> = {
   submissionDeadline: null,
   eligibleProfessions: [],
   track: 'MAIN',
+  category: null,
+  speakerSessionType: null,
   feature: 'NONE',
   registersElsewhere: false,
 };
@@ -72,6 +74,7 @@ const EVENTS: ApiEvent[] = [
     id: 'mock-evt-1', slug: 'opening-ceremony', title: 'Opening Ceremony (sample)',
     date: ist('2027-01-16', '09:30'), endsAt: ist('2027-01-16', '10:30'),
     description: DESC, location: 'Main Auditorium', registrationOpen: false, registrationStatus: 'CLOSED',
+    category: 'SPEAKER_SESSION', speakerSessionType: 'SPEAKER',
   },
   {
     ...base,
@@ -79,6 +82,7 @@ const EVENTS: ApiEvent[] = [
     date: ist('2027-01-16', '11:00'), endsAt: ist('2027-01-16', '17:00'),
     description: DESC, location: 'Lecture Theatre', registrationMode: 'TEAM_ONLY',
     minTeamSize: 2, maxTeamSize: 4, feature: 'GENISYS_TEAM_PASS', registeredCount: 42,
+    category: 'FLAGSHIP',
   },
   {
     ...base,
@@ -86,12 +90,14 @@ const EVENTS: ApiEvent[] = [
     date: ist('2027-01-16', '10:00'), endsAt: ist('2027-01-16', '13:00'),
     description: DESC, location: 'Seminar Hall', registrationMode: 'INDIVIDUAL_OR_TEAM',
     minTeamSize: 1, maxTeamSize: 3, feature: 'FOUNDERS10_STARTUP_DETAILS',
+    category: 'FLAGSHIP',
   },
   {
     ...base,
     id: 'mock-evt-4', slug: 'bplan-workshop', title: 'Business Plan Workshop (sample)',
     date: ist('2027-01-16', '14:00'), endsAt: ist('2027-01-16', '16:00'),
     description: DESC, location: 'Room 101', capacity: 60, registeredCount: 46,
+    category: 'FUN',
   },
   {
     ...base,
@@ -129,6 +135,7 @@ interface MockUser {
   profession: Profession | null;
   instituteName: string | null;
   referralCode: string | null;
+  profilePhotoUrl: string | null;
   onboardingCompleted: boolean;
 }
 
@@ -146,6 +153,7 @@ const sessions = new Map<string, string>(); // access token → email
 const refreshTokens = new Map<string, string>(); // refresh token → email
 const soloRegistrations = new Set<string>(); // `${userId}|${slug}`
 const teams = new Map<string, MockTeam>(); // by id
+const entryAnswers = new Map<string, Record<string, { text: string | null; options: string[] }>>();
 let counter = 0;
 const nextId = (prefix: string) => `${prefix}-${++counter}`;
 
@@ -156,6 +164,7 @@ export function resetMockState(): void {
   refreshTokens.clear();
   soloRegistrations.clear();
   teams.clear();
+  entryAnswers.clear();
 }
 
 function makeUser(email: string, name: string, onboarded: boolean): MockUser {
@@ -172,6 +181,7 @@ function makeUser(email: string, name: string, onboarded: boolean): MockUser {
     profession: onboarded ? 'COLLEGE_STUDENT' : null,
     instituteName: onboarded ? 'Sample Institute' : null,
     referralCode: null,
+    profilePhotoUrl: null,
     onboardingCompleted: onboarded,
   };
 }
@@ -193,7 +203,7 @@ function startSession(u: MockUser) {
   refreshTokens.set(refreshToken, u.email);
   return {
     user: {
-      id: u.id, name: u.name, email: u.email, profilePhotoUrl: null, role: 'STUDENT',
+      id: u.id, name: u.name, email: u.email, profilePhotoUrl: u.profilePhotoUrl, role: 'STUDENT',
       onboardingCompleted: u.onboardingCompleted,
     },
     tokens: { accessToken, expiresIn: 900, tokenType: 'Bearer', refreshToken },
@@ -201,7 +211,7 @@ function startSession(u: MockUser) {
 }
 
 const profile = (u: MockUser) => ({
-  ...u, role: 'STUDENT', profilePhotoUrl: null, hasPassword: true, hasGoogle: false, hasApple: false,
+  ...u, role: 'STUDENT', hasPassword: true, hasGoogle: false, hasApple: false,
 });
 
 const teamOf = (userId: string, slug: string) =>
@@ -246,11 +256,24 @@ function participation(e: ApiEvent, u: MockUser | null) {
       ? null
       : e.eligibleProfessions.length === 0 || (!!u.profession && e.eligibleProfessions.includes(u.profession));
   const team = u ? teamOf(u.id, e.slug) : undefined;
+  const registered = u ? isRegistered(u.id, e.slug) : false;
+  const answerKey = team?.id ?? (u ? `${u.id}|${e.slug}` : '');
+  const savedAnswers = entryAnswers.get(answerKey) ?? {};
+  const questions = e.feature === 'FOUNDERS10_STARTUP_DETAILS' && registered ? {
+    items: [
+      { id: 'mock-q1', prompt: 'Describe your startup', kind: 'TEXT', options: [], required: true },
+      { id: 'mock-q2', prompt: 'What stage is your startup?', kind: 'SINGLE_CHOICE', options: ['Idea', 'Operating'], required: true },
+      { id: 'mock-q3', prompt: 'Which areas apply?', kind: 'MULTI_CHOICE', options: ['Product', 'Service'], required: false },
+    ].map((q) => ({ ...q, answer: savedAnswers[q.id] ?? null })),
+    complete: !!savedAnswers['mock-q1']?.text?.trim() && !!savedAnswers['mock-q2']?.options.length,
+    canAnswer: !team || team.leaderId === u?.id,
+  } : null;
   return {
     signedIn: !!u,
     onboardingCompleted: u ? u.onboardingCompleted : null,
     eligible,
-    registered: u ? isRegistered(u.id, e.slug) : false,
+    registered,
+    questions,
     event: {
       slug: e.slug, title: e.title, registrationOpen: e.registrationOpen, registrationMode: e.registrationMode,
       minTeamSize: e.minTeamSize, maxTeamSize: e.maxTeamSize, requiresSubmission: e.requiresSubmission,
@@ -317,6 +340,17 @@ function route(method: string, path: string, body: Record<string, unknown> | und
   if (token && !me) return fail(401, 'INVALID_TOKEN', 'Your session has ended. Please sign in again.');
   const needMe = () => (me ? null : fail(401, 'UNAUTHORIZED', 'Please sign in.'));
   const key = `${method} ${pathname}`;
+
+  if (key === 'PUT /users/me/photo') {
+    if (!me) return needMe()!;
+    me.profilePhotoUrl = `data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9jtVQAAAAASUVORK5CYII=#${nextId('mock-photo')}`;
+    return ok({ profilePhotoUrl: me.profilePhotoUrl });
+  }
+  if (key === 'DELETE /users/me/photo') {
+    if (!me) return needMe()!;
+    me.profilePhotoUrl = null;
+    return ok({ profilePhotoUrl: null });
+  }
 
   // §2 Auth
   if (key === 'POST /auth/login') {
@@ -469,6 +503,26 @@ function route(method: string, path: string, body: Record<string, unknown> | und
     if (sub === 'GET /participation') return ok(participation(e, me));
 
     if (!me) return needMe()!;
+
+    if (sub === 'PUT /answers') {
+      if (e.feature !== 'FOUNDERS10_STARTUP_DETAILS' || !isRegistered(me.id, e.slug))
+        return fail(403, 'NOT_REGISTERED', 'Register before answering questions.');
+      const team = teamOf(me.id, e.slug);
+      if (team && team.leaderId !== me.id) return fail(403, 'NOT_TEAM_LEADER', 'Only your team leader can save answers.');
+      const answers = body?.answers;
+      if (!Array.isArray(answers)) return validation('answers', 'Send your answers.');
+      const next: Record<string, { text: string | null; options: string[] }> = {};
+      for (const raw of answers) {
+        const answer = raw as { questionId?: string; text?: string; options?: string[] };
+        if (!['mock-q1', 'mock-q2', 'mock-q3'].includes(answer.questionId ?? '')) return validation('answers', 'Questions have changed. Reload and try again.');
+        next[answer.questionId!] = { text: answer.text ?? null, options: answer.options ?? [] };
+      }
+      if (!next['mock-q1']?.text?.trim() || next['mock-q1'].text.length > 2000 || next['mock-q2']?.options.length !== 1 ||
+          !['Idea', 'Operating'].includes(next['mock-q2'].options[0])) return validation('answers', 'Answer all required questions.');
+      if (next['mock-q3']?.options.some((option) => !['Product', 'Service'].includes(option))) return validation('answers', 'Choose a valid option.');
+      entryAnswers.set(team?.id ?? `${me.id}|${e.slug}`, next);
+      return ok({ questions: participation(e, me).questions });
+    }
 
     if (sub === 'POST /register') {
       const blocked = canEnter(e, me) ?? checkStartup(e, body as { startup?: { cin?: string } });

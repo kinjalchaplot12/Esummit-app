@@ -10,7 +10,7 @@
  *   - Complete-profile banner  → GET /users/me  onboardingCompleted: false
  *   - Up next for you          → registered events + speaker sessions (hides when empty)
  *   - Investors, Speakers, Sponsors → GET /investors, /speakers, /sponsors (hidden when empty)
- *   - Vote for creators card   → GET /influencers/categories  voting: OPEN (voteUrl)
+ *   - Vote for creators card   → GET /influencers/categories  voting: OPEN (→ /vote in the app)
  *   - Events                   → two poster cards (live / next) + See all (hidden when none left)
  * Everything goes through HomeLayoutSchema, so link safety and length rules
  * still apply to server-provided values. Pure: unit-tested with fixed inputs.
@@ -65,7 +65,7 @@ export function buildHomeLayout(input: HomeInputs): HomeLayout {
       type: 'cta',
       title: 'Vote for your favourite creators',
       subtitle: program.tagline ? clip(program.tagline, 160) : 'Influencer Summit voting is open.',
-      action: { label: 'Vote now', url: program.voteUrl },
+      action: { label: 'Vote now', url: '/vote' }, // the in-app Vote screen (§16.8)
     });
   }
 

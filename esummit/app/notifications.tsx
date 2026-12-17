@@ -31,6 +31,7 @@ import {
 import { api } from '../src/api/client';
 import { BackTitle, EmptyState, ErrorState, Skeleton } from '../src/components';
 import { queryKeys, useNotificationsQuery } from '../src/data/queries';
+import { VOTE_HREF } from '../src/features/influencer/influencerModel';
 import { notificationTarget, timeAgo } from '../src/features/notifications/notificationModel';
 import type { AppNotification, NotificationList } from '../src/lib/schemas';
 import { usePullToRefresh } from '../src/lib/usePullToRefresh';
@@ -155,6 +156,11 @@ function NotificationRow({ n, first, wasUnread }: { n: AppNotification; first: b
   const target = notificationTarget(n.link, n.url);
   const open = () => {
     if (target.kind === 'event') router.push({ pathname: '/event/[id]', params: { id: target.slug } });
+    else if (target.kind === 'ambassador') router.push('/ambassador');
+    else if (target.kind === 'vote') {
+      if (target.category) router.push({ pathname: '/vote/[slug]', params: { slug: target.category } });
+      else router.push(VOTE_HREF);
+    }
     else if (target.kind === 'browser') void Linking.openURL(target.url).catch(() => undefined);
   };
   const when = timeAgo(n.createdAt);
@@ -163,7 +169,7 @@ function NotificationRow({ n, first, wasUnread }: { n: AppNotification; first: b
     <Pressable
       onPress={target.kind === 'none' ? undefined : open}
       disabled={target.kind === 'none'}
-      accessibilityRole={target.kind === 'none' ? 'text' : target.kind === 'event' ? 'button' : 'link'}
+      accessibilityRole={target.kind === 'none' ? 'text' : target.kind === 'browser' ? 'link' : 'button'}
       accessibilityLabel={[wasUnread ? 'New' : null, n.title, n.body, when].filter(Boolean).join('. ')}
       style={({ pressed }) => [styles.row, !first && styles.rowDivider, pressed && styles.pressed]}
     >

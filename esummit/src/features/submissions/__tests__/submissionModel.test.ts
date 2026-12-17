@@ -10,12 +10,13 @@ import {
 const MB = 1024 * 1024;
 
 /** Genisys on the testing server: team event, round 1 PPT (FILE), round 2 on campus. */
-function genisys(over: { team?: object | null; registered?: boolean; rounds?: object[] } = {}) {
+function genisys(over: { team?: object | null; registered?: boolean; rounds?: object[]; questions?: object | null } = {}) {
   return ParticipationSchema.parse({
     signedIn: true,
     onboardingCompleted: true,
     eligible: true,
     registered: over.registered ?? true,
+    questions: over.questions ?? null,
     event: {
       slug: 'esummit27-genisys',
       title: 'Genisys',
@@ -61,6 +62,11 @@ function genisys(over: { team?: object | null; registered?: boolean; rounds?: ob
 }
 
 describe('submissionSlot', () => {
+  it('blocks an otherwise open submission until required questions are complete', () => {
+    const questions = { items: [{ id: 'q1', prompt: 'Describe your startup', kind: 'TEXT', options: [], required: true, answer: null }], complete: false, canAnswer: true };
+    expect(submissionSlot(genisys({ questions }))?.blocked).toEqual({ reason: 'questions-required' });
+    expect(submissionSlot(genisys({ questions: { ...questions, complete: true } }))?.blocked).toBeNull();
+  });
   it('shows the open PPT round of an event with rounds (requiresSubmission is false there)', () => {
     const slot = submissionSlot(genisys());
     expect(slot).toMatchObject({

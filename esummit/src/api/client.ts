@@ -25,13 +25,31 @@ import { clearTokens, getAccessToken, getRefreshToken, saveTokens } from '../lib
 import { mockRequest } from '../mocks/handlers';
 import {
   AuthSuccessDataSchema,
+  AccommodationSchema,
+  AmbassadorOverviewSchema,
+  IssuablePassesSchema,
+  LeaderboardSchema,
+  PassGivenSchema,
+  PassQuoteSchema,
+  PersonPassesSchema,
+  MyInfluencerSchema,
+  VoteCategoriesSchema,
+  VoteCategorySchema,
+  VoteResultSchema,
   AuthTokensSchema,
   CancelRegistrationResponseSchema,
+  ContactInfoSchema,
+  ContactSentSchema,
   CreateTeamResponseSchema,
   DeleteAccountResultSchema,
   DeletePreviewSchema,
+  PasswordChangeResultSchema,
   EntryQrSchema,
   EventDetailSchema,
+  GalleryPageSchema,
+  StartupListSchema,
+  TeamSectionsSchema,
+  TestimonialListSchema,
   EventListResponseSchema,
   InfluencerOverviewSchema,
   JoinTeamResponseSchema,
@@ -52,6 +70,7 @@ import {
   RegisterEventResponseSchema,
   RegisterResponseSchema,
   RemoveMemberResponseSchema,
+  SaveAnswersResponseSchema,
   ScannerAccessSchema,
   ScannerEntriesSchema,
   ScannerMarkSchema,
@@ -61,7 +80,10 @@ import {
   SpeakerListSchema,
   SponsorListSchema,
   UserSchema,
+  type AmbassadorApplication,
+  type InfluencerApplicationInput,
   type ApiEvent,
+  type AnswerInput,
   type OnboardingInput,
   type ScanMode,
   type StartupDetailsInput,
@@ -84,11 +106,12 @@ function emitUnauthorized(): void {
 
 // ─── Transport ────────────────────────────────────────────────────────────────
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
 interface RequestOptions {
   method?: Method;
   body?: unknown;
+  contentType?: 'image/jpeg';
   /** false = never attach the Bearer token (sign-in endpoints). Default true. */
   auth?: boolean;
   /** Use this access token instead of the stored one (right after sign-in). */
@@ -104,9 +127,9 @@ interface RawResponse {
 const NETWORK_ERROR = () =>
   new AppApiError(0, 'NETWORK_ERROR', "Couldn't connect. Check your connection and try again.");
 
-async function send(path: string, method: Method, body: unknown, token: string | null): Promise<RawResponse> {
+async function send(path: string, method: Method, body: unknown, token: string | null, contentType?: 'image/jpeg'): Promise<RawResponse> {
   if (ENV.USE_MOCK_API) {
-    const { status, json } = await mockRequest(method, path, body, token);
+    const { status, json } = await mockRequest(method, path, body instanceof ArrayBuffer ? undefined : body, token);
     return { status, json, retryAfter: null };
   }
 
@@ -116,14 +139,14 @@ async function send(path: string, method: Method, body: unknown, token: string |
     'X-Platform': Platform.OS,
   };
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (body !== undefined) headers['Content-Type'] = contentType ?? 'application/json';
 
   let response: Response;
   try {
     response = await fetch(`${ENV.API_BASE_URL}${path}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body instanceof ArrayBuffer ? (body as BodyInit) : body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw NETWORK_ERROR();
@@ -185,10 +208,10 @@ async function request<T>(
   schema: z.ZodType<T, z.ZodTypeDef, unknown>,
   options: RequestOptions = {},
 ): Promise<T> {
-  const { method = 'GET', body, auth = true } = options;
+  const { method = 'GET', body, auth = true, contentType } = options;
   let token = auth ? (options.token ?? (await getAccessToken())) : null;
 
-  let raw = await send(path, method, body, token);
+  let raw = await send(path, method, body, token, contentType);
 
   if (raw.status === 401 && token) {
     const code = toApiError(raw).code;
@@ -201,7 +224,7 @@ async function request<T>(
         await signOutLocally();
         throw new AppApiError(401, 'INVALID_TOKEN', 'Your session has ended. Please sign in again.');
       }
-      raw = await send(path, method, body, token);
+      raw = await send(path, method, body, token, contentType);
     }
     if (raw.status === 401) {
       const again = toApiError(raw);
@@ -261,6 +284,10 @@ export const api = {
   loginWithGoogle: (idToken: string) =>
     request('/auth/google', AuthSuccessDataSchema, { method: 'POST', body: { idToken }, auth: false }),
 
+  // §2.12 — Sign in with Apple (raw nonce; the name only on Apple's first sign-in).
+  loginWithApple: (body: { identityToken: string; nonce: string; firstName?: string; lastName?: string }) =>
+    request('/auth/apple', AuthSuccessDataSchema, { method: 'POST', body, auth: false }),
+
   logout: (refreshToken: string | null) =>
     request('/auth/logout', MessageResponseSchema, {
       method: 'POST',
@@ -269,12 +296,31 @@ export const api = {
 
   // §4 Profile & onboarding
   getMe: (token?: string) => request('/users/me', UserSchema, { token }),
+  saveProfilePhoto: (jpeg: ArrayBuffer) => request('/users/me/photo', z.object({ profilePhotoUrl: z.string().url() }), { method: 'PUT', body: jpeg, contentType: 'image/jpeg' }),
+  removeProfilePhoto: () => request('/users/me/photo', z.object({ profilePhotoUrl: z.null() }), { method: 'DELETE' }),
 
   getOnboarding: () => request('/users/me/onboarding', OnboardingFormDataSchema),
 
+  // §14 — Campus Ambassador section, apply, missing detail, leaderboard (approved CAs only).
+  getAmbassador: () => request('/users/me/ambassador', AmbassadorOverviewSchema),
+  applyAmbassador: (body: AmbassadorApplication) =>
+    request('/users/me/ambassador', AmbassadorOverviewSchema, { method: 'POST', body }),
+  addAmbassadorDetails: (body: { instagram: string }) =>
+    request('/users/me/ambassador/details', z.object({ instagram: z.string() }), { method: 'POST', body }),
+  getLeaderboard: () => request('/ambassadors/leaderboard', LeaderboardSchema),
+
+  // §17 — Contact us: topics + team (public), send (token optional: replies go to the account's email).
+  getContact: () => request('/contact', ContactInfoSchema),
+  sendContact: (body: { name: string; email?: string; phone?: string; topic: string; message: string }) =>
+    request('/contact', ContactSentSchema, { method: 'POST', body }),
+
+  // §2.11 — set a first password (Google/Apple accounts) or change it. This device stays signed in.
+  setPassword: (body: { currentPassword?: string; newPassword: string; confirmPassword: string }) =>
+    request('/users/me/password', PasswordChangeResultSchema, { method: 'POST', body }),
+
   // §4.4 — delete the account: preview (changes nothing), then delete.
   getDeletePreview: () => request('/users/me/delete', DeletePreviewSchema),
-  deleteAccount: (body: { confirm: 'DELETE'; password?: string }) =>
+  deleteAccount: (body: { confirm: 'DELETE'; password?: string; appleAuthorizationCode?: string }) =>
     request('/users/me/delete', DeleteAccountResultSchema, { method: 'POST', body }),
 
   saveOnboarding: (body: OnboardingInput) =>
@@ -304,6 +350,8 @@ export const api = {
   getEvent: (slug: string) => request(slugPath(slug), EventDetailSchema),
 
   getParticipation: (slug: string) => request(`${slugPath(slug)}/participation`, ParticipationSchema),
+  saveAnswers: (slug: string, answers: AnswerInput[]) =>
+    request(`${slugPath(slug)}/answers`, SaveAnswersResponseSchema, { method: 'PUT', body: { answers } }),
 
   /** §3.4 — individual registration (Founders' 10 sends `startup`). */
   registerForEvent: (slug: string, startup?: StartupDetailsInput) =>
@@ -311,6 +359,10 @@ export const api = {
       method: 'POST',
       body: startup ? { startup } : undefined,
     }),
+
+  // §16.6 — applying as a creator is registering for the Influencer Summit event.
+  applyAsInfluencer: (slug: string, influencer: InfluencerApplicationInput) =>
+    request(`${slugPath(slug)}/register`, RegisterEventResponseSchema, { method: 'POST', body: { influencer } }),
 
   /** §12.2 — cancel an individual registration. */
   cancelRegistration: (slug: string) =>
@@ -363,10 +415,33 @@ export const api = {
   // §12.6 — the signed-in user's passes (QR data, status) + hasActivePass / buyUrl.
   getMyPasses: () => request('/users/me/passes', MyPassesSchema),
 
+  // §12.7 — the user's hostel bed (booked on the website), or booking: null.
+  getAccommodation: () => request('/users/me/accommodation', AccommodationSchema),
+
   // §16.2 — Home's "Vote for creators" card.
   getInfluencerOverview: () => request('/influencers/categories', InfluencerOverviewSchema),
 
+  // §16.2–16.5 — the vote (token optional), one category, vote / move / take back, my creator status.
+  getVoteCategories: () => request('/influencers/categories', VoteCategoriesSchema),
+  getVoteCategory: (slug: string) =>
+    request(`/influencers/categories/${encodeURIComponent(slug)}`, VoteCategorySchema),
+  vote: (influencerId: string) =>
+    request('/influencers/votes', VoteResultSchema, { method: 'POST', body: { influencerId } }),
+  takeBackVote: (categorySlug: string) =>
+    request(`/influencers/votes/${encodeURIComponent(categorySlug)}`, z.object({ removed: z.boolean() }), {
+      method: 'DELETE',
+    }),
+  getMyInfluencer: () => request('/users/me/influencer', MyInfluencerSchema),
+
   // §6.1 / §6.6 / §6.2 — public content lists, in the organisers' display order.
+  // §6.3–6.4, §12.3–12.4 — gallery (paged, newest first), testimonials, startups, organising team.
+  listGallery: (track: EventTrack, page: number) =>
+    request(`/gallery?track=${track}&page=${page}&limit=30`, GalleryPageSchema, { auth: false }),
+  listTestimonials: (track: EventTrack) =>
+    request(`/testimonials?track=${track}`, TestimonialListSchema, { auth: false }),
+  listStartups: () => request('/startups', StartupListSchema, { auth: false }),
+  getTeam: () => request('/team', TeamSectionsSchema, { auth: false }),
+
   listSpeakers: (track?: EventTrack) =>
     request(`/speakers${track ? `?track=${track}` : ''}`, SpeakerListSchema, { auth: false }),
   listInvestors: (track?: EventTrack) =>
@@ -412,6 +487,22 @@ export const api = {
   /** §18.6 — newest first; gate defaults to today (India time). */
   listEntries: (target: ScanTarget, limit = 10) =>
     request(`/scanner/entries?${targetQuery(target, { limit: String(limit) })}`, ScannerEntriesSchema),
+};
+
+/** §18.8 — giving passes at the scanner (canIssuePasses only). */
+export const scannerPasses = {
+  list: () => request('/scanner/passes', IssuablePassesSchema),
+  ofPerson: (userId: string) =>
+    request(`/scanner/passes/person?userId=${encodeURIComponent(userId)}`, PersonPassesSchema),
+  quote: (body: { passTypeId: string; userId: string; code?: string }) =>
+    request('/scanner/passes/quote', PassQuoteSchema, { method: 'POST', body }),
+  give: (body: { passTypeId: string; userId: string; amount: number; code?: string; reference?: string; reason: string }) =>
+    request('/scanner/passes/give', PassGivenSchema, { method: 'POST', body }),
+  takeBack: (orderNumber: string, reason: string) =>
+    request('/scanner/passes/take-back', z.object({ orderNumber: z.string(), holders: z.number().optional() }), {
+      method: 'POST',
+      body: { orderNumber, reason },
+    }),
 };
 
 /** What the scanner is checking: the gate, or one event (eventId from GET /scanner/access). */

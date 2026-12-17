@@ -11,7 +11,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { LogoBox } from '../../components/LogoBox';
 import { colors, screenPadding } from '../../theme';
 import { QuickLinks } from '../home/QuickLinks';
-import { EventsPreview } from '../home/EventsPreview';
+import { FlagshipCarousel } from '../home/FlagshipCarousel';
 import { InvestorsShowcase, SpeakersShowcase, SponsorsShowcase } from '../home/Showcase';
 import { Welcome } from '../home/Welcome';
 import { AnnouncementBanner } from './blocks/AnnouncementBanner';
@@ -26,7 +26,7 @@ interface Props {
 function renderSection(section: HomeSection, onDismiss: (id: string) => void): React.JSX.Element | null {
   switch (section.type) {
     case 'welcome':
-      return <Welcome />;
+      return <><Welcome /><FlagshipCarousel /></>;
     case 'quickLinks':
       return (
         <View style={styles.padded}>
@@ -42,7 +42,7 @@ function renderSection(section: HomeSection, onDismiss: (id: string) => void): R
     case 'sponsors':
       return <SponsorsShowcase />;
     case 'events':
-      return <EventsPreview />;
+      return null;
     case 'banner':
       return (
         <View style={styles.padded}>

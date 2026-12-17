@@ -62,6 +62,8 @@ import {
 import { api } from '../../src/api/client';
 import { eventShareMessage } from '../../src/features/events/shareEvent';
 import { SubmissionCard } from '../../src/features/submissions/SubmissionCard';
+import { EventQuestions } from '../../src/features/events/EventQuestions';
+import { InfluencerBox } from '../../src/features/influencer/InfluencerBox';
 import { submissionSlot, visibleRounds } from '../../src/features/submissions/submissionModel';
 import {
   ErrorState,
@@ -75,7 +77,6 @@ import {
   SoftButton,
   TactileButton,
 } from '../../src/components';
-import ENV from '../../src/config/env';
 import { useEventQuery, useInvalidateEvent, useLocationsQuery, useParticipationQuery } from '../../src/data/queries';
 import { EntrySheet, type EntryKind, type EntryValues } from '../../src/features/events/EntrySheet';
 import { FormattedText } from '../../src/features/events/FormattedText';
@@ -350,7 +351,9 @@ function ActionArea({
 }) {
   const invalidate = useInvalidateEvent();
   const [sheet, setSheet] = useState<EntryKind | null>(null);
+  const [questionsOpen, setQuestionsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  useEffect(() => { if (!query.data?.questions) setQuestionsOpen(false); }, [query.data?.questions]);
 
   if (query.isPending) {
     return (
@@ -424,18 +427,17 @@ function ActionArea({
   let detail: string | null = null;
   let body: React.ReactNode;
 
-  if (event.feature === 'INFLUENCER_SUMMIT' && p.influencerSummit != null) {
+  if (event.feature === 'INFLUENCER_SUMMIT' && (p.influencerSummit != null || !p.signedIn)) {
     status = <StatusLine text="Influencer Summit" color={colors.accent} />;
     body = (
-      <>
-        <Text style={styles.body}>Creator applications and voting are on the E-Summit website for now.</Text>
-        <TactileButton
-          label="Open on the website"
-          size="lg"
-          fullWidth
-          onPress={() => Linking.openURL(ENV.WEBSITE_URL).catch(() => undefined)}
-        />
-      </>
+      <InfluencerBox
+        slug={slug}
+        box={p.influencerSummit ?? { status: 'NONE', categories: [], vote: null }}
+        signedIn={p.signedIn}
+        onboarded={p.onboardingCompleted !== false}
+        registrationOpen={p.event.registrationOpen}
+        reload={reload}
+      />
     );
   } else if (!p.signedIn) {
     status = <StatusLine text="Log in to register" color={colors.text} />;
@@ -591,8 +593,24 @@ function ActionArea({
       <RegistrationCard status={status} detail={detail}>
         {body}
       </RegistrationCard>
-      {slot ? <SubmissionCard slug={slug} slot={slot} onSubmitted={reload} /> : null}
+      {p.questions && (p.registered || p.team) ? <View style={styles.questionsCard}>
+        <Text style={styles.body}>{p.questions.items.filter((item) => item.answer && (item.answer.text?.trim() || item.answer.options.length)).length} of {p.questions.items.length} answered</Text>
+        <SoftButton
+          label={p.questions.canAnswer ? p.questions.complete ? 'Review answers' : p.questions.items.some((item) => item.answer) ? 'Continue answers' : 'Answer questions' : 'View team answers'}
+          onPress={() => setQuestionsOpen(true)}
+          style={styles.selfStart}
+        />
+      </View> : null}
+      {slot ? <SubmissionCard slug={slug} slot={slot} onSubmitted={reload} onQuestionsRequired={async () => { await query.refetch(); setQuestionsOpen(true); }} /> : null}
       {p.track && (p.registered || p.team) ? <RoundsTrack track={p.track} /> : null}
+      {p.questions ? <EventQuestions
+        visible={questionsOpen}
+        slug={slug}
+        questions={p.questions}
+        onClose={() => setQuestionsOpen(false)}
+        onSaved={reload}
+        onRefresh={() => query.refetch()}
+      /> : null}
       <EntrySheet
         kind={sheet}
         eventTitle={p.event.title}
@@ -938,6 +956,7 @@ function BookmarkButton({ saved, onToggle }: { saved: boolean; onToggle: () => v
 }
 
 const styles = StyleSheet.create({
+  questionsCard: { padding: spacing['4'], borderRadius: radius.list, backgroundColor: colors.surface, gap: spacing['2'] },
   safe: { flex: 1, backgroundColor: colors.background },
   center: { alignItems: 'center', justifyContent: 'center', padding: screenPadding },
   missing: { alignItems: 'center', gap: spacing['4'] },

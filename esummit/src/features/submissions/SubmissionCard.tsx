@@ -18,7 +18,7 @@ import { Clock, FileText, Link2, Upload } from 'lucide-react-native';
 import { api } from '../../api/client';
 import { isNetworkError } from '../../api/http';
 import { Input, SectionHeader, TactileButton } from '../../components';
-import { errorMessage } from '../../lib/errors';
+import { AppApiError, errorMessage } from '../../lib/errors';
 import { colors, fontFamily, iconStroke, radius, spacing } from '../../theme';
 import {
   blockedMessage,
@@ -44,10 +44,12 @@ export function SubmissionCard({
   slug,
   slot,
   onSubmitted,
+  onQuestionsRequired,
 }: {
   slug: string;
   slot: SubmissionSlot;
   onSubmitted: () => Promise<unknown> | void;
+  onQuestionsRequired?: () => Promise<unknown> | void;
 }): React.JSX.Element {
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const [error, setError] = useState<string | null>(null);
@@ -78,6 +80,7 @@ export function SubmissionCard({
       setDone(`Submitted ${file.name}. Organisers will see this version (${version}).`);
       await onSubmitted();
     } catch (err) {
+      if (err instanceof AppApiError && err.code === 'QUESTIONS_REQUIRED') await onQuestionsRequired?.();
       setError(messageFor(err));
     } finally {
       setPhase({ kind: 'idle' });
@@ -100,6 +103,7 @@ export function SubmissionCard({
       setDone(`Link submitted. Organisers will see this version (${version}).`);
       await onSubmitted();
     } catch (err) {
+      if (err instanceof AppApiError && err.code === 'QUESTIONS_REQUIRED') await onQuestionsRequired?.();
       setError(messageFor(err));
     } finally {
       setSendingLink(false);

@@ -11,7 +11,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Check, ChevronRight, Mic } from 'lucide-react-native';
 import { LivePing, PressableScale, SectionHeader, Skeleton } from '../../components';
-import { useEventsQuery, useSpeakersQuery } from '../../data/queries';
+import { useEventsQuery } from '../../data/queries';
 import { useNow } from '../../lib/useNow';
 import { selectIsLoggedIn, useAuthStore } from '../../store/authStore';
 import { colors, fontFamily, iconStroke, minTouchTarget, radius, screenPadding, spacing, typography } from '../../theme';
@@ -27,11 +27,10 @@ function clock12(hhmm: string): { time: string; period: 'AM' | 'PM' } {
 export function UpNext(): React.JSX.Element | null {
   const signedIn = useAuthStore(selectIsLoggedIn);
   const { data: events, isPending, isError, refetch } = useEventsQuery();
-  const { data: speakers } = useSpeakersQuery();
   const now = useNow(30_000);
   const rows = useMemo(
-    () => (events ? pickUpNext(events, speakers ?? [], now, signedIn) : []),
-    [events, speakers, now, signedIn],
+    () => (events ? pickUpNext(events, now, signedIn) : []),
+    [events, now, signedIn],
   );
 
   let list: React.ReactNode;

@@ -7,13 +7,15 @@
  *     - no passes on the website yet → "Passes go on sale soon" in the middle of the screen
  *     - passes → one card each (name, days, price, perks) with the §12.5 button:
  *       "You have this pass" / "On sale soon" / "Buy on website" / "Sold out".
- *   Passes are never sold in the app: "Buy on website" opens the website.
+ *   Passes are never sold in the app: "Buy on website" opens the website in the in-app browser;
+ *   when it closes, My passes, the catalog and the hostel bed reload (openBuyPage.ts).
+ *   Hostel bed (GET /users/me/accommodation, §12.7): a card under the passes when booked.
  *   The tier whose name mentions stay / accommodation is highlighted ("Includes stay").
  *   Pull-to-refresh reloads both.
  */
 
 import React, { useCallback, useId } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, Line, Path, Pattern } from 'react-native-svg';
 import { Check, ExternalLink } from 'lucide-react-native';
 import {
@@ -27,7 +29,10 @@ import {
   TitleBar,
 } from '../../src/components';
 import { summit } from '../../src/data/placeholder';
-import { useMyPassesQuery, usePassCatalogQuery } from '../../src/data/queries';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAccommodationQuery, useMyPassesQuery, usePassCatalogQuery } from '../../src/data/queries';
+import { HostelCard } from '../../src/features/passes/HostelCard';
+import { openBuyPage } from '../../src/features/passes/openBuyPage';
 import { PassCard } from '../../src/features/passes/PassCard';
 import { PassIncludes } from '../../src/features/passes/PassIncludes';
 import { dayCountLabel, validDaysLabel } from '../../src/features/passes/validDays';
@@ -41,14 +46,16 @@ export default function PassesScreen(): React.JSX.Element {
   const user = useAuthStore(selectUser);
   const catalog = usePassCatalogQuery();
   const mine = useMyPassesQuery();
+  const hostel = useAccommodationQuery();
 
   const active = (mine.data?.passes ?? []).filter((p) => p.status === 'ACTIVE');
 
   const { refetch: refetchCatalog } = catalog;
   const { refetch: refetchMine } = mine;
+  const { refetch: refetchHostel } = hostel;
   const refetch = useCallback(
-    () => Promise.all([refetchCatalog(), user ? refetchMine() : null]),
-    [refetchCatalog, refetchMine, user],
+    () => Promise.all([refetchCatalog(), user ? refetchMine() : null, user ? refetchHostel() : null]),
+    [refetchCatalog, refetchMine, refetchHostel, user],
   );
   const { refreshing, onRefresh } = usePullToRefresh(refetch);
 
@@ -90,6 +97,11 @@ export default function PassesScreen(): React.JSX.Element {
       onRefresh={onRefresh}
     >
       {body}
+      {hostel.data ? (
+        <View style={styles.hostel}>
+          <HostelCard booking={hostel.data} />
+        </View>
+      ) : null}
     </TabScreen>
   );
 }
@@ -184,13 +196,14 @@ function PassTierCard({
   const price = formatPrice(pass.priceInPaise / 100);
   const per = pass.priceInPaise > 0 ? (pass.pricing === 'PER_TEAM' ? 'per team' : 'per person') : null;
   const days = validDaysLabel(pass.validDays);
+  const queryClient = useQueryClient();
 
   // §12.5 button order.
   let button: { label: string; onPress?: () => void; owned?: boolean };
   if (pass.owned) button = { label: 'You have this pass', owned: true };
   else if (!checkoutEnabled) button = { label: 'On sale soon' };
   else if (pass.available)
-    button = { label: 'Buy on website', onPress: () => void Linking.openURL(buyUrl).catch(() => undefined) };
+    button = { label: 'Buy on website', onPress: () => void openBuyPage(buyUrl, queryClient) };
   else button = { label: pass.status === 'SOLD_OUT' ? 'Sold out' : 'Not available right now' };
 
   const a11y = `${pass.name}, ${price}${per ? ` ${per}` : ''}. ${button.label}`;
@@ -260,6 +273,7 @@ function PassTierCard({
 }
 
 const styles = StyleSheet.create({
+  hostel: { marginTop: spacing['5'] },
   content: { gap: spacing['4'], flexGrow: 1 },
   intro: { fontFamily: fontFamily.body, fontSize: 14, lineHeight: 20, color: colors.textSecondary },
   list: { gap: spacing['4'] },
