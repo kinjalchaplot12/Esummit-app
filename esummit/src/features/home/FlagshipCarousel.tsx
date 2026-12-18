@@ -2,36 +2,34 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { ChevronRight } from 'lucide-react-native';
 import { PressableScale } from '../../components';
 import { useEventsQuery } from '../../data/queries';
 import { eventGroup } from '../events/groups';
 import { type AppEvent, timeRange, weekdayShortDate } from '../events/model';
-import { colors, fontFamily, radius, screenPadding, spacing } from '../../theme';
+import { POSTER_HEIGHT, POSTER_WIDTH, flagshipPoster } from './flagshipPosters';
+import { colors, fontFamily, iconStroke, radius, screenPadding, spacing } from '../../theme';
 
 const GAP = spacing['3'];
 const SLIDE_MS = 5000;
-const DETAILS_HEIGHT = 108;
 
-// Landscape versions of the official posters, each exported at 700 x 400.
-const FLAGSHIP_POSTERS: Record<string, number> = {
-  'esummit27-founders-10': require('../../../assets/images/flagship/founders-10.png'),
-  'esummit27-genisys': require('../../../assets/images/flagship/genisys.png'),
-  'esummit27-ramp': require('../../../assets/images/flagship/ramp.png'),
-  'esummit27-catalyst': require('../../../assets/images/flagship/catalyst.png'),
-};
-
+/**
+ * The poster fills the top of the card edge to edge. The frame has the built-in posters' exact
+ * shape (4:3), so they fill it with nothing cut off; any other image is fitted whole.
+ */
 function Poster({ event }: { event: AppEvent }) {
   const [failed, setFailed] = useState(false);
-  const localSource = FLAGSHIP_POSTERS[event.slug];
+  const localSource = flagshipPoster(event.slug);
   const uri = event.bannerImage || event.image;
   useEffect(() => setFailed(false), [uri]);
   return <View style={styles.poster}>
     {(localSource || uri) && !failed ?
       <Image
-        source={localSource || { uri: uri! }}
-        style={StyleSheet.absoluteFill}
-        resizeMode={localSource ? 'cover' : 'contain'}
+        source={localSource ?? { uri: uri! }}
+        style={styles.posterImage}
+        resizeMode="contain"
         onError={() => setFailed(true)}
+        accessibilityIgnoresInvertColors
       /> :
       <LinearGradient colors={[colors.surfaceRaised, colors.stage]} style={[StyleSheet.absoluteFill, styles.posterFallback]}>
         <Text style={styles.posterFallbackText} numberOfLines={2}>{event.name}</Text>
@@ -49,9 +47,14 @@ function FlagshipCard({ event, width }: { event: AppEvent; width: number }) {
   >
     <Poster event={event} />
     <View style={styles.details}>
-      <Text style={styles.title} numberOfLines={2}>{event.name}</Text>
-      <Text style={styles.meta} numberOfLines={1}>{date} · {timeRange(event)}</Text>
-      <Text style={styles.meta} numberOfLines={1}>{event.venue}</Text>
+      <View style={styles.detailsText}>
+        <Text style={styles.title} numberOfLines={1}>{event.name}</Text>
+        <Text style={styles.meta} numberOfLines={1}>{date} · {timeRange(event)}</Text>
+        <Text style={styles.venue} numberOfLines={1}>{event.venue}</Text>
+      </View>
+      <View style={styles.go}>
+        <ChevronRight size={18} color={colors.text} strokeWidth={iconStroke} />
+      </View>
     </View>
   </PressableScale>;
 }
@@ -87,7 +90,7 @@ export function FlagshipCarousel(): React.JSX.Element | null {
   if (!list.length) return null;
   return <View>
     <View style={styles.heading}>
-      <Text style={styles.headingTitle} accessibilityRole="header">Flagship Events</Text>
+      <Text style={styles.headingTitle} accessibilityRole="header">Flagship events</Text>
       <PressableScale onPress={() => router.push('/(tabs)/events')} accessibilityRole="link" accessibilityLabel="See all flagship events" style={styles.seeAll}>
         <Text style={styles.seeAllText}>See all</Text>
       </PressableScale>
@@ -121,12 +124,34 @@ const styles = StyleSheet.create({
   seeAllText: { fontFamily: fontFamily.bodySemiBold, fontSize: 14, color: colors.accentText },
   rail: { paddingHorizontal: screenPadding, gap: GAP },
   card: { borderRadius: radius.cardLg, backgroundColor: colors.surface, borderColor: colors.divider, borderWidth: 1, overflow: 'hidden' },
-  poster: { width: '100%', aspectRatio: 700 / 400, backgroundColor: colors.surfaceRaised },
+  poster: { width: '100%', aspectRatio: POSTER_WIDTH / POSTER_HEIGHT, backgroundColor: colors.stage },
+  // Explicit size: without it a bundled image draws at its own pixel size and only a corner shows.
+  posterImage: { width: '100%', height: '100%' },
   posterFallback: { alignItems: 'center', justifyContent: 'center', padding: spacing['5'] },
   posterFallbackText: { fontFamily: fontFamily.displayBold, fontSize: 30, color: colors.text, textAlign: 'center' },
-  details: { height: DETAILS_HEIGHT, justifyContent: 'flex-end', paddingHorizontal: spacing['4'], paddingVertical: spacing['2'], gap: 0 },
-  title: { minHeight: 54, fontFamily: fontFamily.displayBold, fontSize: 23, lineHeight: 27, color: colors.text },
-  meta: { fontFamily: fontFamily.bodyMedium, fontSize: 13, color: colors.textSecondary },
+  details: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing['3'],
+    paddingHorizontal: spacing['4'],
+    paddingVertical: spacing['3'],
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
+  },
+  detailsText: { flex: 1, gap: 2 },
+  title: { fontFamily: fontFamily.displayBold, fontSize: 19, lineHeight: 24, color: colors.text },
+  meta: { fontFamily: fontFamily.bodySemiBold, fontSize: 13, color: colors.accentText },
+  venue: { fontFamily: fontFamily.bodyMedium, fontSize: 12, color: colors.textSecondary },
+  go: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceRaised,
+    borderWidth: 1,
+    borderColor: colors.divider,
+  },
   dots: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: spacing['3'] },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.divider },
   dotActive: { width: 22, backgroundColor: colors.accentText },

@@ -12,6 +12,7 @@ import { LogoBox } from '../../components/LogoBox';
 import { colors, screenPadding } from '../../theme';
 import { QuickLinks } from '../home/QuickLinks';
 import { FlagshipCarousel } from '../home/FlagshipCarousel';
+import { SpeakerSessionsCarousel } from '../home/SpeakerSessionsCarousel';
 import { InvestorsShowcase, SpeakersShowcase, SponsorsShowcase } from '../home/Showcase';
 import { Welcome } from '../home/Welcome';
 import { AnnouncementBanner } from './blocks/AnnouncementBanner';
@@ -26,7 +27,7 @@ interface Props {
 function renderSection(section: HomeSection, onDismiss: (id: string) => void): React.JSX.Element | null {
   switch (section.type) {
     case 'welcome':
-      return <><Welcome /><FlagshipCarousel /></>;
+      return <><Welcome /><FlagshipCarousel /><SpeakerSessionsCarousel /></>;
     case 'quickLinks':
       return (
         <View style={styles.padded}>
