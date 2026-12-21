@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
   content: { paddingTop: spacing['2'], paddingBottom: spacing['8'] },
   center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: spacing['4'] },
   topRow: { height: minTouchTarget, justifyContent: 'center', marginBottom: spacing['4'] },
-  title: { ...typography.screenTitle, fontSize: 40, lineHeight: 40, color: colors.text },
+  title: { ...typography.screenTitle, fontSize: 40, lineHeight: 48, color: colors.text },
   subtitle: { fontFamily: fontFamily.body, fontSize: 15, lineHeight: 22, color: colors.textSecondary, marginTop: spacing['2'] },
   form: { gap: spacing['4'], marginTop: spacing['6'], marginBottom: spacing['6'] },
   row: { flexDirection: 'row', gap: spacing['3'] },

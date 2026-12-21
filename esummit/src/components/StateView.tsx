@@ -51,6 +51,8 @@ const styles = StyleSheet.create({
   wrap: { alignItems: 'center', paddingVertical: spacing['10'], paddingHorizontal: spacing['4'], gap: spacing['2'] },
   title: {
     ...typography.sectionTitle,
+    // sectionTitle's lineHeight equals its fontSize, which clips descenders (g, y) on Android.
+    lineHeight: 34,
     color: colors.text,
     textAlign: 'center',
     marginTop: spacing['2'],

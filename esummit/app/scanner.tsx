@@ -501,7 +501,7 @@ const styles = StyleSheet.create({
 
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing['3'] },
   headerText: { flex: 1 },
-  title: { ...typography.screenTitle, fontSize: 40, lineHeight: 40, color: colors.text },
+  title: { ...typography.screenTitle, fontSize: 40, lineHeight: 48, color: colors.text },
   who: { fontFamily: fontFamily.body, fontSize: 14, color: colors.textSecondary, marginTop: 2 },
 
   modeBlock: { gap: spacing['2'] },

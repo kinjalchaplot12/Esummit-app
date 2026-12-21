@@ -17,7 +17,7 @@ export function BackTitle({
 }: {
   title: string;
   fallback?: Href;
-  /** Title size; line height matches. Default 46. */
+  /** Title size; line height is 1.2× (Big Shoulders is 1.2 em tall, less clips it). Default 46. */
   size?: number;
 }): React.JSX.Element {
   const goBack = () => (router.canGoBack() ? router.back() : router.replace(fallback));
@@ -25,7 +25,7 @@ export function BackTitle({
     <View style={styles.wrap}>
       <IconButton icon={ArrowLeft} onPress={goBack} accessibilityLabel="Go back" />
       <Text maxFontSizeMultiplier={1.3}
-        style={[styles.title, size ? { fontSize: size, lineHeight: size } : null]}
+        style={[styles.title, size ? { fontSize: size, lineHeight: Math.round(size * 1.2) } : null]}
         accessibilityRole="header"
         numberOfLines={1}
         adjustsFontSizeToFit

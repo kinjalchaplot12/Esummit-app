@@ -505,8 +505,8 @@ const styles = StyleSheet.create({
   list: { backgroundColor: colors.profileSurface, borderRadius: radius.list, borderWidth: 1, borderColor: colors.profileBorder, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, paddingHorizontal: 16 },
   divider: { position: 'absolute', left: INSET, right: 0, bottom: 0, height: 1, backgroundColor: colors.profileBorder },
-  rowLabel: { flex: 1, fontFamily: fontFamily.bodySemiBold, fontSize: 15, color: colors.text },
-  rowValue: { fontFamily: fontFamily.body, fontSize: 14, color: colors.textSecondary },
+  rowLabel: { flex: 1, fontFamily: fontFamily.bodySemiBold, fontSize: 15, lineHeight: 21, color: colors.text },
+  rowValue: { fontFamily: fontFamily.body, fontSize: 14, lineHeight: 20, color: colors.textSecondary },
   countPill: {
     minWidth: 22,
     height: 22,

@@ -44,7 +44,7 @@ const nums: TextStyle['fontVariant'] = ['tabular-nums'];
 /** Type roles from the spec's table. Add `color` where used. */
 export const typography = {
   homeTitle: { fontFamily: fontFamily.display, fontSize: 58, lineHeight: 55 },
-  screenTitle: { fontFamily: fontFamily.display, fontSize: 46, lineHeight: 46 },
+  screenTitle: { fontFamily: fontFamily.display, fontSize: 46, lineHeight: 55 },
   onboardingTitle: { fontFamily: fontFamily.display, fontSize: 48, lineHeight: 46 },
   ticketTier: { fontFamily: fontFamily.display, fontSize: 44, lineHeight: 42 },
   price: { fontFamily: fontFamily.display, fontSize: 40, lineHeight: 36, fontVariant: nums },
